@@ -566,8 +566,13 @@ export interface SentMessage {
   repliedAt?: string;
 }
 
-/** Appends a sent message, keeping the last `limit`. */
+/**
+ * Appends a sent message, keeping the last `limit`. One whose request the list already holds is not added again: the
+ * host says where a request stands (`request/state`, with what was sent) as soon as it waits, before the send's answer,
+ * which comes after the wake merge window. The list keeps what the host said; the same list comes back.
+ */
 export function appendSent(list: SentMessage[], message: SentMessage, limit = 50): SentMessage[] {
+  if (message.id !== undefined && list.some((m) => m.id === message.id)) return list;
   return [...list, message].slice(-limit);
 }
 

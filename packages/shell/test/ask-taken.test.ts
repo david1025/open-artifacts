@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deliveryOfState, isWorking, ownerState, parseSent, sentAfterRequests, takenSent, type Owner, type SentMessage } from '../src/shell/model.ts';
+import { appendSent, deliveryOfState, isWorking, ownerState, parseSent, sentAfterRequests, takenSent, type Owner, type SentMessage } from '../src/shell/model.ts';
 
 test('taken: waiting messages become delivered, the others stay', () => {
   const list: SentMessage[] = [
@@ -104,4 +104,22 @@ test('agent replies and hydrated Ask history sync from requests and survive relo
   assert.equal(ownerState({ ...offlineHook, wakes: true }, {}), 'idle');
   assert.equal(isWorking({ ...offlineHook, working: true }, {}), true);
   assert.equal(ownerState({ ...offlineHook, working: true }, {}), 'working');
+});
+
+test("a request the host named before the send's answer is shown once", () => {
+  // 2026-12-07: `request/state` (with what was sent) comes as soon as the request waits; the send's answer comes after
+  // the wake merge window. The pane showed the message twice, and the agent's reply under each.
+  const heard = sentAfterRequests([], [{ id: 'ask_1', kind: 'request', state: 'taken', at: '2026-12-07T19:16:46.001Z', text: 'Rename the brand' }]);
+  assert.equal(heard.length, 1);
+  const sent = appendSent(heard, { text: 'Rename the brand', at: '2026-12-07T19:16:47.512Z', delivery: 'inbox', id: 'ask_1' });
+  assert.equal(sent, heard, 'the same list: nothing added');
+  assert.equal(sent[0]?.delivery, 'delivered', 'what the host said is kept, not the older answer of the send');
+
+  const replied = sentAfterRequests(sent, [{ id: 'ask_1', state: 'done', reply: 'Renamed it.' }]);
+  assert.deepEqual(replied.map((m) => m.reply), ['Renamed it.']);
+
+  // Another request, and a message the host does not follow by id, are added as before.
+  assert.equal(appendSent(sent, { text: 'Shorter ending', at: '2026-12-07T19:17:40.929Z', delivery: 'inbox', id: 'ask_2' }).length, 2);
+  const noIds: SentMessage[] = [{ text: 'Same words', at: '2026-12-07T19:18:00Z', delivery: 'delivered' }];
+  assert.equal(appendSent(noIds, { text: 'Same words', at: '2026-12-07T19:18:01Z', delivery: 'delivered' }).length, 2);
 });
