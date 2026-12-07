@@ -312,7 +312,7 @@ export function TitleMenu() {
           </MenuItem>
         ) : null}
         {canOpen && owner ? (
-          <MenuItem icon={<MessageSquare className="size-3.5" />} shortcut={owner.live ? (owner.harnessTitle ?? owner.harness) : `${owner.harnessTitle ?? owner.harness} · ${t('offline')}`} onSelect={openSession}>
+          <MenuItem icon={<MessageSquare className="size-3.5" />} shortcut={owner.live || owner.wakes ? (owner.harnessTitle ?? owner.harness) : `${owner.harnessTitle ?? owner.harness} · ${t('offline')}`} onSelect={openSession}>
             {t('openSession')}
           </MenuItem>
         ) : null}

@@ -24,7 +24,7 @@ every type, with each type's own editor and comments inside. `/open-artifacts sl
 | [`../skills/open-artifacts/`](../skills/open-artifacts/SKILL.md) | any other agent that reads skills (`npx skills add openartifactsai/open-artifacts-skills -g`) | the command line | in the result of any call, or by `wait` |
 
 Whatever the app, comments also come back in the `messages` of any Open Artifacts tool result, and an agent can
-wait for them (`ArtifactComments {action: "wait"}`). A full thread ID and its unique prefix identify the same discussion across adapters.
+wait for them (`ArtifactComments {action: "wait"}`). A full thread ID and its unique prefix identify the same discussion across adapters; for an Ask-pane request (`Request: ask_…`), `ArtifactComments {action: "reply", url, thread_id: "ask_…", text}` (or the turn's final response, in apps with a `Stop` hook) sends the agent's reply back to the Ask pane.
 
 Comments go to the session that owns the artifact. One the person made on the home page or opened from a folder has
 no owner session: what is sent from it waits, and goes once to the session that becomes its owner, by `adopt`, by

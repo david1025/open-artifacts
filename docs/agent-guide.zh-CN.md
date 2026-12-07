@@ -126,7 +126,7 @@ node <skill>/scripts/open-artifacts.mjs artifact --file request.json
 2. 如果评论指代当前画面（“这个卡片”“把它加宽”）而锚点不够明确，调用 `Artifact {action: "call", url, name: "context"}` 查看用户当前视角和选中项。
 3. 重新读取作品最新内容（用户可能在留评论的同时手动改了页面）。
 4. 完成修改，必要时运行 `check`。
-5. **只回复发给你的线程**：
+5. **只回复发给你的线程或 Ask 面板请求**：
    ```json
    ArtifactComments {
      "action": "reply",
@@ -136,7 +136,8 @@ node <skill>/scripts/open-artifacts.mjs artifact --file request.json
      "resolve": true
    }
    ```
-6. 在对话里简短告知已在评论线程中回复即可。
+   对于来自作品侧边 Ask 面板的 `[Artifact edit request sent to agent]` 消息（`Request: ask_…`），可以把 `ask_…` 作为 `thread_id` 传入来回传回复（无需 `resolve`）；在安装了 `Stop` hook 的应用里，也可以直接在每轮最终回复中作答，hook 会自动把本轮回复同步回 Ask 面板。
+6. 回复页面钉选评论线程后，在主对话里简短告知已在评论线程中回复即可。
 
 ### 新建作品类型（`/open-artifacts new-type`）
 

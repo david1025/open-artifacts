@@ -135,7 +135,7 @@ import { WebShareHub } from './web-share.ts';
 import { SiteRegistry } from './sites.ts';
 import { Shares } from './shares.ts';
 import { callerFromRequest, handleMcp, uiFromRequest, type McpMessage, type McpReply } from './mcp.ts';
-import { nudgeReady, nudgeSession } from './nudge.ts';
+import { nudgeableSession, nudgeReady, nudgeSession } from './nudge.ts';
 import { startOf } from './harness-profiles.ts';
 import { profileSessionModels, profileStarterHarness, profileStarters, startProfileSession } from './session-starter.ts';
 import { HostStarters, hostStarterOf } from './host-starters.ts';
@@ -629,7 +629,12 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
   /** Where what pages sent to the agent stands, by request (`requests.ts`). */
   readonly requests: RequestLedger;
   /** The session keys whose harness runs a hook when the agent stops: the daemon hears those sessions' turns end. */
+  /** Sessions that have run a `Stop` hook, by key: their turns end there, not when an artifact's page goes quiet. */
   private readonly stopHooks = new Set<string>();
+  /** Whether the caller supplied a custom `nudge` callback (tests). */
+  private readonly customNudge: boolean;
+  /** Short-lived cache of `nudgeReady(harness)` so listing many artifacts checks an app's hub/command at most every 2 s. */
+  private readonly nudgeChecks = new Map<string, { at: number; ok: boolean }>();
   readonly wake: WakeRouter;
   readonly servers: TypeServers;
   readonly tools: Tools;
@@ -758,7 +763,16 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     this.requests = new RequestLedger({
       goneMs: ownerGoneMs,
       changed: (artifactId, entry) => {
-        this.broadcast({ type: 'request/state', artifactId, id: entry.id, kind: entry.kind, state: entry.state });
+        this.broadcast({
+          type: 'request/state',
+          artifactId,
+          id: entry.id,
+          kind: entry.kind,
+          state: entry.state,
+          at: entry.at,
+          ...(entry.text ? { text: entry.text } : {}),
+          ...(entry.reply ? { reply: entry.reply, ...(entry.repliedAt ? { repliedAt: entry.repliedAt } : {}) } : {}),
+        });
         // One a site sent here: its pages read where it stands from the site, which is told.
         if (entry.origin) this.link?.requestState(entry.origin, artifactId, entry);
       },
@@ -793,6 +807,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       },
       log,
     });
+    this.customNudge = !!options.nudge;
     const nudge = options.nudge ?? ((target: SessionRef, payload: WakePayload) => void nudgeSession(target, payload.artifact, { log }));
     this.wake = new WakeRouter({
       store: this.store,
@@ -804,7 +819,15 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       emit: (event) => this.broadcast(event),
       // A session in an Orca terminal, where nothing else starts its turn: a line typed there does, instead of its
       // profile's nudge (Codex's `codex queue` included), as the Orca plugin does where it runs.
-      nudge: (target, payload) => (this.orcaWaker.claims(target) ? this.orcaWaker.add(target, payload) : nudge(target, payload)),
+      nudge: (target, payload) => {
+        if (this.orcaWaker.claims(target)) {
+          this.orcaWaker.add(target, payload);
+          return true;
+        }
+        const ok = this.wakesSession(target);
+        nudge(target, payload);
+        return ok;
+      },
       delivered: (session, artifactId) => this.harnesses?.touch(session, artifactId, 'wake'),
     });
     this.servers = new TypeServers({ daemonUrl: () => this.origin, tokenFor: (typeId) => this.typeToken(typeId), log, changed: () => this.harnesses?.embed.originsChanged() });
@@ -959,6 +982,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
         },
       }),
       touched: (caller, id) => this.harnesses?.touch(caller, id),
+      replyRequest: (id, threadId, text, opts) => this.requests.reply(id, threadId, text, opts)?.id ?? null,
       handOff: (id, owner, how) => this.wake.handOff(id, owner, how),
       importShared: async (source, how) => {
         const copy = await fetchLinkedCopy(source);
@@ -2156,10 +2180,25 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
     return take;
   }
 
+  /** Whether the daemon can start a turn in an unattached `target` session now (Orca terminal or profile `nudge`). */
+  private wakesSession(target: SessionRef | null | undefined): boolean {
+    if (!target) return false;
+    if (this.orcaWaker.claims(target)) return true;
+    if (this.customNudge) return !!target.session;
+    if (!nudgeableSession(target.session)) return false;
+    const now = Date.now();
+    const cached = this.nudgeChecks.get(target.harness);
+    if (cached && now - cached.at < 2_000) return cached.ok;
+    const ok = nudgeReady(target.harness);
+    this.nudgeChecks.set(target.harness, { at: now, ok });
+    return ok;
+  }
+
   /** One artifact as lists show it. */
   artifactView(record: ArtifactRecord): ArtifactView {
     const type = this.typeOf(record);
     const live = this.harnesses.statusOf(record.owner);
+    const wakes = !live.live && this.wakesSession(record.owner);
     return {
       id: record.id,
       url: artifactUrl(record.id),
@@ -2175,7 +2214,14 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       view_url: this.viewUrl(record.id),
       page_url: this.pages.get(record.id)?.page_url ?? this.viewUrl(record.id),
       owner: record.owner
-        ? { harness: record.owner.harness, session: record.owner.session, workspace: record.owner.workspace, ...live, working: this.harnesses.workingOn(record.owner, record.id) }
+        ? {
+            harness: record.owner.harness,
+            session: record.owner.session,
+            workspace: record.owner.workspace,
+            ...live,
+            working: this.harnesses.workingOn(record.owner, record.id),
+            ...(wakes ? { wakes: true } : {}),
+          }
         : null,
       pinned: !!record.pinnedAt,
       createdAt: record.createdAt,
@@ -2761,7 +2807,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       agentName: this.agentNameOf(record),
       wakesIdle: this.harnesses.wakesIdle(record.owner?.harness),
       waiting: this.requests.waitingCount(record.id),
-      requests: this.requests.of(record.id),
+      requests: this.requests.of(record.id, { summary: true }),
     };
   }
 
@@ -4156,7 +4202,16 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       case 'hook': {
         // A harness hook (`open-artifacts hook <event>`): remember the session and its processes, hand it what waited
         // (unless `take: false`: a later hook of the same turn hands it over).
-        const body = await readJsonBody<{ harness: string; session: string; workspace: string; pids: number[]; take?: boolean; event?: string; orca?: { pane?: unknown } }>(req);
+        const body = await readJsonBody<{
+          harness: string;
+          session: string;
+          workspace: string;
+          pids: number[];
+          take?: boolean;
+          event?: string;
+          orca?: { pane?: unknown };
+          reply?: unknown;
+        }>(req);
         const ref: SessionRef = { harness: String(body.harness ?? 'mcp'), session: body.session || null, workspace: body.workspace || null };
         for (const pid of Array.isArray(body.pids) ? body.pids : []) this.harnesses.registerPid(Number(pid), ref);
         // The Orca pane the agent runs in (`ORCA_PANE_KEY`), where a line wakes it (`orca-wake.ts`); a hook that names
@@ -4164,12 +4219,17 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
         const pane = orcaPaneKey(body.orca && typeof body.orca === 'object' ? body.orca.pane : null);
         this.harnesses.remember(ref, { orca: pane ? { pane } : null });
         const keys = [sessionKeyOf(ref), sessionKeyOf({ harness: ref.harness, session: null, workspace: ref.workspace })].filter((k): k is string => !!k);
+        // Start or refresh the hook turn before taking the inbox so wakes taken here mark their artifacts at work.
+        if (body.event === 'UserPromptSubmit' || (body.event === 'Stop' && body.take !== false)) this.harnesses.hookRunning(keys);
         const messages = body.take === false ? [] : [...new Set(keys)].flatMap((key) => this.inbox.take(key)).map((m) => m.text);
         // The hook that runs when the agent stops, with nothing to hand over: the session's turn ended, and what it
         // took is done. One that hands messages over continues the turn with them.
         if (body.event === 'Stop') {
           for (const key of keys) this.stopHooks.add(key);
-          if (!messages.length) this.requests.turnEnded(keys);
+          if (!messages.length) {
+            this.requests.turnEnded(keys, typeof body.reply === 'string' ? body.reply : null);
+            this.harnesses.hookStopped(keys);
+          }
         }
         return sendJson(res, 200, { messages });
       }

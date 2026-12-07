@@ -44,6 +44,7 @@ import { api, ensureDaemon, readDaemon, restartDaemon } from '../client.ts';
 import { harnessProfile, shippedProfilesDir } from '../harness.ts';
 import { addUserProfile, listProfiles, removeProfile } from '../harness-profiles.ts';
 import { hookDialectOf } from '../hook-dialects.ts';
+import { extractHookReply } from '../hook-reply.ts';
 import { clientShowsApps } from '../mcp-app.ts';
 import { relaySamplingStream, samplingOf } from '../models/mcp-sampling.ts';
 import { files, openArtifactsHome } from '../paths.ts';
@@ -583,6 +584,7 @@ async function hook(event: string | undefined): Promise<void> {
   const take = !dialect.leaves(event, input);
   // In an Orca terminal: the pane, where the daemon types a line to wake the agent when it is idle (orca-wake.ts).
   const pane = orcaPaneKey(process.env.ORCA_PANE_KEY);
+  const reply = canonical === 'Stop' ? extractHookReply(input) : null;
   const body = await api<{ messages?: string[] }>(state, 'hook', {
     event: canonical,
     harness,
@@ -591,6 +593,7 @@ async function hook(event: string | undefined): Promise<void> {
     pids: ancestors(process.ppid, 4),
     take,
     ...(pane ? { orca: { pane } } : {}),
+    ...(reply ? { reply } : {}),
   }).catch(() => ({ messages: [] }));
   const messages = body.messages ?? [];
   if (!messages.length) return;

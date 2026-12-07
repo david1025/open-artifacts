@@ -167,6 +167,9 @@ export function sessionModelsOf(raw: unknown): SessionModelsResult {
   return { models, default: { model, ...(typeof first!.effort === 'string' && efforts.get(model)!.has(first!.effort) ? { effort: first!.effort } : {}) } };
 }
 
+/** The longest an unattached hook turn stays active if its process dies without running `Stop`, ms. */
+const HOOK_TURN_MAX_MS = 15 * 60_000;
+
 /** How recently a hook or attach must have seen a session for a session-less MCP bridge to fall back to it, ms. */
 const RECENT_SESSION_MS = 2 * 60 * 60_000;
 
@@ -579,6 +582,8 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
   private readonly known: Record<string, KnownSession>;
   /** Polling connections by session key. */
   private readonly polls = new Map<string, PollConnection>();
+  /** Active turns of hook-driven sessions (no persistent adapter socket), by session key. */
+  private readonly hookTurns = new Map<string, { at: number; touched: Set<string> }>();
   private readonly sweep: ReturnType<typeof setInterval>;
   /** Embedding: origins, host origins, top-level views (`harness-embed.ts`). */
   readonly embed: EmbedViews;
@@ -595,6 +600,15 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
     this.known = readJson<{ sessions?: Record<string, KnownSession> } | null>(files.sessions(), {})?.sessions ?? {};
     this.sweep = setInterval(() => {
       for (const conn of this.polls.values()) if (conn.stale) this.dropConnection(conn);
+      const now = Date.now();
+      let dropped = false;
+      for (const [key, turn] of this.hookTurns) {
+        if (now - turn.at > HOOK_TURN_MAX_MS) {
+          if (turn.touched.size) dropped = true;
+          this.hookTurns.delete(key);
+        }
+      }
+      if (dropped) this.emit('changed');
     }, 5000);
     this.sweep.unref?.();
   }
@@ -809,6 +823,34 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
   }
 
   /**
+   * A hook (`UserPromptSubmit` / `PreInvocation`, or `Stop` continuing with waiting messages) says an unattached
+   * session is running a turn now: subsequent tool calls and inbox wakes in this turn mark their artifacts at work
+   * until `Stop` runs with no waiting messages ({@link hookStopped}).
+   */
+  hookRunning(keys: readonly (string | null | undefined)[]): void {
+    const now = Date.now();
+    for (const key of keys) {
+      if (!key || this.sessions.get(key)?.conn) continue;
+      const existing = this.hookTurns.get(key);
+      if (existing) existing.at = now;
+      else this.hookTurns.set(key, { at: now, touched: new Set() });
+    }
+  }
+
+  /** A `Stop` hook with nothing left to hand over ended the turn of `keys`. */
+  hookStopped(keys: readonly (string | null | undefined)[]): void {
+    let changed = false;
+    for (const key of keys) {
+      if (!key) continue;
+      const turn = this.hookTurns.get(key);
+      if (!turn) continue;
+      if (turn.touched.size) changed = true;
+      this.hookTurns.delete(key);
+    }
+    if (changed) this.emit('changed');
+  }
+
+  /**
    * The session works on artifact `artifactId` in this turn: an artifact tool named or made it, it wrote the
    * artifact's files, it opened it, or a wake for it reached the session. Tool calls and writes count while the session
    * runs; a wake counts at any time, since it starts the turn that answers it. The turn's end forgets them.
@@ -816,16 +858,33 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
   touch(ref: SessionRef | string | null | undefined, artifactId: string, how: 'call' | 'wake' = 'call'): void {
     const key = typeof ref === 'string' ? ref : sessionKeyOf(ref);
     const session = key ? this.sessions.get(key) : undefined;
-    if (!session?.conn || (how === 'call' && session.status !== 'running')) return;
-    if (session.touched?.has(artifactId)) return;
-    (session.touched ??= new Set()).add(artifactId);
-    if (session.status === 'running') this.emit('changed');
+    if (session?.conn) {
+      if (how === 'call' && session.status !== 'running') return;
+      if (session.touched?.has(artifactId)) return;
+      (session.touched ??= new Set()).add(artifactId);
+      if (session.status === 'running') this.emit('changed');
+      return;
+    }
+    const turn = key ? this.hookTurns.get(key) : undefined;
+    if (!turn) return;
+    turn.at = Date.now();
+    if (turn.touched.has(artifactId)) return;
+    turn.touched.add(artifactId);
+    this.emit('changed');
   }
 
   /** The session runs a turn that works on artifact `artifactId` ({@link touch}): its pages show the agent at work. */
   workingOn(ref: SessionRef | null | undefined, artifactId: string): boolean {
-    const session = ref ? this.sessions.get(sessionKeyOf(ref) ?? '') : undefined;
-    return !!session?.conn && session.status === 'running' && !!session.touched?.has(artifactId);
+    const key = ref ? sessionKeyOf(ref) : null;
+    const session = key ? this.sessions.get(key) : undefined;
+    if (session?.conn) return session.status === 'running' && !!session.touched?.has(artifactId);
+    const turn = key ? this.hookTurns.get(key) : undefined;
+    if (!turn) return false;
+    if (Date.now() - turn.at > HOOK_TURN_MAX_MS) {
+      this.hookTurns.delete(key!);
+      return false;
+    }
+    return turn.touched.has(artifactId);
   }
 
   /** On a fresh attach: whether the session ran a turn before and attaches as no longer running (the turn ended meanwhile). */
