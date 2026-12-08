@@ -25,7 +25,12 @@
 //      the ledger; Orca refused while not running (`app_not_running`), then migrated once `--approve` gives the
 //      fingerprint it asked for; DeepSeek Harness installed into its desktop profile, with no check that the app is
 //      quit, and told to reopen it; npm's dsh on PATH, without the app, installs into the web profile.
-//  (j) Doubao Work (macOS; elsewhere it is not looked for): found by its .app, `agents prepare doubao` writes
+//  (j) WorkBuddy, whose command line is only the one inside its `.app`: a `codebuddy` on PATH is not it; a fake one named
+//      by OPEN_ARTIFACTS_WORKBUDDY_BIN (it runs only with CODEBUDDY_FORCE_LITE_WB_BUNDLE=1 and CODEBUDDY_CONFIG_DIR),
+//      with a `product.json` beside it naming its folder: signed out, the install is `app_signed_out`; then install from
+//      an older runtime (current for it), the list from the built one (outdated), update (the plugin it runs carries
+//      the skill at its root, no `skills/` folder), uninstall.
+//  (k) Doubao Work (macOS; elsewhere it is not looked for): found by its .app, `agents prepare doubao` writes
 //      <home>/agent-plugins/doubao/open-artifacts-doubao.zip alone (the built plugin zipped, small, no whole skill), the
 //      guide names it, and the skill Doubao copies from it (`.user_skills/open-artifacts/SKILL.md`) is the plugin,
 //      `current` at the built version (doctor reads the same), then `outdated`.
@@ -95,7 +100,7 @@ describe('open-artifacts agents', { skip }, () => {
     fs.cpSync(path.join(SKILL, 'vendor', 'agent-plugins'), path.join(oldRuntime, 'vendor', 'agent-plugins'), { recursive: true });
     fs.writeFileSync(path.join(oldRuntime, 'vendor', 'runtime.json'), JSON.stringify({ version: '0.24.0' }));
     fs.copyFileSync(path.join(SKILL, 'SKILL.md'), path.join(oldRuntime, 'SKILL.md'));
-    for (const [wrapper, manifest] of [['claude-code', '.claude-plugin/plugin.json'], ['codex', 'plugin.json'], ['copilot', 'plugin.json'], ['grok', '.grok-plugin/plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['antigravity', 'plugin.json']]) {
+    for (const [wrapper, manifest] of [['claude-code', '.claude-plugin/plugin.json'], ['codex', 'plugin.json'], ['copilot', 'plugin.json'], ['grok', '.grok-plugin/plugin.json'], ['workbuddy', '.codebuddy-plugin/plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['antigravity', 'plugin.json']]) {
       const file = path.join(oldRuntime, 'vendor', 'agent-plugins', wrapper, manifest);
       fs.writeFileSync(file, JSON.stringify({ ...readJson(file), version: '0.24.0' }, null, 2));
     }
@@ -121,7 +126,7 @@ describe('open-artifacts agents', { skip }, () => {
     assert.equal(result.code, 0, result.stderr);
     const report = result.json;
     assert.equal(report.version, version);
-    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao']);
+    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao']);
     for (const id of ['claude-code', 'codex', 'copilot', 'grok']) {
       const app = appOf(report, id);
       assert.equal(app.app.by, 'cli', id);
@@ -529,7 +534,85 @@ describe('open-artifacts agents', { skip }, () => {
     assert.deepEqual(cliOnly.json.next, [{ code: 'dsh-profile-restart', args: { profile: 'web' } }]);
   });
 
-  it('(j) Doubao Work: the ZIP to upload, the guide, and the skill Doubao copies from it', T, async () => {
+  it('(j) WorkBuddy: its command line with the two variables it needs, signed out, install, list, update, uninstall', T, async () => {
+    // A codebuddy on PATH is CodeBuddy Code, not WorkBuddy.
+    const codebuddy = path.join(root, 'bin-codebuddy');
+    fs.mkdirSync(codebuddy, { recursive: true });
+    fs.writeFileSync(path.join(codebuddy, 'codebuddy'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)} workbuddy "$@"\n`);
+    fs.chmodSync(path.join(codebuddy, 'codebuddy'), 0o755);
+    const onPath = appOf((await agents(['list', '--json'], { PATH: [codebuddy, env.PATH].join(path.delimiter) })).json, 'workbuddy');
+    assert.equal(onPath.app.found, false, JSON.stringify(onPath.app));
+
+    // The fake laid out as the real one is in the app: cli/bin/<it>, and cli/product.json naming the folder.
+    const cliDir = path.join(root, 'workbuddy-cli');
+    const cli = path.join(cliDir, 'bin', 'workbuddy');
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.writeFileSync(cli, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)} workbuddy "$@"\n`);
+    fs.chmodSync(cli, 0o755);
+    writeJson(path.join(cliDir, 'product.json'), { productName: 'WorkBuddy AI', dataFolderName: '.workbuddy-e2e' });
+    const config = path.join(home, '.workbuddy-e2e');
+    const withCli = { OPEN_ARTIFACTS_WORKBUDDY_BIN: cli };
+    const old = { ...withCli, OPEN_ARTIFACTS_AGENTS_RUNTIME: oldRuntime };
+
+    const listed = appOf((await agents(['list', '--json'], withCli)).json, 'workbuddy');
+    assert.deepEqual([listed.app.by, listed.app.cli, listed.plugin.state], ['cli', cli, 'absent']);
+    assert.deepEqual(listed.actions, ['install', 'guide', 'prepare']);
+
+    // Signed out in the app: the first command says so, and nothing is kept.
+    clearCalls();
+    fs.mkdirSync(config, { recursive: true });
+    fs.writeFileSync(path.join(config, 'fake-signed-out'), '');
+    const out = await agents(['install', 'workbuddy', '--json'], old);
+    assert.equal(out.code, 1, out.stdout + out.stderr);
+    assert.equal(out.json.error.code, 'app_signed_out');
+    assert.deepEqual(callLines(), [`workbuddy plugin marketplace add ${market()}`]);
+    assert.equal(fs.existsSync(path.join(market(), 'workbuddy')), false);
+    fs.rmSync(path.join(config, 'fake-signed-out'));
+
+    // Install (from an older runtime): the fake refuses to run without the variables, so it ran with them.
+    clearCalls();
+    const installed = await agents(['install', 'workbuddy', '--json'], old);
+    assert.equal(installed.code, 0, installed.stdout + installed.stderr);
+    assert.deepEqual(callLines(), [`workbuddy plugin marketplace add ${market()}`, 'workbuddy plugin install open-artifacts@open-artifacts --scope user']);
+    assert.deepEqual([installed.json.app.plugin.state, installed.json.app.plugin.version, installed.json.app.plugin.source], ['current', '0.24.0', 'managed']);
+    assert.ok(installed.json.steps.at(-1).command.startsWith(`CODEBUDDY_FORCE_LITE_WB_BUNDLE=1 CODEBUDDY_CONFIG_DIR=${config} ${cli} plugin install`), installed.json.steps.at(-1).command);
+    assert.deepEqual(installed.json.next, [{ code: 'workbuddy-new-task' }]);
+    assert.equal(readJson(path.join(config, 'settings.json')).enabledPlugins['open-artifacts@open-artifacts'], true);
+    assert.equal(readJson(path.join(config, 'plugins', 'known_marketplaces.json'))['open-artifacts'].source.path, market());
+    assert.equal(readJson(path.join(market(), '.codebuddy-plugin', 'marketplace.json')).plugins[0].source, './workbuddy');
+
+    // Current for that runtime; the built one is newer.
+    assert.equal(appOf((await agents(['list', '--json'], old)).json, 'workbuddy').plugin.state, 'current');
+    const behind = appOf((await agents(['list', '--json'], withCli)).json, 'workbuddy');
+    assert.equal(behind.plugin.state, 'outdated');
+    assert.deepEqual(behind.actions, ['update', 'uninstall', 'repair', 'guide']);
+
+    clearCalls();
+    const updated = await agents(['update', 'workbuddy', '--json'], withCli);
+    assert.equal(updated.code, 0, updated.stdout + updated.stderr);
+    assert.deepEqual(callLines(), ['workbuddy plugin update open-artifacts@open-artifacts']);
+    assert.deepEqual([updated.json.app.plugin.state, updated.json.app.plugin.version], ['current', version]);
+    const installPath = readJson(path.join(config, 'plugins', 'installed_plugins.json')).plugins['open-artifacts@open-artifacts'][0].installPath;
+    assert.equal(installPath, path.join(config, 'plugins', 'cache', 'open-artifacts', 'open-artifacts', version));
+    assert.equal(readJson(path.join(installPath, 'vendor', 'runtime.json')).version, version, 'it runs the built skill, at the plugin\'s root');
+    assert.equal(fs.readFileSync(path.join(installPath, 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8'));
+    assert.ok(fs.existsSync(path.join(installPath, 'scripts', 'open-artifacts.mjs')));
+    assert.equal(fs.existsSync(path.join(installPath, 'skills')), false, 'no skills/ folder, whose type skills WorkBuddy would load too');
+    assert.equal(fs.readFileSync(path.join(installPath, 'hooks', 'hooks.json'), 'utf8'), fs.readFileSync(path.join(SKILL, 'vendor', 'agent-plugins', 'workbuddy', 'hooks', 'hooks.json'), 'utf8'));
+
+    clearCalls();
+    const removed = await agents(['uninstall', 'workbuddy', '--json'], withCli);
+    assert.equal(removed.code, 0, removed.stdout + removed.stderr);
+    assert.deepEqual(callLines(), ['workbuddy plugin uninstall open-artifacts@open-artifacts', 'workbuddy plugin marketplace remove open-artifacts']);
+    assert.equal(removed.json.app.plugin.state, 'absent');
+    assert.deepEqual(readJson(path.join(config, 'plugins', 'installed_plugins.json')).plugins, {});
+    assert.deepEqual(readJson(path.join(config, 'plugins', 'known_marketplaces.json')), {});
+    assert.equal(fs.existsSync(path.join(market(), 'workbuddy')), false);
+    assert.equal(fs.existsSync(path.join(market(), '.codebuddy-plugin')), false);
+    assert.equal(readJson(path.join(market(), 'installs.json')).apps.workbuddy, undefined);
+  });
+
+  it('(k) Doubao Work: the ZIP to upload, the guide, and the skill Doubao copies from it', T, async () => {
     const zip = path.join(market(), 'doubao', 'open-artifacts-doubao.zip');
     if (process.platform !== 'darwin') {
       // Where Doubao Work keeps its files elsewhere is not known: it is not looked for, and nothing is made.

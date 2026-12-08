@@ -77,7 +77,7 @@ Artifact をその一部にできます。エージェントは自身のツー�
 すでに Open Artifacts がある場合は、Open Artifacts 自身が持っているプラグインを使って、これを代わりに任せることもできます（ダウンロードは不要で、オフラインでも動きます）。
 Open Artifacts Desktop（サイドバーの **Agent plugins**）またはコマンドライン（`npm install -g @openartifactsai/cli`）を使うと、コンピューター上のエージェントアプリを見つけ、
 それぞれのプラグインのバージョンを表示し、Claude Code、Codex、GitHub Copilot CLI、Grok Build、Cursor、Antigravity、Hermes、Devin、Pi、OMP、
-DeepSeek Harness（macOS ではそのアプリ、または PATH 上の npm の `dsh`）、そして macOS では Orca のプラグインをインストール、更新、削除できます。
+DeepSeek Harness（macOS ではそのアプリ、または PATH 上の npm の `dsh`）、そして macOS では Orca と WorkBuddy のプラグインをインストール、更新、削除できます。
 
 ```bash
 open-artifacts agents list
@@ -102,6 +102,7 @@ Orca は、プラグインに何を許可するかを一度だけ確認します
 | [Grok Build](plugins/grok/README.md) | `grok plugin install openartifactsai/open-artifacts-grok --trust` を実行し（または展開した `grok/` フォルダーを `grok plugin install` でインストールし）、新しい `grok` セッションを始めます。 |
 | [ZCode](plugins/zcode/README.md) | `https://github.com/openartifactsai/open-artifacts-zcode` を恒久的な場所にクローンし、Plugin Marketplace でそのフォルダーをプラグインマーケットプレイスとして追加して、一覧から **Open Artifacts** をインストールします。 |
 | [Devin](plugins/devin/README.md)（CLI、Devin Desktop） | `devin plugins install openartifactsai/open-artifacts-devin` を実行し、新しいセッションを始めます。 |
+| [WorkBuddy](plugins/workbuddy/README.md)（WorkBuddy AI デスクトップアプリ） | WorkBuddy で `openartifactsai/open-artifacts-workbuddy`（または展開した `open-artifacts-plugins` フォルダー）をプラグインマーケットプレイスとして追加し、そこから **Open Artifacts** をインストールして、新しいタスクを始めます。 |
 | [豆包工作](plugins/doubao/README.md)（Doubao Work） | リリースの **Assets** から `open-artifacts-doubao.zip` をダウンロードします。豆包工作で「插件 · 技能」（プラグイン・スキル）を開き、「插件」タブの「+ 添加」（追加）から「上传插件」（プラグインをアップロード）を選んで、その ZIP を指定します。「本地电脑」（ローカルコンピューター）のタスクで、名前を挙げて頼む（「用 Open Artifacts 做……」）か、「技能」（スキル）から選びます。名前を挙げない依頼は豆包自身のスキルが受けます。初回の利用時にランタイム（約 26 MB）をダウンロードします。 |
 | [Orca](plugins/orca/README.md)（1.4.276 以降） | 各エージェント自身のプラグインと併用します。`orca plugin install https://github.com/openartifactsai/open-artifacts-orca` を実行し、表示されるアクセス権を確認してから、出力された `--approve <fingerprint>` を付けてもう一度実行します。 |
 | [Web 版の ChatGPT](plugins/chatgpt/README.md) | 展開した `chatgpt/` フォルダーにあるビルド済みのコネクターを実行し、HTTPS で接続します。 |
@@ -241,7 +242,7 @@ JavaScript にコンパイル）、`@openartifactsai/cli`（デーモンを同�
    そのタグの変更履歴のエントリーを必須とします。npm の trusted publishing で新しいバージョンのパッケージを公開し、
    タグの GitHub リリースに `open-artifacts-plugins.zip` と豆包工作のプラグイン `open-artifacts-doubao.zip` を添付して、変更履歴のエントリーをリリースノートとして使います。
    続いて、各プラグインのビルドを、アプリがインストール元にするリポジトリー（`open-artifacts-claude-code`、`-codex`、`-copilot`、
-   `-cursor`、`-devin`、`-zcode`、`-hermes`、`-agy`、`-grok`、`-orca`）に、skill を `open-artifacts-skills` にコミットし、
+   `-cursor`、`-devin`、`-zcode`、`-hermes`、`-agy`、`-grok`、`-workbuddy`、`-orca`）に、skill を `open-artifacts-skills` にコミットし、
    バージョンのタグを付けます。インストール済みのプラグインは、各アプリの更新コマンドで更新できます。
    ウェブサイトはこのリポジトリの外で管理され、リリースの後に別途デプロイされます。
 

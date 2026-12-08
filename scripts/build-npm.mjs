@@ -330,7 +330,7 @@ npx @openartifactsai/cli help
 
 It carries the daemon, the Shell and the built-in types, and starts the one local daemon when none runs. The same
 folder is the \`open-artifacts\` skill (\`SKILL.md\`); the plugins for Claude Code, Codex, Cursor, Copilot,
-Antigravity and Grok Build carry it too. See the [repository](${REPOSITORY}) for them.
+Antigravity, Grok Build and WorkBuddy carry it too. See the [repository](${REPOSITORY}) for them.
 `,
   );
   return published;

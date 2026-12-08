@@ -26,6 +26,7 @@ import { hermes } from './drivers/hermes.ts';
 import { omp } from './drivers/omp.ts';
 import { orca } from './drivers/orca.ts';
 import { pi } from './drivers/pi.ts';
+import { workbuddy } from './drivers/workbuddy.ts';
 import { zcode } from './drivers/zcode.ts';
 
 export const AGENT_DRIVERS: readonly AgentDriver[] = [
@@ -33,6 +34,7 @@ export const AGENT_DRIVERS: readonly AgentDriver[] = [
   codex,
   copilot,
   grok,
+  workbuddy,
   cursor,
   antigravity,
   hermes,

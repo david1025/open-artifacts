@@ -3,12 +3,13 @@
  * Shared by the two builds that write them, so a plugin assembled on a person's computer from the skill's copy is the
  * same, byte for byte, as the one `dist/plugins/` holds:
  *
- *   scripts/build-plugins.mjs   dist/plugins/<name>/ = the wrapper + skills/open-artifacts/ (the skill)
+ *   scripts/build-plugins.mjs   dist/plugins/<name>/ = the wrapper + skills/open-artifacts/ (the skill; WorkBuddy's at
+ *                               the plugin's root, `SKILL_AT`)
  *   scripts/build-skill.mjs     skills/open-artifacts/vendor/agent-plugins/<name>/ = the wrapper alone, and
  *                               vendor/agent-plugins/marketplace/ = plugins/_marketplace/ (the marketplace files)
  *
  * The command line's `agents` engine (packages/daemon/src/agent-apps/) assembles a plugin from the second: the wrapper,
- * then the skill folder it runs from copied as `skills/open-artifacts/`.
+ * then the skill folder it runs from copied as `skills/open-artifacts/` (or where its driver's `skillAt` says).
  *
  * A wrapper is `plugins/<name>/` without its `test/` folder (and the plugin's `LEFT_OUT` folders and files),
  * `node_modules` and `__pycache__`, with its `BUNDLED` files bundled with esbuild into one dependency-free ES module
@@ -29,6 +30,15 @@ import { pathToFileURL } from 'node:url';
 export const BUNDLED = { zcode: ['extension/index.mjs'], orca: [['src/main.mjs', 'dist/main.mjs']] };
 /** Plugins that carry no copy of the skill. */
 export const NO_SKILL = new Set(['orca']);
+/**
+ * Per plugin, where it carries the skill when not in `skills/open-artifacts/`: `.`, the plugin's root. WorkBuddy loads
+ * every `SKILL.md` under a plugin's `skills/`, the type skills in the skill's `vendor/artifact-types/` too, and at the
+ * root only `SKILL.md` (the daemon's WorkBuddy driver says the same, `skillAt`).
+ */
+export const SKILL_AT = { workbuddy: '.' };
+
+/** Where plugin `name` carries the skill, inside the plugin folder (`/`-separated): `skills/open-artifacts`, or `.`. */
+export const skillPathOf = (name) => SKILL_AT[name] ?? 'skills/open-artifacts';
 /** Per plugin, folders and files (inside the plugin folder) left out of the build besides `test/`. */
 export const LEFT_OUT = { orca: ['src'], doubao: ['src', 'README.md', 'README.zh-CN.md'] };
 
@@ -45,7 +55,7 @@ export const LIGHT_SKILL = { doubao: { harness: 'doubao', launcher: 'src/launche
  * The wrappers the skill carries (`vendor/agent-plugins/<name>/`): the plugins a person's computer can install from a
  * local folder. Not Orca or ChatGPT (neither installs a local folder), nor DSH, Pi and OMP (npm packages).
  */
-export const AGENT_PLUGIN_WRAPPERS = ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'zcode', 'devin', 'hermes', 'doubao'];
+export const AGENT_PLUGIN_WRAPPERS = ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'zcode', 'devin', 'hermes', 'workbuddy', 'doubao'];
 /** The folder of marketplace files inside `vendor/agent-plugins/`. */
 export const AGENT_PLUGINS_MARKETPLACE = 'marketplace';
 

@@ -12,7 +12,6 @@
 import { mkdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { compareVersions } from '@openartifactsai/harness-kit';
-import { shellWord } from '../paths.ts';
 import { agentText, type AgentAction, type AgentAppStatus, type AgentCode, type AgentGuide, type AgentMessage, type AgentPluginState, type AgentsActionResult, type AgentsBatchResult, type AgentsReport, type AgentStep } from './contract.ts';
 import { isFolder, type AgentsContext, type ExecResult } from './context.ts';
 import { folderInUse } from './daemon-use.ts';
@@ -23,7 +22,7 @@ import { INSTALL_MARK } from './drivers/copy.ts';
 import { managedRoot, preparedFolder, type PreparedFolder } from './drivers/shared.ts';
 import { assemblePlugin, readText, removeFolder, replaceFolder, wrappersOf, type FolderSwap } from './files.ts';
 import { readLedger, updateLedger } from './ledger.ts';
-import { childEnv, findBundle, findProgram, probeNode } from './programs.ts';
+import { childEnv, commandLine, findBundle, findProgram, probeNode } from './programs.ts';
 import { AGENT_DRIVERS, driverOf } from './registry.ts';
 import { skillsReport } from './skills.ts';
 
@@ -57,9 +56,6 @@ function tailOf(run: ExecResult): string {
   const all = [run.stdout, run.stderr, run.error].filter(Boolean).join('\n').trim();
   return all.length > TAIL_CHARS ? all.slice(-TAIL_CHARS) : all;
 }
-
-/** A command as one line to copy. */
-const commandLine = (file: string, args: readonly string[], platform: NodeJS.Platform): string => [file, ...args].map((word) => shellWord(word, platform)).join(' ');
 
 /** The plugin's state from what was found. */
 function stateOf(ctx: AgentsContext, current: FoundPlugin | null, legacy: FoundPlugin | null): AgentPluginState {
@@ -483,7 +479,7 @@ async function prepareManaged(ctx: AgentsContext, driver: AgentDriver, steps: Ag
     };
     swaps.push(await fileStep(steps, 'step-zip', () => replaceFolder(ctx, join(root, wrapper), write)));
   } else {
-    swaps.push(await fileStep(steps, 'step-assemble', () => replaceFolder(ctx, join(root, wrapper), (dest) => assemblePlugin(ctx, wrapper, dest)), 'copy_failed'));
+    swaps.push(await fileStep(steps, 'step-assemble', () => replaceFolder(ctx, join(root, wrapper), (dest) => assemblePlugin(ctx, wrapper, dest, driver.skillAt)), 'copy_failed'));
   }
   for (const file of driver.marketplaceFiles ?? []) {
     const from = join(wrappersOf(ctx)!, 'marketplace', file);
@@ -502,15 +498,21 @@ async function runCli(ctx: AgentsContext, before: Inspection, action: AgentActio
   const { driver } = before;
   const cli = before.cli!;
   const steps_ = driver.cli!;
-  const exec: StepIo['runProgram'] = async (label, file, args, runOptions = {}) => {
-    const command = commandLine(file, args, ctx.platform);
-    const run = await ctx.exec(file, args, { env: childEnv(ctx), timeoutMs: STEP_TIMEOUT_MS });
-    steps.push({ label, command, code: run.code, tail: tailOf(run) });
-    const own = runOptions.check?.(run, command);
-    if (own) throw own;
-    if (run.code !== 0 && !runOptions.tolerate) throw new AgentsError('step_failed', { label: agentText({ code: label }), command });
-    return run;
-  };
+  // The app's command line runs with the variables it needs (`programEnv`); another program with this process's.
+  const appEnv = driver.programEnv?.(ctx) ?? {};
+  const execWith =
+    (extra: Record<string, string>): StepIo['runProgram'] =>
+    async (label, file, args, runOptions = {}) => {
+      const command = commandLine(file, args, ctx.platform, extra);
+      const run = await ctx.exec(file, args, { env: { ...childEnv(ctx), ...extra }, timeoutMs: STEP_TIMEOUT_MS });
+      steps.push({ label, command, code: run.code, tail: tailOf(run) });
+      const own = runOptions.check?.(run, command, label);
+      if (own) throw own;
+      if (run.code !== 0 && !runOptions.tolerate) throw new AgentsError('step_failed', { label: agentText({ code: label }), command });
+      return run;
+    };
+  const exec = execWith({});
+  const execApp = execWith(appEnv);
   const io: StepIo = {
     ctx,
     cli,
@@ -520,7 +522,7 @@ async function runCli(ctx: AgentsContext, before: Inspection, action: AgentActio
     before: before.detection,
     action,
     approve: options.approve ?? null,
-    run: (label, args, runOptions) => exec(label, cli, args, runOptions),
+    run: (label, args, runOptions) => execApp(label, cli, args, runOptions),
     next: (message) => void said.push(message),
     runProgram: exec,
     async swap(label, work) {
@@ -571,7 +573,7 @@ async function runCopy(ctx: AgentsContext, before: Inspection, action: AgentActi
         'step-swap',
         () =>
           replaceFolder(ctx, target, async (dest) => {
-            await assemblePlugin(ctx, driver.wrapper!, dest);
+            await assemblePlugin(ctx, driver.wrapper!, dest, driver.skillAt);
             writeFileSync(join(dest, INSTALL_MARK), `${JSON.stringify({ by: 'open-artifacts agents', version: ctx.version, at: ctx.now().toISOString() }, null, 2)}\n`);
           }),
         'copy_failed',

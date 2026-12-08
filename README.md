@@ -80,7 +80,7 @@ If you already have Open Artifacts, let it do this instead, from the plugin it c
 works offline). With Open Artifacts Desktop (**Agent plugins** in the sidebar) or the command line
 (`npm install -g @openartifactsai/cli`), it finds your agent apps, shows the plugin version in each, and installs,
 updates or removes the plugin for Claude Code, Codex, GitHub Copilot CLI, Grok Build, Cursor, Antigravity, Hermes,
-Devin, Pi, OMP and DeepSeek Harness (its app on macOS, or npm's `dsh` on PATH), and on macOS Orca:
+Devin, Pi, OMP and DeepSeek Harness (its app on macOS, or npm's `dsh` on PATH), and on macOS Orca and WorkBuddy:
 
 ```bash
 open-artifacts agents list
@@ -106,6 +106,7 @@ own repository with the app's own commands. Keep to one way per computer;
 | [Grok Build](plugins/grok/README.md) | Run `grok plugin install openartifactsai/open-artifacts-grok --trust` (or `grok plugin install` the extracted `grok/` folder), then start a new `grok` session. |
 | [ZCode](plugins/zcode/README.md) | Clone `https://github.com/openartifactsai/open-artifacts-zcode` to a permanent location, add that folder as a plugin marketplace in Plugin Marketplace, then install **Open Artifacts** from the listing. |
 | [Devin](plugins/devin/README.md) (CLI, Devin Desktop) | Run `devin plugins install openartifactsai/open-artifacts-devin`, then start a new session. |
+| [WorkBuddy](plugins/workbuddy/README.md) (WorkBuddy AI desktop app) | In WorkBuddy, add `openartifactsai/open-artifacts-workbuddy` as a plugin marketplace (or the extracted `open-artifacts-plugins` folder), install **Open Artifacts** from it, then start a new task. |
 | [Doubao Work](plugins/doubao/README.md) (豆包工作) | Download `open-artifacts-doubao.zip` from a release's **Assets**. In Doubao Work open 「插件 · 技能」 (Plugins · Skills), the 「插件」 tab, 「+ 添加」 (Add), 「上传插件」 (Upload plugin), and choose it. In a 「本地电脑」 (Local computer) task, ask for it by name (「用 Open Artifacts 做……」) or pick it under 「技能」 (Skills); a plain request goes to Doubao's own skills. The first use downloads the runtime (about 26 MB). |
 | [Orca](plugins/orca/README.md) (1.4.276+) | Alongside your agents' own plugins: run `orca plugin install https://github.com/openartifactsai/open-artifacts-orca`, then run it again with the `--approve <fingerprint>` it prints to approve the access it lists. |
 | [ChatGPT on the web](plugins/chatgpt/README.md) | Run the prebuilt connector from the extracted `chatgpt/` folder and connect it over HTTPS. |
@@ -254,7 +255,7 @@ JavaScript with type declarations), `@openartifactsai/cli` (the `open-artifacts`
    `open-artifacts-plugins.zip` and the Doubao Work plugin, `open-artifacts-doubao.zip`, to the tag's GitHub release
    and uses the changelog entry as its release notes. It
    then commits each plugin's build to the repository its app installs it from (`open-artifacts-claude-code`,
-   `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy`, `-grok`, `-orca`) and the skill to
+   `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy`, `-grok`, `-workbuddy`, `-orca`) and the skill to
    `open-artifacts-skills`, tagged with the version, so installed plugins update with their app's own command. The
    website is maintained outside this repository and is deployed separately after a release.
 

@@ -30,12 +30,14 @@ export const WRAPPER_MANIFESTS: Record<string, string> = {
   hermes: 'plugin.yaml',
   devin: 'plugin.json',
   zcode: join('.zcode-plugin', 'plugin.json'),
+  workbuddy: join('.codebuddy-plugin', 'plugin.json'),
 };
 
 const MARKETPLACES: Record<string, (wrapper: string) => unknown> = {
   [join('.claude-plugin', 'marketplace.json')]: () => ({ name: 'open-artifacts', plugins: [{ name: 'open-artifacts', source: './claude-code' }] }),
   [join('.agents', 'plugins', 'marketplace.json')]: () => ({ name: 'open-artifacts', plugins: [{ name: 'open-artifacts', source: { source: 'local', path: './codex' } }] }),
   [join('.github', 'plugin', 'marketplace.json')]: () => ({ name: 'open-artifacts', plugins: [{ name: 'open-artifacts', source: './copilot' }] }),
+  [join('.codebuddy-plugin', 'marketplace.json')]: () => ({ name: 'open-artifacts', plugins: [{ name: 'open-artifacts', source: './workbuddy' }] }),
 };
 
 export function writeJsonAt(file: string, value: unknown): void {
@@ -103,6 +105,8 @@ export function fakeRuntime(dir: string, version: string): string {
 export interface Call {
   app: string;
   args: string[];
+  /** The environment it ran with. */
+  env: NodeJS.ProcessEnv;
 }
 
 /** A daemon stub: alive or not, its command line, and what was done to it. */
@@ -189,7 +193,9 @@ export function world(options: { version?: string; programs?: string[]; override
         let app = file.split(/[\\/]/).pop()!.replace(/\.(?:exe|cmd)$/i, '');
         // DeepSeek Harness's command line is the app's own inside it (or linked to it there); elsewhere it is npm's.
         if (app === 'dsh' && !/[\\/]resources[\\/]runtime[\\/]cli[\\/]bin[\\/]dsh(?:\.cmd)?$/i.test(realOf(file))) app = 'dsh-cli';
-        calls.push({ app, args: [...args] });
+        // WorkBuddy's is CodeBuddy Code's `codebuddy`, inside its `.app`.
+        if (app === 'codebuddy' && /[\\/]WorkBuddy[^\\/]*\.app[\\/]/.test(file)) app = 'workbuddy';
+        calls.push({ app, args: [...args], env });
         return fakeModule.fakeAgentApp({ app, args, home: userHome, env });
       },
       copyTree: (from, to) => cp(from, to, { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false }),

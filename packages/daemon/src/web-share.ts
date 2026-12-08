@@ -967,7 +967,7 @@ export class WebShareHub {
           if (share && liveUrl) kept.live_url = liveUrl;
           this.save(id, kept);
           this.setEnded(id, null);
-          this.o.log(`share: ${share ? 'updated' : restored ? 'shared again (restored)' : 'shared'} ${id} at ${live.url} (${todo.length} file(s) sent, ${progress.files_kept} kept)`);
+          this.o.log(`share: ${share ? 'updated' : restored ? 'shared again (restored)' : 'shared'} ${id} ${whereShared(kept)} (${todo.length} file(s) sent, ${progress.files_kept} kept)`);
           return false;
         } catch (error) {
           const missing = webShareDetail(error).missing;
@@ -1098,7 +1098,7 @@ export class WebShareHub {
     const share: ArtifactWebShare = { ...(reconcile(was, remote) ?? was), url: remote.url, endpoint: ended.endpoint };
     this.save(id, share);
     this.setEnded(id, null);
-    this.o.log(`share: ${id} is shared again at ${share.url}: the share service restored it`);
+    this.o.log(`share: ${id} is shared again ${whereShared(share)}: the share service restored it`);
     if (share.auto) this.arm(id, false);
     if (ended.folders?.length) this.o.shareBack?.(id, share, ended.folders);
     return share;
@@ -1379,6 +1379,14 @@ export class WebShareHub {
 /** The refusal of a share action on an artifact that is not shared. */
 function notShared(id: string): OpenArtifactsError {
   return new OpenArtifactsError('not_found', `${id} is not shared to the web.`, { status: 404, fix: `Share it: open-artifacts share ${id}.` });
+}
+
+/**
+ * Where a share is, for the log: at its own link; one with no page of its own (`visibility: 'folder'`) by its id, as
+ * its own link answers 404 and it is opened inside its shared folders.
+ */
+function whereShared(share: Pick<ArtifactWebShare, 'id' | 'url' | 'visibility'>): string {
+  return share.visibility === 'folder' ? `as ${share.id}, in shared folders only (no page of its own)` : `at ${share.url}`;
 }
 
 /** What {@link WebShareStatusView.ended} shows of a kept ending. */

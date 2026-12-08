@@ -126,6 +126,8 @@ jobs:
           ZCODE_PLUGIN_REPO_TOKEN: ${{ secrets.ZCODE_PLUGIN_REPO_TOKEN }}
           HERMES_PLUGIN_DEPLOY_KEY: ${{ secrets.HERMES_PLUGIN_DEPLOY_KEY }}
           HERMES_PLUGIN_REPO_TOKEN: ${{ secrets.HERMES_PLUGIN_REPO_TOKEN }}
+          WORKBUDDY_PLUGIN_DEPLOY_KEY: ${{ secrets.WORKBUDDY_PLUGIN_DEPLOY_KEY }}
+          WORKBUDDY_PLUGIN_REPO_TOKEN: ${{ secrets.WORKBUDDY_PLUGIN_REPO_TOKEN }}
         run: node scripts/publish-plugin-repo.mjs --all --skip-unauthenticated --version "$GITHUB_REF_NAME"
 
       - name: Sync Orca plugin repo

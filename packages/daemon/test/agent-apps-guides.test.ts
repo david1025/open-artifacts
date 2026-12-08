@@ -806,6 +806,7 @@ test('the list carries all fourteen apps in order and reads only; the steps by h
     ['codex', 'cli'],
     ['copilot', 'cli'],
     ['grok', 'cli'],
+    ['workbuddy', 'cli'],
     ['cursor', 'copy'],
     ['antigravity', 'copy'],
     ['hermes', 'cli'],
@@ -821,7 +822,7 @@ test('the list carries all fourteen apps in order and reads only; the steps by h
   assert.deepEqual(actions.hermes, ['install', 'guide', 'prepare'], 'the main action is the install');
   assert.deepEqual(actions.devin, ['install', 'guide', 'prepare']);
   assert.deepEqual(actions.pi, ['install', 'guide']);
-  for (const id of ['omp', 'dsh', 'orca', 'zcode', 'doubao']) assert.deepEqual(actions[id], ['guide'], `${id} is not here: only its steps`);
+  for (const id of ['workbuddy', 'omp', 'dsh', 'orca', 'zcode', 'doubao']) assert.deepEqual(actions[id], ['guide'], `${id} is not here: only its steps`);
   assert.deepEqual(report.apps.filter((app) => app.actions.includes('prepare')).map((app) => app.id), ['hermes', 'devin']);
   assert.equal(existsSync(w.home), false, 'the Open Artifacts home is not made');
   assert.deepEqual(w.calls, []);

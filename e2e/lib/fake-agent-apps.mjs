@@ -1,6 +1,6 @@
 /**
- * Stand-ins for the command lines of Claude Code, Codex, GitHub Copilot CLI, Grok Build, Hermes Agent, Pi, OMP, Devin,
- * Orca and DeepSeek Harness, as far as their plugin commands go, and for `node` rendering a skill and `ps`: each writes
+ * Stand-ins for the command lines of Claude Code, Codex, GitHub Copilot CLI, Grok Build, WorkBuddy, Hermes Agent, Pi,
+ * OMP, Devin, Orca and DeepSeek Harness, as far as their plugin commands go, and for `node` rendering a skill and `ps`: each writes
  * its registry the way the real one does (the shapes and the exit codes measured on macOS where the app was there,
  * `packages/daemon/test/fixtures/agent-apps/`), under the home folder it is given, and nothing else.
  *
@@ -18,6 +18,12 @@
  *            marketplace remove exits 1 when the registered folder is gone
  *   grok     install of an installed name exits 1; update exits 0 and changes nothing; uninstall keeps the name in
  *            config.toml's enabled list
+ *   workbuddy  (the command line inside WorkBuddy) runs only with CODEBUDDY_FORCE_LITE_WB_BUNDLE=1 and
+ *            CODEBUDDY_CONFIG_DIR, and writes Claude Code's files there; marketplace add repoints a name already added
+ *            from another folder; install, update and uninstall exit 0 when run again (update installs the folder's
+ *            version); marketplace remove of a name not there exits 0 and prints "✘ Failed …"; signed out (a
+ *            `fake-signed-out` file in that folder) every plugin command prints WorkBuddy's sentence and exits 1 (the
+ *            real exit code is not measured)
  *   hermes   plugins enable|disable of a name with no folder in plugins/ exits 1; enable of one already on exits 0;
  *            config set writes plugins.entries (config.yaml, plus a JSON copy of the entries beside it)
  *   node     <launcher> skill install --command X --dir D: writes D/X/SKILL.md (generated-by: the version in the
@@ -130,6 +136,69 @@ function claude(args, home, env) {
     if (s.enabledPlugins) delete s.enabledPlugins[a];
     writeJsonFile(settings, s);
     return ok();
+  }
+  return fail('unknown plugin command');
+}
+
+/**
+ * WorkBuddy's command line (CodeBuddy Code's, inside the app). Without CODEBUDDY_FORCE_LITE_WB_BUNDLE=1 the real one
+ * fails, and without CODEBUDDY_CONFIG_DIR it would use CodeBuddy Code's `~/.codebuddy`: the fake refuses both.
+ */
+function workbuddy(args, home, env) {
+  if (env.CODEBUDDY_FORCE_LITE_WB_BUNDLE !== '1') return fail('fake workbuddy: CODEBUDDY_FORCE_LITE_WB_BUNDLE=1 is not set, so the launcher fails');
+  const dir = env.CODEBUDDY_CONFIG_DIR;
+  if (!dir) return fail('fake workbuddy: CODEBUDDY_CONFIG_DIR is not set (the real one would use ~/.codebuddy, CodeBuddy Code’s folder)');
+  if (args[0] !== 'plugin') return fail('unknown command');
+  if (existsSync(join(dir, 'fake-signed-out'))) return fail('Authentication required. Please use /login command to sign in to your account');
+  const known = join(dir, 'plugins', 'known_marketplaces.json');
+  const installed = join(dir, 'plugins', 'installed_plugins.json');
+  const settings = join(dir, 'settings.json');
+  // It reads `.codebuddy-plugin/marketplace.json` first, then Claude Code's.
+  const catalog = (path) => marketOf(path, join('.codebuddy-plugin', 'marketplace.json')) ?? marketOf(path, join('.claude-plugin', 'marketplace.json'));
+  const [, sub, a, b] = args;
+  if (sub === 'marketplace' && a === 'add') {
+    const path = resolve(b);
+    const market = catalog(path);
+    if (!market) return fail(`✘ Failed to add marketplace: no marketplace in ${path}`);
+    const k = readJson(known, {});
+    k[market.name] = { manifestName: market.name, type: 'directory', source: { source: 'directory', path }, installLocation: path, description: market.metadata?.description ?? '', lastUpdated: now(), autoUpdate: false };
+    writeJsonFile(known, k);
+    return ok(`✔ Successfully added marketplace: ${market.name}`);
+  }
+  if (sub === 'marketplace' && a === 'remove') {
+    const k = readJson(known, {});
+    if (!k[b]) return ok(`✘ Failed to remove marketplace: Marketplace ${b} not found`);
+    delete k[b];
+    writeJsonFile(known, k);
+    return ok(`✔ Successfully removed marketplace: ${b}`);
+  }
+  if (sub === 'install' || sub === 'update') {
+    const [name, marketName] = split(a);
+    const path = readJson(known, {})[marketName]?.source?.path;
+    const market = path ? catalog(path) : null;
+    const from = market ? pluginSource(path, market, name) : null;
+    if (!from || !existsSync(from)) return fail(`✘ Failed to ${sub} plugin ${a}: not found in any marketplace`);
+    const reg = readJson(installed, { version: 2, plugins: {} });
+    if (sub === 'update' && !reg.plugins[a]) return fail(`✘ Failed to update plugin ${a}: not installed`);
+    const version = versionOf(from, join('.codebuddy-plugin', 'plugin.json')) ?? '0.0.0';
+    const installPath = join(dir, 'plugins', 'cache', marketName, name, version);
+    rmSync(installPath, { recursive: true, force: true });
+    cpSync(from, installPath, { recursive: true });
+    reg.plugins[a] = [{ scope: 'user', installPath, version, installedAt: reg.plugins[a]?.[0]?.installedAt ?? now(), lastUpdated: now() }];
+    writeJsonFile(installed, reg);
+    const s = readJson(settings, {});
+    s.enabledPlugins = { ...(s.enabledPlugins ?? {}), [a]: true };
+    writeJsonFile(settings, s);
+    return ok(`✔ Successfully ${sub === 'install' ? 'installed' : 'updated'} plugin: ${a}\nRun /reload-plugins to apply now, or start a new session`);
+  }
+  if (sub === 'uninstall') {
+    const reg = readJson(installed, { version: 2, plugins: {} });
+    delete reg.plugins[a];
+    writeJsonFile(installed, reg);
+    const s = readJson(settings, {});
+    if (s.enabledPlugins) delete s.enabledPlugins[a];
+    writeJsonFile(settings, s);
+    return ok(`✔ Successfully uninstalled plugin: ${a}`);
   }
   return fail('unknown plugin command');
 }
@@ -505,7 +574,7 @@ function ps(_args, home) {
   return ok(existsSync(join(home, '.fake-ps')) ? readFileSync(join(home, '.fake-ps'), 'utf8').trim() : '');
 }
 
-const APPS = { claude, codex, copilot, grok, hermes, node, pi, omp, devin, orca, dsh, 'dsh-cli': dshCli, ps };
+const APPS = { claude, codex, copilot, grok, workbuddy, hermes, node, pi, omp, devin, orca, dsh, 'dsh-cli': dshCli, ps };
 
 /** Runs app `app`'s fake command line with `args` against the home folder `home`. */
 export function fakeAgentApp({ app, args, home, env = {} }) {
