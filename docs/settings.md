@@ -270,7 +270,9 @@ lists every global skills folder (installed or not) and every project with a cop
 and Install, Update or Uninstall; **Add Projects…** puts a whole copy into several projects at once (in `.agents/skills`
 by default, with a link to it from `.claude/skills` and any other folder you check or add), and **Update All** brings
 every older copy to this version. **MCP server** gives the entry to paste into an MCP client, in its format. Each row's
-state is a badge (Not installed, Up to date, Update available…); while an action runs the row says so ("Installing…"),
+state is a badge (Not installed, Up to date, Update available…); **Update all**, at the top of the list, updates every
+older plugin in one go (beside it, how many and to which version; it is off when all are up to date, and leaves a move
+to the new name to that app's own button); while an action runs the row says so ("Installing…"),
 and how it went, done or the error with the step that failed, shows under that row. Each row runs on its own: while one
 installs, you can install or update the others.
 

@@ -13,10 +13,13 @@ import type { Log } from './types.ts';
  *   target by id, an installed copy of the skill by its place in the report it was shown (with the report's
  *   `generation`), and a result's step by the result's id. Every argument is checked against the last report.
  *   "Add Projects…" and "Add Folder…" ask for the folders here (`pickMany`, `pick`).
- * - Several projects at once, and Update All of the skill's copies, are a queue: one command line at a time (its entry
- *   in `busy` names the one under way, `queue` how far it is), a failure does not stop the rest, each result is kept,
- *   and the list is read again at the end (`batch` names the results). A copy the daemon runs from comes back asking
- *   for the restart: the person is asked once for all of them, then those run again.
+ * - Several projects at once, Update All of the skill's copies, and Update All of the apps' plugins are a queue: one
+ *   command line at a time (its entry in `busy` names the one under way, `queue` how far it is), a failure does not
+ *   stop the rest, each result is kept, and the list is read again at the end (`batch` names the results). A copy the
+ *   daemon runs from (or an app's install from elsewhere) comes back asking: the person is asked once for all of them,
+ *   then those run again. The apps' queue is what `open-artifacts agents update --all` does (the apps whose plugin is
+ *   older and that take `update`: never a move to the new name, which is asked about on its own row); an app that asks
+ *   for the person's approval (Orca) is left to its own row, as its fingerprint is its own. One queue runs at a time.
  * - What needs the person's yes is decided here, from the report: uninstall, migrate, remove-legacy and removing a
  *   copy of the skill; replacing an install that came from elsewhere (the `replaces-other-source` note: `--replace`);
  *   an action on a plugin the daemon runs from (`daemon-in-use`: `--restart-daemon`). The page is answered with a
@@ -161,7 +164,8 @@ export interface AgentGuideView {
 export type AgentsSubject =
   | { kind: 'app'; id: string; title: string; action: string }
   | { kind: 'skill'; path: string; action: 'install' | 'update' | 'remove' }
-  | { kind: 'skills'; count: number; action: 'install' | 'update' };
+  | { kind: 'skills'; count: number; action: 'install' | 'update' }
+  | { kind: 'apps'; count: number; action: 'update' };
 export type ConfirmCode = 'uninstall' | 'migrate' | 'remove-legacy' | 'remove-skill' | 'replace' | 'restart' | 'approve';
 /** A question for the person; `retry`: the action ran and came back asking for it. */
 export interface AgentsConfirm {
@@ -175,9 +179,12 @@ export type AgentsBusy =
   | { kind: 'skill'; path: string; action: 'update' | 'remove' }
   /** `path`: the folder it goes into (a global folder, or a project), and as `~/…`. */
   | { kind: 'skill-install'; action: 'global' | 'project'; path: string; display: string };
-/** A queue under way: several projects (`projects`) or Update All (`update-all`), and how many are done. */
+/**
+ * A queue under way: several projects (`projects`), Update All of the skill's copies (`update-all`) or of the apps'
+ * plugins (`update-apps`), and how many are done.
+ */
 export interface AgentsQueue {
-  kind: 'projects' | 'update-all';
+  kind: 'projects' | 'update-all' | 'update-apps';
   done: number;
   total: number;
 }
@@ -198,6 +205,8 @@ export interface AgentsView {
   updatable: number;
   /** The copies of the skill older than the one carried here (the sidebar's dot, Update All). */
   skillUpdates: number;
+  /** The apps whose plugin Update All brings up to date: older, and offered `update` (a move to the new name is not). */
+  appUpdates: number;
   queue: AgentsQueue | null;
   /** The last queue's results, by id (in `results` while each is its folder's last). */
   batch: { kind: AgentsQueue['kind']; results: number[] } | null;
@@ -214,6 +223,8 @@ export type AgentsRequest =
   | { act: 'skill-project'; subdir: string; links: string[] }
   | { act: 'skill'; index: number; generation: number; action: 'update' | 'remove' }
   | { act: 'skill-update-all'; generation: number }
+  /** Update every app's older plugin (`generation`: the list the person saw). */
+  | { act: 'apps-update-all'; generation: number }
   | { act: 'reveal'; what: 'app'; id: string }
   | { act: 'reveal'; what: 'skill'; index: number; generation: number }
   | { act: 'reveal'; what: 'guide'; id: string; index: number }
@@ -441,6 +452,16 @@ export function agentsEnv(env: NodeJS.ProcessEnv, testMode: boolean): NodeJS.Pro
   };
 }
 
+/**
+ * The apps Update All brings up to date: the plugin is older than the one carried here and the app is offered `update`,
+ * as `agents update --all` does. A move to the new name (`migrate`) is asked about on its own row, and an app set up by
+ * hand (`guide`) is the person's.
+ */
+export const appUpdatable = (app: AgentAppView) => app.method !== 'guide' && app.plugin.state === 'outdated' && app.actions.includes('update');
+export function appUpdates(report: AgentsReportView | null) {
+  return (report?.apps ?? []).filter(appUpdatable).length;
+}
+
 /** The copies of the skill to update (the sidebar's dot, Update All). */
 export function skillUpdates(report: AgentsReportView | null) {
   return (report?.skills ?? []).filter(skillUpdatable).length;
@@ -556,6 +577,7 @@ export class AgentApps {
       last: this.lastResult,
       updatable: updatable(this.report),
       skillUpdates: skillUpdates(this.report),
+      appUpdates: appUpdates(this.report),
       queue: this.queue,
       batch: this.batch,
       zips: Object.fromEntries(this.zips),
@@ -650,7 +672,7 @@ export class AgentApps {
   subject(job: Job): AgentsSubject {
     if (job.kind === 'app') return { kind: 'app', id: job.app.id, title: job.app.title, action: job.action };
     if (job.kind === 'skill') return { kind: 'skill', path: job.skill.path, action: job.action };
-    if (job.kind === 'queue') return { kind: 'skills', count: job.jobs.length, action: job.queue === 'projects' ? 'install' : 'update' };
+    if (job.kind === 'queue') return job.queue === 'update-apps' ? { kind: 'apps', count: job.jobs.length, action: 'update' } : { kind: 'skills', count: job.jobs.length, action: job.queue === 'projects' ? 'install' : 'update' };
     return { kind: 'skill', path: job.place, action: 'install' };
   }
 
@@ -714,19 +736,34 @@ export class AgentApps {
     return job.kind === 'queue' ? ['queue'] : this.keysOf(job);
   }
 
-  /** Refuses `job` while it would work on what an action under way works on (a queue runs alone among the skill's). */
+  /**
+   * Refuses `job` while it would work on what an action under way works on. One queue runs at a time; the skill's queue
+   * runs alone among the skill's actions, and the apps' holds every app it updates (the other apps' and the skill's
+   * actions still run).
+   */
   free(job: Job) {
     if (job.kind === 'queue') {
-      if (this.running.some((run) => run.skill)) throw new AgentsRefusal('busy', 'the skill has an action under way');
+      if (this.anyQueueRuns()) throw new AgentsRefusal('busy', 'several are being done already');
+      if (job.queue !== 'update-apps') {
+        if (this.running.some((run) => run.skill)) throw new AgentsRefusal('busy', 'the skill has an action under way');
+        return;
+      }
+      const keys = job.jobs.flatMap((one) => this.keysOf(one));
+      if (this.running.some((run) => run.keys.some((key) => keys.includes(key)))) throw new AgentsRefusal('busy', 'an action is under way there');
       return;
     }
-    if (job.kind !== 'app' && this.running.some((run) => run.queue)) throw new AgentsRefusal('busy', 'the skill has an action under way');
+    if (job.kind !== 'app' && this.queueRuns()) throw new AgentsRefusal('busy', 'the skill has an action under way');
     const keys = this.keysOf(job);
     if (this.running.some((run) => run.keys.some((key) => keys.includes(key)))) throw new AgentsRefusal('busy', 'an action is under way there');
   }
 
-  /** Whether a queue runs (the skill's actions wait for it). */
+  /** Whether the skill's queue runs (the skill's actions wait for it). */
   queueRuns() {
+    return this.running.some((run) => run.queue && run.skill);
+  }
+
+  /** Whether any queue runs (another waits for it). */
+  anyQueueRuns() {
     return this.running.some((run) => run.queue);
   }
 
@@ -750,8 +787,12 @@ export class AgentApps {
     return answer;
   }
 
-  /** Runs one job: its result, or the question it came back asking (then no result is kept). */
-  async runOne(job: One, flags: Flags): Promise<{ result: AgentResultView | null; again: Reason | null }> {
+  /**
+   * Runs one job: its result, or the question it came back asking (then no result is kept). In a queue (`queued`) an
+   * app that asks for approval is not asked about: the approval is bound to that app's plugin (its fingerprint), so it
+   * is kept as not done, and the person approves it on its own row.
+   */
+  async runOne(job: One, flags: Flags, queued = false): Promise<{ result: AgentResultView | null; again: Reason | null }> {
     const args = this.argsOf(job, flags);
     let out: CliResult;
     try {
@@ -762,7 +803,8 @@ export class AgentApps {
     const result = objectOf(jsonOf(out.stdout));
     const code = typeof objectOf(result.error).code === 'string' ? String(objectOf(result.error).code) : null;
     // Asked for now, though not when the list was read: the person is asked, then it runs again.
-    const again = this.retryReason(job, flags, code, result);
+    const asked = this.retryReason(job, flags, code, result);
+    const again = queued && asked?.code === 'approve' ? null : asked;
     if (again) {
       this.log(`agents: ${args.slice(1, 3).join(' ')}: ${code}`);
       return { result: null, again };
@@ -779,14 +821,16 @@ export class AgentApps {
     const again: One[] = [];
     const reasons: Reason[] = [];
     this.queue = { kind: job.queue, done: 0, total: job.jobs.length };
-    const run: Running = { busy: this.busyOf(job.jobs[0]!), keys: ['queue'], skill: true, queue: true };
+    const apps = job.queue === 'update-apps';
+    // The apps' queue holds each app it updates, so none is acted on meanwhile (the page shows the one under way).
+    const run: Running = { busy: this.busyOf(job.jobs[0]!), keys: apps ? ['queue', ...job.jobs.flatMap((one) => this.keysOf(one))] : ['queue'], skill: !apps, queue: true };
     this.running.push(run);
     try {
       for (const one of job.jobs) {
         if (this.closed) break;
         run.busy = this.busyOf(one);
         this.changed();
-        const ran = await this.runOne(one, flags);
+        const ran = await this.runOne(one, flags, true);
         if (ran.result) results.push(ran.result);
         if (ran.again) {
           again.push(one);
@@ -994,7 +1038,7 @@ export class AgentApps {
         const asked = request.links === undefined ? [] : Array.isArray(request.links) && request.links.length <= MAX_PROJECT_LINKS ? request.links.map(projectDirOf) : [null];
         if (!subdir || asked.some((link) => !link)) throw new AgentsRefusal('unknown', 'not a project install');
         const links = [...new Set(asked as string[])].filter((link) => link !== subdir);
-        if (this.queueRuns()) throw new AgentsRefusal('busy', 'the skill has an action under way');
+        if (this.anyQueueRuns()) throw new AgentsRefusal('busy', 'several are being done already');
         const projects = [...new Set(await this.pickFolders('project'))].slice(0, MAX_PROJECTS);
         if (!projects.length) return { kind: 'cancelled' };
         const jobs: One[] = projects.map((project) => ({ kind: 'skill-install', global: false, project, subdir, links, place: project }));
@@ -1012,6 +1056,12 @@ export class AgentApps {
         const jobs: One[] = (this.report?.skills ?? []).filter(skillUpdatable).map((skill) => ({ kind: 'skill', skill, action: 'update' }));
         if (!jobs.length) throw new AgentsRefusal('not-offered', 'no copy of the skill to update');
         return this.start({ kind: 'queue', queue: 'update-all', jobs, before: [] }, NO_FLAGS);
+      }
+      case 'apps-update-all': {
+        if (request.generation !== this.generation) throw new AgentsRefusal('stale', 'the list changed since it was shown');
+        const jobs: One[] = (this.report?.apps ?? []).filter(appUpdatable).map((app) => ({ kind: 'app', app, action: 'update' }));
+        if (!jobs.length) throw new AgentsRefusal('not-offered', 'no plugin to update');
+        return this.start({ kind: 'queue', queue: 'update-apps', jobs, before: [] }, NO_FLAGS);
       }
       case 'reveal': {
         const path =

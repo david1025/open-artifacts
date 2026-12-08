@@ -324,11 +324,13 @@ yourself included; `agents skill list` shows each of them with the copy in it or
 a copy (and the folders linked to it), and how many copies can be updated. `skill update` of a copy under the old name
 (`open-artifact`) writes it under the new name beside it and removes the old one.
 
-In Open Artifacts Desktop, **Agent plugins** in the sidebar shows the same under **Skill for other
+In Open Artifacts Desktop, **Agent plugins** in the sidebar has **Update all** at the top of the list of apps: it
+runs `agents update --all`'s apps one at a time, says beside it how many and to which version, and is off when every plugin is up to
+date (a move to the new name stays with that app's own Migrate). It also shows the same under **Skill for other
 agents**: each global folder and each project with a badge for its state (Not installed, Up to date, Update available…)
 and Install, Update or Uninstall, **Add Folder…**, **Add Projects…** and **Update All**. A row says "Installing…" (or
 "Updating…") while its command runs, and how it went shows under that row; the other rows can be installed or updated
-meanwhile, except while **Add Projects…** or **Update All** runs its queue. **Add Projects…** puts a whole copy in
+meanwhile, except while **Add Projects…** or **Update All** runs its queue (the apps' **Update all** holds the apps it updates, and only those). **Add Projects…** puts a whole copy in
 each project (as the command line does): it asks for the folder the copy goes in (`.agents/skills` by default, or another listed one)
 and the project's other skills folders to link to it (`.claude/skills` is checked; add any other, such as
 `.cursor/skills`), remembers the choice, then takes several projects at once. Below, **MCP server** gives the entry for the global copy in the form each client takes: JSON

@@ -177,7 +177,8 @@ plugins** page (its sidebar's row, the app menu's Agent Plugins…) is a UI over
   as `SkillInstall.links`), `skill update` (a copy under the old name is written under the new one and the old folder
   removed; links stay), `skill remove` (the copy and its links; a link's path names its copy), and the MCP server entry
   `agents list` prints. Desktop installs a whole copy (`--full`, the default) into several projects, and updates every older copy
-  (Update All), as a queue of these commands, one at a time.
+  (Update All), and every app's older plugin (Update all, the apps `agents update --all` updates), as a queue of these
+  commands, one at a time.
 - **Doctor** (`doctor.ts`): `doctor --harness <name>` has a `harness-plugin` check that reads the same state and names the fix.
 
 On Cloudflare, a room's event WebSockets use the Durable Object Hibernation API (`host-cloudflare/src/sockets.ts`): each
