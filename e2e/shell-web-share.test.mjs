@@ -237,6 +237,37 @@ describe('sharing an artifact from the Share panel’s site cards', { skip: skip
     assert.ok(await page.waitFor(`document.querySelector('${inCard('official', '[data-share-signin="official"]')}')`, 8000), await body(page));
     assert.ok((await body(page)).includes('Only this computer') && (await body(page)).includes('Invite links'));
     assert.equal(await page.evaluate(`document.querySelector('header [data-share-count]')`), null);
+    // The rows line up: general access's title starts where the line under it does, its icon is level with it, and the
+    // Sign in row's sentence is level with its button. With nothing to say, a card has no footer (no space under its
+    // last row).
+    const layout = await page.evaluate(`(() => {
+      const box = el => el.getBoundingClientRect();
+      const middle = el => box(el).top + box(el).height / 2;
+      const textLeft = el => { const range = document.createRange(); range.selectNodeContents(el); return range.getClientRects()[0].left; };
+      const access = document.querySelector('${inCard('local', '[data-share-block="access"]')}');
+      const trigger = access.querySelector('[aria-label="General access"]');
+      const signIn = document.querySelector('${inCard('official', '[data-share-signin-box="official"]')}');
+      const button = signIn.querySelector('[data-share-signin="official"]');
+      return {
+        titleIndent: textLeft(trigger.querySelector('span')) - textLeft(trigger.nextElementSibling),
+        iconOffset: middle(access.querySelector('.rounded-full')) - middle(trigger),
+        signInOffset: middle(button.previousElementSibling) - middle(button),
+        signInIconOffset: middle(signIn.querySelector('.rounded-full')) - middle(button),
+        footers: document.querySelectorAll('[data-share-targets] [data-share-block="footer"]').length,
+      };
+    })()`);
+    for (const [name, value] of Object.entries(layout)) assert.ok(Math.abs(value) < 1, `${name}: ${JSON.stringify(layout)}`);
+    // Sign in and Copy link are pills: the same grey fill as the rows' icons, not a transparent button.
+    const fills = await page.evaluate(`(() => {
+      const fill = selector => getComputedStyle(document.querySelector(selector)).backgroundColor;
+      return {
+        icon: fill('${inCard('local', '[data-share-block="access"] .rounded-full')}'),
+        signIn: fill('${inCard('official', '[data-share-signin="official"]')}'),
+        copy: fill('${inCard('local', '[data-share-link="viewer"] button')}'),
+      };
+    })()`);
+    assert.notEqual(fills.icon, 'rgba(0, 0, 0, 0)', JSON.stringify(fills));
+    assert.deepEqual({ signIn: fills.signIn, copy: fills.copy }, { signIn: fills.icon, copy: fills.icon });
     await shots(page, 'cards-nothing-shared.png');
   });
 
@@ -249,6 +280,16 @@ describe('sharing an artifact from the Share panel’s site cards', { skip: skip
     assert.ok(await page.waitFor(`document.querySelector('header [data-share-count="1"]')`, 8000), 'the Share button counts one place');
     assert.match(await page.evaluate(`document.querySelector('header button[aria-label="Share"]').title`), /Shared in 1 place: This network/);
     assert.ok(await page.waitFor(`document.querySelector('${inCard('local', '[data-share-security]')}')`, 4000), 'the plain-HTTP note');
+    // Stop sharing is red: the danger colour, not the button's usual text colour.
+    const stopColor = await page.evaluate(`(() => {
+      const probe = document.createElement('span');
+      probe.className = 'text-danger';
+      document.body.append(probe);
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
+      return { stop: getComputedStyle(document.querySelector('[data-share-stop="local"]')).color, danger };
+    })()`);
+    assert.equal(stopColor.stop, stopColor.danger, JSON.stringify(stopColor));
     await shots(page, 'card-network-shared.png');
     await click(page, '[data-share-stop="local"]');
     await confirmAsk(page);

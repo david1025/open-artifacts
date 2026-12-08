@@ -37,7 +37,7 @@ function LingeringRow({ line }: { line: LingeringLine }) {
         <Button
           size="lg"
           variant="ghost"
-          className="text-danger"
+          tone="danger"
           disabled={!!busy}
           data-share-lingering-stop={line.site}
           onClick={() =>
