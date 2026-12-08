@@ -748,15 +748,28 @@ test('a share restored live on another revision than the one made here (or from 
   assert.equal(old.ended, null);
 });
 
-test("the service's refusals come through with their code and fields: viewer_too_new, unsupported_type, quota_exceeded, too_large", async () => {
-  const old = await rig({ viewers: ['0.1.0', '0.2.0'] });
+test('a release newer than every viewer of the service still shares, shown with the newest viewer', async () => {
+  const old = await rig({ viewers: ['0.2.0', '0.1.0'] });
   await signIn(old);
   const id = artifact({ 'a.json': '1' });
   const facts = await old.hub.facts(id);
+  assert.equal(facts.can_share, true, JSON.stringify(facts.refusal));
+  assert.equal(facts.refusal, undefined);
+  assert.equal(facts.viewer, '0.2.0');
+  const view = await old.hub.share(id);
+  assert.equal(old.fake.shares.get(view.share!.id)?.live?.viewer, '0.2.0');
+});
+
+test("the service's refusals come through with their code and fields: viewer_too_new, unsupported_type, quota_exceeded, too_large", async () => {
+  const none = await rig({ viewers: [] });
+  await signIn(none);
+  const id = artifact({ 'a.json': '1' });
+  const facts = await none.hub.facts(id);
   assert.equal(facts.can_share, false);
   assert.equal(facts.refusal?.code, 'viewer_too_new');
-  assert.deepEqual(facts.refusal?.viewers, ['0.1.0', '0.2.0']);
-  await assert.rejects(old.hub.share(id), (error: { code?: string; current?: { viewers?: string[] } }) => error.code === 'viewer_too_new' && error.current?.viewers?.length === 2);
+  assert.deepEqual(facts.refusal?.viewers, []);
+  assert.equal(facts.viewer, null);
+  await assert.rejects(none.hub.share(id), (error: { code?: string; current?: { viewers?: string[] } }) => error.code === 'viewer_too_new' && error.current?.viewers?.length === 0);
 
   const typed = await rig({ types: ['docs'] });
   await signIn(typed);

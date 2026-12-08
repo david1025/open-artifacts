@@ -533,8 +533,9 @@ export class WebShareHub {
     if (!meta.types.includes(record.type)) {
       return new OpenArtifactsError('unsupported_type', `The share service cannot show ${record.type} artifacts yet.`, { status: 422, current: { types: meta.types } satisfies WebShareErrorDetail });
     }
+    // A release newer than every viewer is shown with the newest one; only a service with no viewer at all is refused here.
     if (!webShareViewerFor(this.o.version, meta.viewers)) {
-      return new OpenArtifactsError('viewer_too_new', `This Open Artifacts (${this.o.version}) is newer than every viewer of the share service. Try again later.`, {
+      return new OpenArtifactsError('viewer_too_new', `The share service has no viewer for this Open Artifacts (${this.o.version}) yet. Try again later.`, {
         status: 409,
         current: { viewers: meta.viewers } satisfies WebShareErrorDetail,
       });

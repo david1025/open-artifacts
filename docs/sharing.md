@@ -328,8 +328,8 @@ The first time, the command says what will be sent and what is left out, then as
 - **Left out:** the version history, the comments, the agent's channel (`_agent/`), every dot file (`.artifact.json`,
   `.gitignore`, …), and names the web cannot serve (a reserved folder such as `_share/`, two files that would have one
   address). The command counts and names them.
-- The size, against the service's limits; a type the service does not take, or a runtime newer than its viewers, is
-  refused before anything is sent.
+- The size, against the service's limits; a type the service does not take is refused before anything is sent. A
+  release newer than every viewer the service has is shown with its newest viewer, so a new release shares at once.
 
 `--yes` answers for you (the only way to share where there is no terminal to ask at). The upload shows its progress,
 and the command ends with the link.
