@@ -1087,6 +1087,12 @@ suite becomes a source and the first dialog has none.
 - A's poll from its earlier cursor gets the same `eventId` again; B gets nothing; in D1 the wake is delivered, acknowledged and recorded as A's (`events_token`), so no Link can take it. A stream asked with an unknown token is refused with 401 and a `Bearer` challenge.
 - By webhook, on a second board (A's closed stream is noticed by the hub only at its next heartbeat, so the board it read is left out): a third connection C reads it and subscribes a receiver on `127.0.0.1`; the Worker answers after the receiver echoed the `verification` challenge. The owner asks the agent about that board: the hub's alarm POSTs the event to the receiver, signed (checked with node:crypto), with the subscription id. The suite prints the POST. In D1 the wake is acknowledged, recorded as C's and confirmed (`events_pending` cleared, its `mcp_event_deliveries` row gone); C's poll from the subscribe's cursor gets it; after `events/unsubscribe` no subscription is left.
 
+**Cloudflare: signing in through a provider on workerd** (`cloudflare-sign-in.test.mjs`, no browser; `wrangler dev` with `OA_AUTH` listing OIDC, Cloudflare Access and the owner key)
+
+- The providers' requests go out through workerd's `fetch`, which refuses some options Node's accepts (`redirect: 'error'` before compatibility date 2026-12-22): the host's unit tests, on Node, cannot see that.
+- OIDC against an issuer on 127.0.0.1: the start (a top-level visit) goes to its authorization address; the callback trades the code at its token endpoint, checks the ID token with its keys and sets a session; `auth.me` names the person. The issuer saw discovery, the token request and the keys request, nothing else.
+- Cloudflare Access with a team domain that does not resolve (`.invalid`, nothing reaches Cloudflare): an assertion signs nobody in, and the Worker's log has one `cloudflare access: assertion refused (keys: …)` line for two requests.
+
 **Cloudflare: an artifact's object goes quiet** (`cloudflare-idle.test.mjs`, no browser; `wrangler dev` with `OA_DEBUG_STATS=1`)
 
 - One page left alone for 60 s: over an event stream the object stays the same instance, runs no SQL and only the two keep-alive timers. Over a WebSocket it must hibernate: the room's stats after the 60 s come from a new instance (`instance.id`) that took the socket over (`instance.resumedSockets` 1) and wrote no row, and no timer runs.
