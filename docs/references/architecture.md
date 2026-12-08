@@ -876,9 +876,12 @@ at a file that exists in this repository.
   (`paths.ts` `homeResolution()` keeps it): a named home that is not one of the two defaults is used as is; else, with
   `~/.agents/open-artifacts` a folder, it is used unless `~/.agents/open-artifact` is a real folder too, then the old
   one is used and nothing moves (`both`); with only the old one, it is renamed to the new path and a link (a junction
-  on Windows) is left at the old one (`moved`; if the link cannot be made the rename is undone, and a failed rename
-  uses the old one, `move-failed`); with neither, the new one. It checks the new folder before the old one so a
-  process that lost a race to rename sees the winner's folder; the result is cached per user home. The daemon logs the
+  on Windows, built at a temporary path before renaming it into place) is left at the old one (`moved`; if the link
+  cannot be made the rename is undone, and a failed rename uses the old one, `move-failed`). A user-created POSIX
+  symlink is copied to the new path with exclusive creation, so a concurrent migration cannot replace it with a link
+  to itself. With neither home, it uses the new path. It checks the new folder before the old one, treats two
+  observations of the same directory as one home, and retries briefly on contention before falling back. The result
+  is cached per user home. The daemon logs the
   choice's `note` to `daemon.log`, and the `home` doctor check warns with its `fix` for `both` and `move-failed`.
   Desktop's `profile.ts` resolves it only for an unguarded run (`findHome`), and a guarded one refuses either default.
   Also read: the project file `.agents/open-artifact/settings.json` when the new one is missing
