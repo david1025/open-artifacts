@@ -871,7 +871,7 @@ describe('what the home page may ask', () => {
     ]) {
       assert.throws(
         () => linkArg(bad),
-        (error: unknown) => error instanceof LibraryError && error.code === 'invalid_argument' && error.message === 'This is not the link of an artifact shared to the web, or of a design canvas on claude.ai.',
+        (error: unknown) => error instanceof LibraryError && error.code === 'invalid_argument' && error.message === 'This is not the link of an artifact shared to the web, or of a design canvas or slide deck on claude.ai.',
         String(bad).slice(0, 60),
       );
     }

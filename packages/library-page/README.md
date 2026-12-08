@@ -45,7 +45,7 @@ const store = createPageStore({ api, host, t });
 
 | Interface | Where it goes | What it is |
 | --- | --- | --- |
-| `PageApi` | `createPageStore({ api })`, `PageEnv.api` | The host's routes as functions: `list`, `open`, `preview`, `update` (title, pinned), `remove`, `restore`, `saveThumbnail`, `thumbnailUrl`, and `events` (library events; null where there are none), and optionally `importLink(link)` (a copy of an artifact shared to the web or of a design canvas shared on claude.ai, from its link: see below) and `folders` (`FolderApi`, the library's folders: see below). `PageArtifact.folderId` names the folder an artifact is filed in. The answers are the `./library` shapes; a host's server makes them from the daemon's Library API with `artifactList`, `openAnswer`, `deleteAnswer`, `pageView` and `importedView`. |
+| `PageApi` | `createPageStore({ api })`, `PageEnv.api` | The host's routes as functions: `list`, `open`, `preview`, `update` (title, pinned), `remove`, `restore`, `saveThumbnail`, `thumbnailUrl`, and `events` (library events; null where there are none), and optionally `importLink(link)` (a copy of an artifact shared to the web or of a design canvas or slide deck shared on claude.ai, from its link: see below) and `folders` (`FolderApi`, the library's folders: see below). `PageArtifact.folderId` names the folder an artifact is filed in. The answers are the `./library` shapes; a host's server makes them from the daemon's Library API with `artifactList`, `openAnswer`, `deleteAnswer`, `pageView` and `importedView`. |
 | `PageHost` | `createPageStore({ host })` | The app: `canCreate`, `create(type?, into?)` (start a session, empty or to make one of `type`; the host decides what it says to the agent; `into`: the folder whose page is on screen, with `PageApi.folders`, where a host that makes the artifact itself files it), optionally `folderLink(id)` (a folder's link, for its Copy link; without it there is none), `away`, `pendingWindow`, `show(answer, pending)` (show an opened artifact), `copy`, `visible`, and optionally `capture` (take a thumbnail of a page) and `storage` (where the layout choice is kept). |
 | `Translate` | `createPageStore({ t })`, `PageEnv.t` | The page's words. `translator(lookup)` wraps the host's locale lookup and falls back to the page's own words for a key it does not know. |
 | `ExternalStore<SessionsSnapshot>` | `PageEnv.sessions` | The host's conversation list (`ids`, `byId[id].title`), for the session titles a card and the search show. `EMPTY_SESSIONS` is none. |
@@ -77,11 +77,11 @@ call counts up `searchFocus` in `PageState`, so the page focuses it again even w
 With `PageApi.importLink`, **Import from link…**, the New menu's last item (after a rule; the heading has no button of
 its own for it), opens a dialog for the link of an artifact shared to
 the web (its copy link `https://<share origin>/a/<id>/copy`, or the share page's own address), or of a design canvas
-shared on claude.ai (`https://claude.ai/artifact/<id>`, with or without its `#page-…` fragment), as the protocol's
+or slide deck shared on claude.ai (`https://claude.ai/artifact/<id>`, with or without its `#page-…` or `#slide-…` fragment), as the protocol's
 `importLinkKind` reads them (`sharedLinkIn` here). Make a copy calls `importLink(link)`, which sends `{ url }` to the
 daemon's `artifacts.import` and answers the new artifact as `importedView` makes it (`ImportedArtifact`: `pageView`'s
 shape, with the daemon's `notes` when it sent any); the store then reloads the list, opens the copy as a card opens it,
-and says so in a notice. A copy that left something out (an upload a claude.ai canvas no longer has) has `notes`, the
+and says so in a notice. A copy that left something out (an upload a claude.ai canvas or deck no longer has) has `notes`, the
 daemon's own sentences: the dialog then stays open in a done state (`importDialog.done`: the copy and its notes) that
 says what was left out, its input off, its primary button **Open** (`openImported()`, which opens the copy and closes
 the dialog) beside **Close**. It says so before the copy opens because on the daemon's own page opening leaves the

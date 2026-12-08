@@ -1,6 +1,7 @@
 /**
  * Importing an artifact from its link: which pasted or dropped text is such a link (the link of an artifact shared to
- * the web, from its page's Make a copy or the page's own address, or the link of a design canvas shared on claude.ai),
+ * the web, from its page's Make a copy or the page's own address, or the link of a design canvas or a slide deck
+ * shared on claude.ai),
  * and what the page says when a copy fails, by the daemon's error code. No DOM or React here, so the tests run it in
  * Node.
  */
@@ -13,7 +14,8 @@ const MAX_LINK = 2048;
 
 /**
  * The link in pasted or dropped text, trimmed, when the daemon copies from such a link (`importLinkKind`): an artifact's
- * shared to the web, or a claude.ai artifact's (only a design canvas is copied; the daemon says so for another kind).
+ * shared to the web, or a claude.ai artifact's (only a design canvas or a slide deck is copied; the daemon says so for
+ * another kind).
  * Null otherwise.
  */
 export function sharedLinkIn(text: string | null | undefined): string | null {

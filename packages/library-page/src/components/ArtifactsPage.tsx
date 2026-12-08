@@ -24,7 +24,7 @@
  * settings view (SettingsView.tsx) in the same page; the store's `settings` says which section is on screen.
  *
  * With the host's `PageApi.importLink` the New menu (+ in the heading) ends with Import from link: a dialog that makes
- * a copy of an artifact shared to the web, or of a design canvas shared on claude.ai, from its link. A link pasted on
+ * a copy of an artifact shared to the web, or of a design canvas or a slide deck shared on claude.ai, from its link. A link pasted on
  * the page (not into a field) or dropped on it opens the dialog with the link in it; the person still starts the copy.
  * A copy that left something out keeps the dialog open, saying what, until the person opens the copy.
  */

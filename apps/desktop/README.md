@@ -168,7 +168,7 @@ The window's page (`renderer/`, a React app bundled into `out/renderer/app.js`) 
   (About, Settings… `⌘,`, Services, Hide, Quit); File (New ▸ each type in the new dialog's two groups, New… `⌘N`,
   Open Folder… `⌘O` adds a folder that holds an artifact (`artifacts.add`), Import… `⇧⌘O` a `.zip` of one
   (`artifacts.import`), Import from Link… opens the home tab's dialog for the link of an artifact shared to the web
-  or of a design canvas shared on claude.ai (the library page's Import from link, as the tab bar's + menu does; the
+  or of a design canvas or slide deck shared on claude.ai (the library page's Import from link, as the tab bar's + menu does; the
   home tab comes to the front first, then the dialog opens with its input taking the keyboard; the page sends `{ url }` to
   `artifacts.import` over IPC as `library:import-link`, the copy goes where the daemon puts new ones, as Import…'s
   does, and the daemon's `notes` on what a copy left out come back with it, for the dialog to say), Show in Finder `⌥⌘R`,

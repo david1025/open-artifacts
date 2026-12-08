@@ -31,7 +31,7 @@ packages/daemon (local open-artifacts daemon, one per machine)
 | `packages/server-sdk` | Shared server primitives and frame-host support used by `type-server` and hosts; `./zip` (`src/zip.ts`) is the one zip reader and writer (archives, type packages, imports: `checkZip`, `unpackZip`, `zipBytes`, `archiveEntries`), which the daemon uses too; `./chrome` (`src/chrome.ts`) reaches and ends a headless Chrome (the snapshot camera, doc PDFs, Motion stills). |
 | `packages/live-store` | Real-time JSON document sync store shared by `whiteboard`, `data`, and `motion`. |
 | `packages/harness-kit` | The SDK an agent app builds its adapter on: `createHarness` (connect, start the newest compatible runtime, reconnect, sessions, tools, wakes, pages, `runtime.status()`/`runtime.update()`), `./embed` (Shell embedding in a renderer, no Node), `./testing` (a fake daemon that lists the real daemon's features). See `packages/harness-kit/README.md`. |
-| `packages/library-page` | The Open Artifacts library page (list, filters, new, rename/pin/delete, update panel, release notes, and the settings view: Models, Access & limits, Usage, Types, About) as a React component a host mounts. Hosts give it their routes and app through interfaces (`PageApi`, `PageHost`, `PageEnv`; `PageEnv.settings`, a `SettingsApi`, carries the settings view's calls; the optional `PageApi.importLink`, a copy of an artifact shared to the web or of a design canvas shared on claude.ai from its link through `artifacts.import`'s `{ url }`, turns on Import from link, its answer carrying the daemon's `notes` on what a copy left out (`ImportedArtifact`, made by `importedView`; the dialog says them before the copy opens) and its errors the daemon's code as `RouteError`), map its `--oa-page-*` tokens, and set `theme`/`platform` on its root. `./library` is the DOM-free half (route shapes, changelog parsing, the settings view's route table `SETTINGS_ROUTES` and `settingsRouteOf`); `./settings` is the settings view's DOM-free logic. Private, bundled into the DSH plugin's `lib/client.js`, into Open Artifacts Desktop's window page (its home tab, with `searchButton`/`createButton` off, `tileGroups` for the blank and agent groups, and `settingsSections` adding its own sections), and into the daemon's library page (`packages/shell/src/home/library/`, with `createSession` off, its New menu listing the types only; served at `/` and at `/_open-artifacts/home/library/`, which MCP Apps views such as Antigravity's sidebar frame). See `packages/library-page/README.md`. |
+| `packages/library-page` | The Open Artifacts library page (list, filters, new, rename/pin/delete, update panel, release notes, and the settings view: Models, Access & limits, Usage, Types, About) as a React component a host mounts. Hosts give it their routes and app through interfaces (`PageApi`, `PageHost`, `PageEnv`; `PageEnv.settings`, a `SettingsApi`, carries the settings view's calls; the optional `PageApi.importLink`, a copy of an artifact shared to the web or of a design canvas or slide deck shared on claude.ai from its link through `artifacts.import`'s `{ url }`, turns on Import from link, its answer carrying the daemon's `notes` on what a copy left out (`ImportedArtifact`, made by `importedView`; the dialog says them before the copy opens) and its errors the daemon's code as `RouteError`), map its `--oa-page-*` tokens, and set `theme`/`platform` on its root. `./library` is the DOM-free half (route shapes, changelog parsing, the settings view's route table `SETTINGS_ROUTES` and `settingsRouteOf`); `./settings` is the settings view's DOM-free logic. Private, bundled into the DSH plugin's `lib/client.js`, into Open Artifacts Desktop's window page (its home tab, with `searchButton`/`createButton` off, `tileGroups` for the blank and agent groups, and `settingsSections` adding its own sections), and into the daemon's library page (`packages/shell/src/home/library/`, with `createSession` off, its New menu listing the types only; served at `/` and at `/_open-artifacts/home/library/`, which MCP Apps views such as Antigravity's sidebar frame). See `packages/library-page/README.md`. |
 | `packages/model-gateway` | The model gateway behind the page capability `sample` and the editor runtime's `sample`: the key-source providers (`models.json`), the command-line sources (`cliSources()`, a profile's `generate`), the round loop with page tools (sent as tools, or described in text), the framing around the page's prompt, the limits and the answer cache. The daemon runs it; on a site the Shell runs its browser-safe pieces with the viewer's key. Private; `./testing` holds fake providers. |
 
 ### Artifact type packages
@@ -403,8 +403,8 @@ at a file that exists in this repository.
 - **Tools** (defined in `packages/protocol/src/tools.ts`, implemented in `packages/daemon/src/tools.ts`):
   - `Artifact`: `quickstart`, `list`, `publish`, `read`, `open`, `call`, `adopt`, `import`, `delete`, `share`. `import`
     (kind `write`, needs `create`) makes a local copy of an artifact shared to the web from its copy link
-    (`packages/daemon/src/share-copy.ts`), or of a design canvas shared on claude.ai from its link
-    (`packages/daemon/src/claude-artifact.ts`); `packages/daemon/src/import-link.ts` tells the two apart (see
+    (`packages/daemon/src/share-copy.ts`), or of a design canvas or a slide deck shared on claude.ai from its
+    link (`packages/daemon/src/claude-artifact.ts`); `packages/daemon/src/import-link.ts` tells the two apart (see
     [Sharing to the web](#sharing-to-the-web-webshare)). The hosted MCP (`packages/host`) answers it `unsupported`.
     `read {type_url}` returns a type's instructions (its `SKILL.md` body: the part every artifact needs), and
     `read {type_url, path: "reference/<file>"}` one of the reference files those instructions name, on the daemon
@@ -1366,9 +1366,10 @@ folder, a new id; `type_missing` when no type of this computer opens it), then a
 256 MiB a file, 1,472 MiB in all. Tests: `packages/daemon/test/share-copy.test.ts` (a copy-link service of its own on `127.0.0.1`) and
 `e2e/share-copy.test.mjs` (the fake, a deck shared by the CLI and copied by the CLI and over `/mcp`).
 
-**A copy of a design canvas shared on claude.ai** (`packages/daemon/src/claude-artifact.ts`). Claude's design canvases
-keep the files of the `design` type (`project/canvas.json` and `.dc.html` artboards), so the same two ways in take
-their link, and so does the home page's Import from link: `packages/daemon/src/import-link.ts` tells a copy link from a
+**A copy of a design canvas or a slide deck shared on claude.ai** (`packages/daemon/src/claude-artifact.ts`). Claude's
+design canvases keep the files of the `design` type (`project/canvas.json` and `.dc.html` artboards) and its slide decks
+those of the `slides` type (`project/deck.json` and `project/slides/<id>.html`), so the same two ways in take their
+link, and so does the home page's Import from link: `packages/daemon/src/import-link.ts` tells a copy link from a
 claude.ai link (`importLinkOf`, on the protocol's `importLinkKind`, else `invalid_argument`) and hands back either copy
 in one shape (`fetchLinkedCopy`: the archive, title, audit label, `copied_from`, `files`, `bytes`, `notes`), which
 `Daemon.importArchive` takes as above. `parseClaudeArtifactLink` (`packages/protocol/src/claude-link.ts`, which the
@@ -1380,8 +1381,10 @@ redirects (302) to `/_f/<ver>/`, the one redirect taken and only to the same ori
 page mean the artifact is not shared publicly (`not_found`, with a fix: ask the owner to share it with anyone who has
 the link), and a Cloudflare challenge (`cf-mitigated: challenge`) is `download_failed`. `/_f/<ver>/_files.json` lists
 the version's files, as a list of paths or an object of `{size, sha256}` per path (then checked,
-`checksum_mismatch`). Without `project/canvas.json` the artifact is refused with `unsupported`, saying what its files
-make it (a slide deck, a design system, an artifact of another type, or a page). For an artifact of another type, its
+`checksum_mismatch`). The table `CLAUDE_COPIES` says which index file makes which copy: `project/canvas.json` a canvas
+(type `design`, folder `claude-design`), `project/deck.json` a deck (type `slides`, folder `claude-deck`); when both
+are there, the first in the table wins. Without either the artifact is refused with `unsupported`, saying what its files make it (a design
+system, an artifact of another type, or a page). For an artifact of another type, its
 `SKILL.md` (at most 256 KiB) is read: named `pages`, it is the Claude Docs viewer, and the refusal says the artifact
 is a Claude doc whose text stays in Claude Docs, its fix to export each tab as Word or Markdown and import the files
 into a doc (a `SKILL.md` that cannot be read leaves the plainer refusal). Only `project/` files
@@ -1390,14 +1393,15 @@ are read (`/_f/<ver>/<path>`, each path checked by `webSharePathProblem`), not C
 `/_blob/<id>`, six at a time, stored as `_blobs/<id>.<ext>` (the extension from its media type). An id that is not 32
 hex digits gets the first 32 hex digits of its bytes' sha256 and every reference is rewritten; an upload the origin no
 longer has (403, 404, 410) is left out and named in `notes`, which the tool result and the route's answer carry. The
-archive's folder is named from the canvas's title (`claude-design` without one), with a marker `{type: "design"}`.
+archive's folder is named from the index's `title` (the kind's folder, `claude-design` or `claude-deck`, without one),
+with a marker `{type}` of the kind (`design` or `slides`).
 Same limits and time limits as a copy link (`SHARE_COPY_LIMITS`, 30 s an answer, two minutes a file); no token, no
 cookie, `https` only (plain `http` only on loopback, where a page may name a loopback content origin, for tests); any
 failure writes nothing. Comments and the artifact's stored data (shown only to signed-in viewers) are not copied. The
 audit line reads `audit: imported <claude.ai page> (version <ver>)`. Tests:
 `packages/daemon/test/claude-artifact.test.ts` (claude.ai and its content origins faked on `127.0.0.1`) and
-`e2e/claude-import.test.mjs` (`e2e/lib/fake-claude-server.mjs`: a canvas copied by the CLI and over `/mcp`, opened in
-the Shell with its artboards and uploads; a canvas not shared and a slide deck refused); the home page's import of one,
+`e2e/claude-import.test.mjs` (`e2e/lib/fake-claude-server.mjs`: a canvas and a deck copied by the CLI and over `/mcp`,
+opened in the Shell with their artboards or slides and uploads; one not shared and another kind refused); the home page's import of one,
 its notes and its refusals in `e2e/library-import-link.test.mjs`.
 
 ## Harness API & agent-product integration

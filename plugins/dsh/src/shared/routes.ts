@@ -46,8 +46,8 @@ export const PATHS = Object.freeze({
    */
   settings: `${ROUTE_BASE}.settings`,
   /**
-   * POST with `{ url }`: a copy of an artifact shared to the web or of a design canvas shared on claude.ai, from its
-   * link, made where the daemon puts new ones (`artifacts.import`); the copy in the page shape, with the daemon's
+   * POST with `{ url }`: a copy of an artifact shared to the web or of a design canvas or a slide deck shared on
+   * claude.ai, from its link, made where the daemon puts new ones (`artifacts.import`); the copy in the page shape, with the daemon's
    * `notes` when it left something out ({@link ImportedArtifact}). A failure has the daemon's `code`.
    */
   importLink: `${ROUTE_BASE}.import-link`,

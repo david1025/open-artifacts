@@ -2520,8 +2520,8 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
    * `types.preview` and `artifacts.import`, whose body is a file: the bytes themselves (`application/octet-stream` or
    * `application/zip`, which only a caller with the daemon token sends, `?name=` for its name), or JSON `{ name, data }`
    * with the bytes in base64 (the home page), or `{ url }`, an address the daemon fetches: for a preview the package's,
-   * for an import the copy link of an artifact shared to the web or the link of a design canvas shared on claude.ai
-   * (`import-link.ts`).
+   * for an import the copy link of an artifact shared to the web or the link of a design canvas or a slide deck shared
+   * on claude.ai (`import-link.ts`).
    */
   private async packageCall(req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
     const preview = name === LIBRARY_ROUTES.typesPreview;
@@ -2568,7 +2568,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       return dest;
     };
     if (!bytes && json && typeof body.url === 'string' && body.url) {
-      // A copy link of a share, or the link of a design canvas shared on claude.ai.
+      // A copy link of a share, or the link of a design canvas or a slide deck shared on claude.ai.
       const copy = await fetchLinkedCopy(body.url);
       const title = copy.title;
       const done = await this.importArchive(copy.archive, {
@@ -2582,7 +2582,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       return sendJson(res, 201, { ...this.artifactView(done.record), files: copy.files, bytes: copy.bytes, copied_from: copy.copiedFrom, ...(copy.notes.length ? { notes: copy.notes } : {}) });
     }
     if (!bytes || !bytes.byteLength) {
-      throw new OpenArtifactsError('invalid_argument', 'Send the zip (its bytes, or { name, data } in base64), or { url } with the copy link of an artifact shared to the web or the link of a design canvas shared on claude.ai.');
+      throw new OpenArtifactsError('invalid_argument', 'Send the zip (its bytes, or { name, data } in base64), or { url } with the copy link of an artifact shared to the web or the link of a design canvas or a slide deck shared on claude.ai.');
     }
     const done = await this.importArchive(bytes, { label, workspace, where: (read) => where(read.top), adopt: (root) => this.adoptFolder(root), asked: this.askedBy(req, name) });
     return sendJson(res, 201, { ...this.artifactView(done.record), files: done.files, bytes: done.bytes });

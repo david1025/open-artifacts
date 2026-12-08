@@ -89,7 +89,7 @@ and `e2e/share-copy.test.mjs` (a copy made from a copy link, by `open-artifacts 
 `packages/daemon/test/share-copy.test.ts` serves copy links from a small service of its own, for the refusals and
 broken answers the fake does not make. No test calls the real service.
 
-A copy of a design canvas shared on claude.ai (`open-artifacts import <link>`, `claude-artifact.ts`) is tested against
+A copy of a design canvas or a slide deck shared on claude.ai (`open-artifacts import <link>`, `claude-artifact.ts`) is tested against
 a fake claude.ai, `e2e/lib/fake-claude-server.mjs` (types in `fake-claude-server.d.mts`): on `127.0.0.1`, an artifact
 page per artifact naming a content origin of its own, which serves `/_f/current/` (a redirect, or 403 for one not shared
 publicly), `/_f/<ver>/_files.json`, the version's files and its uploads (`/_blob/<id>`), and lists every request. The

@@ -93,7 +93,8 @@ open-artifacts import <artifact.zip | link> [--folder <dir>]   an artifact's arc
                                                      artifact here, its type (the same uid) here too; or a copy of an
                                                      artifact shared to the web, from its copy link
                                                      (https://…/a/<id>/copy) or its page link; or a design canvas
-                                                     shared on claude.ai (https://claude.ai/artifact/<id>)
+                                                     or a slide deck shared on claude.ai
+                                                     (https://claude.ai/artifact/<id>)
 open-artifacts artifact '<json args>'                 the Artifact tool; also: open-artifacts data '<json>', open-artifacts comments '<json>'
                                                      the JSON from a file (--file <path>) or stdin (-) instead, where the
                                                      shell drops its quotes (Windows PowerShell, cmd)
@@ -877,7 +878,8 @@ async function daemonUpload<T>(name: string, bytes: Uint8Array, query: Record<st
 
 /**
  * `open-artifacts import <zip | link> [--folder <dir>]`: an artifact's archive, or a copy of an artifact shared to the
- * web or of a design canvas shared on claude.ai (the daemon downloads it), made into an artifact of this computer.
+ * web or of a design canvas or a slide deck shared on claude.ai (the daemon downloads it), made into an artifact of
+ * this computer.
  */
 async function importCommand(file: string | undefined): Promise<void> {
   const folder = flag('folder');

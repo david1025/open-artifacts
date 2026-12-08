@@ -1,5 +1,5 @@
 /**
- * A local copy of a design canvas shared on claude.ai, from its link: `open-artifacts import <link>`, the
+ * A local copy of a design canvas or a slide deck shared on claude.ai, from its link: `open-artifacts import <link>`, the
  * `artifacts.import` route's `{ url }` and `Artifact {action: "import"}`, the way a copy link of a share is copied
  * (`share-copy.ts`, `import-link.ts`).
  *
@@ -9,11 +9,12 @@
  * `/_f/current/` redirects to the live version's folder `/_f/<ver>/`, whose `_files.json` lists the version's files.
  * Anyone can read these for an artifact shared publicly; for one that is not, `/_f/current/` refuses (403).
  *
- * Claude's design canvases keep the files of Open Artifacts' design type: `project/canvas.json` and the `.dc.html`
- * artboards beside it. Only such a canvas is copied, and only its `project/` files (the rest is Claude's own editor).
- * Anything else is refused (`unsupported`), saying what it is. A Claude doc's share holds only the Claude Docs viewer
- * (a type whose `SKILL.md` names it `pages`), its text staying in Claude Docs: its refusal says to export the tabs on
- * claude.ai and import the files into a doc here.
+ * Claude's design canvases keep the files of Open Artifacts' design type (`project/canvas.json` and the `.dc.html`
+ * artboards beside it), and its slide decks those of the slides type (`project/deck.json`, `project/slides/<id>.html`,
+ * an installed design system's copy in `project/ds/`): {@link CLAUDE_COPIES}. Only such an artifact is copied, and only
+ * its `project/` files (the rest is Claude's own editor). Anything else is refused (`unsupported`), saying what it is.
+ * A Claude doc's share holds only the Claude Docs viewer (a type whose `SKILL.md` names it `pages`), its text staying in
+ * Claude Docs: its refusal says to export the tabs on claude.ai and import the files into a doc here.
  * Every upload they name (`/_blob/<id>`) is read from the content origin's `/_blob/<id>` and becomes an upload of the
  * copy (`_blobs/<id>.<ext>`, the extension from its media type); an id that is not 32 hex digits gets one (the first
  * 32 of its bytes' sha256) and every reference to it is rewritten. An upload the origin no longer has (404, 403, 410)
@@ -45,11 +46,26 @@ import { slugify } from './store.ts';
 // The link's reading is the protocol's (claude-link.ts), which the home page runs too; these names stay for callers here.
 export { CLAUDE_FRAME_DOMAIN, CLAUDE_SITE, parseClaudeArtifactLink, type ClaudeArtifactLink } from '@openartifactsai/protocol';
 
-/** The type a copy of a Claude design canvas is of. */
-export const CLAUDE_DESIGN_TYPE = 'design';
+/** The kind of Claude artifact copied, told by its index file: the type of its copy, and how it is named. */
+export interface ClaudeCopyKind {
+  /** The file of `project/` that only this kind of artifact has, which holds its title. */
+  index: string;
+  /** The Open Artifacts type of the copy. */
+  type: string;
+  /** What it is, in a word (`canvas`), as the copy's errors and notes name it. */
+  noun: string;
+  /** The folder a copy without a title is named. */
+  folder: string;
+}
+
+/** The Claude artifacts copied: a design canvas and a slide deck, by their index files. */
+export const CLAUDE_COPIES: readonly ClaudeCopyKind[] = [
+  { index: 'project/canvas.json', type: 'design', noun: 'canvas', folder: 'claude-design' },
+  { index: 'project/deck.json', type: 'slides', noun: 'deck', folder: 'claude-deck' },
+];
 
 /** What to give instead of a link this is not. */
-export const CLAUDE_LINK_FIX = 'Give the link of a design canvas shared on claude.ai: https://claude.ai/artifact/<id>, as its Share menu copies it.';
+export const CLAUDE_LINK_FIX = 'Give the link of a design canvas or a slide deck shared on claude.ai: https://claude.ai/artifact/<id>, as its Share menu copies it.';
 
 /** The name the Claude Docs viewer gives itself in its `SKILL.md`: an artifact made from it is a Claude doc. */
 export const CLAUDE_DOCS_SKILL = 'pages';
@@ -58,13 +74,15 @@ export const CLAUDE_DOCS_SKILL = 'pages';
 export const CLAUDE_DOC_FIX =
   'On claude.ai, open the doc and export each tab you want from its Export menu as Word (.docx) or Markdown (.md), then import each file into a doc here (Import file… in the doc\'s tabs menu, or the docs type\'s import action): each file becomes a tab.';
 
-/** A Claude design canvas downloaded and checked, ready to be imported. */
+/** A Claude design canvas or slide deck downloaded and checked, ready to be imported. */
 export interface ClaudeCopy {
   link: ClaudeArtifactLink;
+  /** What was copied, and the type of the copy (`design` or `slides`). */
+  kind: ClaudeCopyKind;
   /** The content origin and the version copied. */
   frame: string;
   version: string;
-  /** The canvas's title (`project/canvas.json`), or `''`. */
+  /** The title its index gives (`project/canvas.json`, `project/deck.json`), or `''`. */
   title: string;
   /** The artifact archive of the copy: one top folder named from the title, its files, its uploads and `.artifact.json`. */
   archive: Buffer;
@@ -260,9 +278,8 @@ const badEntry = (url: string, index: number): never => {
 /** What {@link kindOf} says of an artifact made from a type it does not know by its files alone. */
 const OTHER_TYPE = 'an artifact of a type Open Artifacts does not copy';
 
-/** What a Claude artifact that is not a design canvas is, from its files, in a few words. */
+/** What a Claude artifact that is not copied is, from its files, in a few words. */
 function kindOf(paths: ReadonlySet<string>): string {
-  if (paths.has('project/deck.json')) return 'a slide deck';
   if (paths.has('project/design-system.json')) return 'a design system';
   if ([...paths].some((path) => path.startsWith('artifact-type/'))) return OTHER_TYPE;
   return 'a page';
@@ -294,15 +311,15 @@ async function isClaudeDoc(base: string, listed: readonly Listed[], ms: number):
  * Why the artifact is not copied: what it is, from its files; a Claude doc, told by its `SKILL.md` when its files alone
  * do not say, says how to bring its tabs over instead.
  */
-async function notACanvas(link: ClaudeArtifactLink, base: string, listed: readonly Listed[], paths: ReadonlySet<string>, ms: number): Promise<OpenArtifactsError> {
+async function notCopied(link: ClaudeArtifactLink, base: string, listed: readonly Listed[], paths: ReadonlySet<string>, ms: number): Promise<OpenArtifactsError> {
   const kind = kindOf(paths);
   if (kind === OTHER_TYPE && (await isClaudeDoc(base, listed, ms))) {
     return new OpenArtifactsError('unsupported', `${link.pageUrl} is a Claude doc: its text stays in Claude Docs, and what claude.ai shares of it is only the viewer, so it cannot be copied from its link.`, {
       fix: CLAUDE_DOC_FIX,
     });
   }
-  return new OpenArtifactsError('unsupported', `${link.pageUrl} is ${kind} on claude.ai, not a design canvas: Open Artifacts copies Claude's design canvases only.`, {
-    fix: 'Give the link of a Claude design (its project holds canvas.json), or ask for the artifact another way.',
+  return new OpenArtifactsError('unsupported', `${link.pageUrl} is ${kind} on claude.ai, not a design canvas or a slide deck: Open Artifacts copies Claude's design canvases and slide decks only.`, {
+    fix: 'Give the link of a Claude design (its project holds canvas.json) or a Claude slide deck (its project holds deck.json), or ask for the artifact another way.',
   });
 }
 
@@ -357,8 +374,8 @@ async function eachAtOnce<T>(items: readonly T[], work: (item: T, stop: AbortSig
 const at = (base: string, path: string): string => `${base}/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /**
- * Downloads the design canvas a claude.ai link names and checks it; nothing is written. Fails with `invalid_argument`
- * (not such a link), `not_found` (not shared publicly, or gone), `unsupported` (not a design canvas),
+ * Downloads the design canvas or slide deck a claude.ai link names and checks it; nothing is written. Fails with
+ * `invalid_argument` (not such a link), `not_found` (not shared publicly, or gone), `unsupported` (neither),
  * `download_failed` (an address that cannot be read, an answer that is not claude.ai's, a redirect), `timeout`,
  * `checksum_mismatch` or `too_large`.
  */
@@ -373,7 +390,8 @@ export async function fetchClaudeCopy(source: string, o: ClaudeCopyOptions = {})
 
   const paths = new Set(listed.map((entry) => entry.path));
   const base = `${frame}/_f/${version}`;
-  if (!paths.has('project/canvas.json')) throw await notACanvas(link, base, listed, paths, answerMs);
+  const kind = CLAUDE_COPIES.find((each) => paths.has(each.index));
+  if (!kind) throw await notCopied(link, base, listed, paths, answerMs);
   const project = new Map<string, Listed>();
   for (const entry of listed) {
     if (!entry.path.startsWith('project/') || project.has(entry.path)) continue;
@@ -384,13 +402,13 @@ export async function fetchClaudeCopy(source: string, o: ClaudeCopyOptions = {})
     }
     project.set(entry.path, entry);
   }
-  if (project.size > limits.files) throw new OpenArtifactsError('too_large', `The canvas holds ${project.size} files, more than a copy may hold (${limits.files}).`, { status: 413 });
+  if (project.size > limits.files) throw new OpenArtifactsError('too_large', `The ${kind.noun} holds ${project.size} files, more than a copy may hold (${limits.files}).`, { status: 413 });
 
   const data = new Map<string, Buffer>();
   let total = 0;
   const count = (bytes: number): void => {
     total += bytes;
-    if (total > limits.totalBytes) throw new OpenArtifactsError('too_large', `The canvas holds more than a copy may hold (${limits.totalBytes} bytes).`, { status: 413 });
+    if (total > limits.totalBytes) throw new OpenArtifactsError('too_large', `The ${kind.noun} holds more than a copy may hold (${limits.totalBytes} bytes).`, { status: 413 });
   };
   await eachAtOnce([...project.values()], async (entry, stop) => {
     const got = await fileOf(at(base, entry.path), entry, limits.fileBytes, fileMs, stop);
@@ -399,14 +417,14 @@ export async function fetchClaudeCopy(source: string, o: ClaudeCopyOptions = {})
     data.set(entry.path, got.bytes);
   });
 
-  // The uploads the canvas names, read from the content origin.
+  // The uploads its files name, read from the content origin.
   const named = new Set<string>();
   for (const [path, bytes] of data) {
     if (!TEXT_FILE.test(path)) continue;
     for (const match of bytes.toString('utf8').matchAll(BLOB_REF)) if (BLOB_ID.test(match[1]!)) named.add(match[1]!);
   }
   if (project.size + named.size > limits.files) {
-    throw new OpenArtifactsError('too_large', `The canvas holds ${project.size} files and ${named.size} uploads, more than a copy may hold (${limits.files}).`, { status: 413 });
+    throw new OpenArtifactsError('too_large', `The ${kind.noun} holds ${project.size} files and ${named.size} uploads, more than a copy may hold (${limits.files}).`, { status: 413 });
   }
   const uploads = new Map<string, { id: string; name: string; bytes: Buffer }>();
   const missing: string[] = [];
@@ -433,10 +451,10 @@ export async function fetchClaudeCopy(source: string, o: ClaudeCopyOptions = {})
   }
 
   // An index that is not JSON has no title: the import's checks say what is wrong with it.
-  const canvas = jsonOf(data.get('project/canvas.json')!) as { title?: unknown } | null;
-  const title = typeof canvas?.title === 'string' ? plain(canvas.title) : '';
+  const index = jsonOf(data.get(kind.index)!) as { title?: unknown } | null;
+  const title = typeof index?.title === 'string' ? plain(index.title) : '';
 
-  const top = slugify(title || 'claude-design');
+  const top = slugify(title || kind.folder);
   const mtime = new Date();
   const entries: ArchiveEntry[] = [];
   let files = 0;
@@ -454,13 +472,14 @@ export async function fetchClaudeCopy(source: string, o: ClaudeCopyOptions = {})
     written.add(upload.name);
     add(`_blobs/${upload.name}`, upload.bytes);
   }
-  const marker = Buffer.from(`${JSON.stringify({ type: CLAUDE_DESIGN_TYPE }, null, 2)}\n`);
+  const marker = Buffer.from(`${JSON.stringify({ type: kind.type }, null, 2)}\n`);
   entries.push({ name: `${top}/.artifact.json`, file: '', data: marker, size: marker.byteLength, mode: 0o644, mtime });
   const notes = missing.length
-    ? [`${missing.length === 1 ? 'An upload the canvas names is' : `${missing.length} uploads the canvas names are`} no longer on claude.ai, so the copy shows ${missing.length === 1 ? 'it' : 'them'} missing: ${missing.sort().map((id) => `/_blob/${id}`).join(', ')}.`]
+    ? [`${missing.length === 1 ? `An upload the ${kind.noun} names is` : `${missing.length} uploads the ${kind.noun} names are`} no longer on claude.ai, so the copy shows ${missing.length === 1 ? 'it' : 'them'} missing: ${missing.sort().map((id) => `/_blob/${id}`).join(', ')}.`]
     : [];
   return {
     link,
+    kind,
     frame,
     version,
     title,

@@ -29,8 +29,8 @@ export interface PageApi {
   events(onEvent: (event?: unknown) => void, onError: () => void): (() => void) | null;
   /**
    * Makes a copy from a link in the library, where new artifacts go, and answers with the copy: the link of an artifact
-   * shared to the web (its page's Make a copy link, or the page's own address), or of a design canvas shared on
-   * claude.ai. What the copy leaves out comes as its `notes`, in the daemon's sentences (`importedView` reads them off
+   * shared to the web (its page's Make a copy link, or the page's own address), or of a design canvas or a slide deck
+   * shared on claude.ai. What the copy leaves out comes as its `notes`, in the daemon's sentences (`importedView` reads them off
    * the daemon's answer). A failure throws an error with the daemon's code (`RouteError`: `not_found`,
    * `copy_not_allowed`, `unsupported`, …). Without it the page offers no import from a link.
    */
