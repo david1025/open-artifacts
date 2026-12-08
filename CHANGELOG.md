@@ -21,6 +21,7 @@ Install Open Artifacts in WorkBuddy and Doubao Work, update older plugins togeth
 
 - The Share panel opens with all site cards collapsed. Open a card to see its status and confirm sharing when signed in.
 - Artifact type instructions keep common steps up front and point agents to reference files for specialized work.
+- Installing, updating, or uninstalling the Orca plugin opens a closed Orca in the background first, instead of stopping until you open it. See [Install and upgrade](plugins/README.md#install-and-upgrade).
 
 ### Fixed
 
