@@ -163,6 +163,9 @@ function pdfPagePicture(file) {
 
 async function shellExport(page, label) {
   await clickOn(page, buttonNamed('Share'));
+  // The cards start closed: this network's is opened by its row, and then shows its role links.
+  assert.ok(await page.waitFor("document.querySelector('[data-share-card-toggle=local]')"), 'global Share panel has this network’s card');
+  await clickOn(page, "document.querySelector('[data-share-card-toggle=local]')");
   assert.ok(await page.waitFor("document.querySelector('[data-share-link=viewer]')"), 'global Share panel has role links');
   await clickOn(page, buttonNamed('Export'));
   const row = `document.querySelector('[data-export-row="' + ${JSON.stringify(label)} + '"]:not(:disabled)')`;
