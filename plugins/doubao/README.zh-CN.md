@@ -37,7 +37,7 @@ Open Artifacts 不替你移除它：在「插件 · 技能」的「插件」里�
 
 ### 让豆包工作自己装
 
-`open-artifacts agents guide doubao`（Desktop：**查看步骤**，再点 **复制提示词**）会给出一段提示词，贴进一个「本地电脑」任务。豆包的 agent 会用这台电脑上的 Open Artifacts 运行安装命令，要登录时把链接和验证码发给你，装好后提醒你新建一个任务（插件已是最新、没有要上传的，就告诉你一声）。在豆包工作的任务里，它的 agent 能运行的 `agents` 命令只有 `agents install doubao` 和 `agents update doubao`。
+`open-artifacts agents guide doubao`（Desktop：**查看步骤**，那一行的按钮是 **安装** 或 **升级** 时它在 **⋯** 菜单里；再点 **复制提示词**）会给出一段提示词，贴进一个「本地电脑」任务。豆包的 agent 会用这台电脑上的 Open Artifacts 运行安装命令，要登录时把链接和验证码发给你，装好后提醒你新建一个任务（插件已是最新、没有要上传的，就告诉你一声）。在豆包工作的任务里，它的 agent 能运行的 `agents` 命令只有 `agents install doubao` 和 `agents update doubao`。
 
 ### 手动安装
 

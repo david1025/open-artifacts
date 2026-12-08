@@ -260,7 +260,8 @@ click, through each app's own command line where it has one; ZCode, which instal
 the steps instead ([the same as `open-artifacts agents`](../plugins/README.md#install-and-upgrade)). Doubao Work's
 plugin is uploaded with Doubao's developer command line (`dbx`) when it is found: the first time, the row shows the
 sign-in code with **Open the Sign-in Page**, and once you approve there you press **Install** (or **Update**) again.
-Its **Steps** have **Download the ZIP**, which saves the plugin ZIP to your Downloads folder as
+Its **Steps** (in the row's **⋯** menu when **Install** or **Update** is the row's button, or once the plugin is up to
+date: the row then has no button, as for the other apps) have **Download the ZIP**, which saves the plugin ZIP to your Downloads folder as
 `open-artifacts-doubao-<version>.zip` and shows it, and **Copy the Prompt**, a message in this app's language to paste
 into a 「本地电脑」 task so Doubao's agent installs it itself. When Orca asks you
 to approve what the plugin may do, the page asks with what it may do and **Approve** goes on. Under **Skill for other agents** it

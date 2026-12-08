@@ -61,7 +61,8 @@ Open Artifacts does not remove it: open 「管理」 (Manage) in the 「插件�
 
 ### Ask Doubao Work to do it
 
-`open-artifacts agents guide doubao` (Desktop: **Steps**, then **Copy the Prompt**) gives a message to paste into a
+`open-artifacts agents guide doubao` (Desktop: **Steps**, in the row's **⋯** menu when **Install** or **Update** is its button,
+then **Copy the Prompt**) gives a message to paste into a
 「本地电脑」 task. Doubao's agent runs the install command with this computer's Open Artifacts, sends you the sign-in
 link and code when it asks for them, and tells you to start a new task when it is done (or that the plugin is up to
 date already, when there is nothing to upload). Inside a Doubao Work task,

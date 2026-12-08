@@ -25,6 +25,8 @@ import {
   errorArgs,
   mcpText,
   projectDirOf,
+  rowActions,
+  DANGER_ACTIONS,
   type McpFormat,
 } from '../../src/agent-contract.ts';
 
@@ -166,14 +168,11 @@ const canUpdate = (skill: SkillView | null) => !!skill && (skill.state === 'outd
 /** The app is shown with the detected ones: found, or with something of its plugin's here. */
 const detected = (app: AgentAppView) => app.app.found || app.plugin.state !== 'absent';
 /** The actions a menu shows in the danger colour (never an app's main button). */
-const DANGER = new Set(['uninstall', 'remove-legacy']);
+const DANGER = DANGER_ACTIONS;
 /** The main buttons that bring an older copy up to date: orange, like the badge that asks for them, not Install's blue. */
 const UPDATES = new Set(['update', 'migrate']);
-/** An app's main button (the first action offered, unless it removes something) and the actions of its ⋯ menu. */
-const split = (app: AgentAppView) => {
-  const [first, ...rest] = app.actions;
-  return first && !DANGER.has(first) ? { primary: first, rest } : { primary: null, rest: app.actions };
-};
+/** An app's main button and the actions of its ⋯ menu (`rowActions`). */
+const split = (app: AgentAppView) => rowActions(app);
 
 function Spinner() {
   return <span className="oa-spinner" aria-hidden="true" />;

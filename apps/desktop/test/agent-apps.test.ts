@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { describe, it } from 'node:test';
-import { AGENT_CODES, DOUBAO_PROMPT, errorArgs, mcpText, projectDirOf } from '../src/agent-contract.ts';
+import { AGENT_CODES, DOUBAO_PROMPT, errorArgs, mcpText, projectDirOf, rowActions } from '../src/agent-contract.ts';
 import { AgentApps, agentsEnv, appUpdates, noticeDue, reportOf, signInOf, skillUpdates, updatable, type AgentAppsOptions, type AgentsAnswer, type AgentsReportView } from '../src/agent-apps.ts';
 import { APP_WORDS, wordsFor } from '../renderer/src/words.ts';
 import { APP } from './lib/env.ts';
@@ -885,6 +885,22 @@ describe('Agent plugins: Doubao Work’s ZIP, prompt and sign-in', () => {
     );
     return { ...world, root, zip, downloads, done: () => rmSync(root, { recursive: true, force: true }) };
   }
+
+  it('the row: Install or Update is the main button; Steps only while there is something to do, not once it is up to date', () => {
+    const row = (state: string, actions: string[]) => rowActions({ actions, plugin: { state } });
+    // Doubao Work with dbx: one click installs or updates; Steps and the ZIP are in the menu.
+    assert.deepEqual(row('absent', ['install', 'guide', 'prepare']), { primary: 'install', rest: ['guide', 'prepare'] });
+    assert.deepEqual(row('outdated', ['update', 'guide', 'prepare']), { primary: 'update', rest: ['guide', 'prepare'] });
+    // Up to date (an upload Doubao has not taken in yet too): no main button, as for an app whose other action is Uninstall.
+    assert.deepEqual(row('current', ['guide', 'prepare']), { primary: null, rest: ['guide', 'prepare'] });
+    assert.deepEqual(row('current', ['guide', 'prepare', 'install']), { primary: null, rest: ['guide', 'prepare', 'install'] });
+    assert.deepEqual(row('newer', ['guide']), { primary: null, rest: ['guide'] });
+    assert.deepEqual(row('current', ['uninstall', 'guide']), { primary: null, rest: ['uninstall', 'guide'] });
+    // With no dbx, or for an app installed only by hand, Steps is the way: the main button.
+    assert.deepEqual(row('absent', ['guide', 'prepare']), { primary: 'guide', rest: ['prepare'] });
+    assert.deepEqual(row('dev', ['guide']), { primary: 'guide', rest: [] });
+    assert.deepEqual(row('outdated', ['guide', 'prepare']), { primary: 'guide', rest: ['prepare'] });
+  });
 
   it('Download the ZIP makes it first when it is not there, saves it into the downloads folder by its version, and shows it', async () => {
     const w = doubaoWorld('missing');

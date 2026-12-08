@@ -95,3 +95,18 @@ export function errorArgs(template: string, message: string): Record<string, str
   if (!match) return null;
   return Object.fromEntries(names.map((name, i) => [name, match[i + 1] ?? '']));
 }
+
+/** The actions a menu shows in the danger colour (never an app's main button). */
+export const DANGER_ACTIONS: ReadonlySet<string> = new Set(['uninstall', 'remove-legacy']);
+
+/**
+ * An app's main button and the actions of its ⋯ menu: the first action offered is the main one, unless it removes
+ * something, or it is the steps by hand of a plugin that is up to date already (or newer): there is nothing to do then,
+ * as for an app whose only other action is Uninstall. Doubao Work's command line cannot remove a plugin, so its Steps
+ * would otherwise stand where the other apps show no button.
+ */
+export function rowActions(app: { actions: readonly string[]; plugin: { state: string } }): { primary: string | null; rest: string[] } {
+  const [first, ...rest] = app.actions;
+  const idle = first === 'guide' && (app.plugin.state === 'current' || app.plugin.state === 'newer');
+  return first && !DANGER_ACTIONS.has(first) && !idle ? { primary: first, rest } : { primary: null, rest: [...app.actions] };
+}
