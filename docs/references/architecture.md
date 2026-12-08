@@ -762,6 +762,11 @@ at a file that exists in this repository.
 - **Agents' artifacts in Orca** (`packages/daemon/src/orca-open.ts`, for a Remote Orca Server: `orca-ide serve` on a
   machine without a screen, the Orca desktop a paired client): after `HarnessHub.show`'s browser step did not open the
   page (`systemBrowse` is false on Linux without `DISPLAY`/`WAYLAND_DISPLAY`, and for `OPEN_ARTIFACTS_BROWSER=orca`),
+  or skipped it and the Desktop step for a session in an Orca pane whose Orca is a server (`HarnessHubOptions.orcaServer`:
+  the daemon's `OrcaKindProbe` in `orca-cli.ts` runs `orca status --json` in the session's folder; `orcaKindOf` reads
+  `runtime.remoteUpdateSupport.installMode`, `interactive` the app and `…-headless-serve` a server, else
+  `app.desktopWindowStatus` `available`/`blocked`; a known answer holds 10 minutes, none 30 s, and the hook route reads
+  it as soon as a hook names a pane, so a server with a screen is told apart from the app),
   `DaemonOptions.openInOrca` (default `openPageInOrca`; `null` never) gets the session's `workspace` and the
   `view_url`. Nothing runs when `OPEN_ARTIFACTS_BROWSER` is `none`/`off`/`0`/`false`, for an address that is not
   http(s), a workspace that is not an absolute folder, or no command line (`hostProgram('orca')`). It runs Orca's
@@ -781,16 +786,21 @@ at a file that exists in this repository.
 - **Waking idle agents in Orca terminals** (`packages/daemon/src/orca-wake.ts`, for a Remote Orca Server, where the Orca
   plugin cannot run): `open-artifacts hook` adds `orca: { pane }` to its `hook` body when `ORCA_PANE_KEY` is a pane key
   (`orcaPaneKey` in `orca-cli.ts`: `<tab id>:<UUID or number>`, at most 200 characters); the daemon's `hook` route keeps it
-  with the session in `sessions.json` (`HarnessHub.remember(ref, { orca })`; a hook without one clears it).
+  with the session in `sessions.json` (`HarnessHub.remember(ref, { orca })`; a hook without one clears it, and one that
+  names a pane clears it from any other session that had it, by key or UUID leaf, `sameOrcaPane`: a pane runs one agent
+  at a time).
   `HarnessHub.orcaPaneOf` answers that pane, or the session id of an `orca` session (its MCP server's
   `--session-env ORCA_PANE_KEY`). The `nudge` the daemon gives `WakeRouter` asks `OrcaWaker.claims(target)` first:
-  waking is on (`settings.orca.wakeIdleAgents`: `on`, or `auto`, the default, when `hasScreen` is false), Orca's
+  waking is on (`settings.orca.wakeIdleAgents`: `on`, or `auto`, the default, when `hasScreen` is false or
+  `OrcaKindProbe.known()` says `server`), Orca's
   command line is found (`OPEN_ARTIFACTS_ORCA=off` turns it off), the session has a pane and a folder, and its harness
   is not `claude-code` (its plugin's monitor wakes it). Claimed, `OrcaWaker.add` replaces the profile's nudge (Codex's
   `codex queue` too, as the Orca plugin's `held` does); `NUDGE_REPEAT_MS` in the router still joins wakes on their way.
   While sessions wait the waker reads `orca worktree ps --json --agent-wait --limit 10000` once a tick for all of them
   (3 s after a wake or a change, doubling to 30 s while nothing changes; asked again without `--agent-wait` for an Orca
-  that does not know it), finds each pane's row (`paneKey`, else the same UUID leaf), and types only when the session's
+  that does not know it), finds each pane's row (`paneKey`, else the same UUID leaf), forgets a session whose row shows another kind of agent
+  (`agentType`, mapped by `rowHarness` to a harness with a profile, not the session's; not for `orca` sessions), and
+  types only when the session's
   inbox still holds messages (`Inbox.count`; empty: forgotten), wakes came since the last line, the row is `done` with
   an `address`, `hasLivePty` is not false, `agentWait` is null or absent, and it has been done 1.5 s (`stateStartedAt`,
   else when the waker first saw it). It runs `orca terminal send --terminal <address> --text <line> --enter --json`:
@@ -800,8 +810,9 @@ at a file that exists in this repository.
   counts as typed. A session that left Orca, or waited 24 hours, is forgotten; `Daemon.close` stops it. Logs: `orca
   wake: typed the wake line for <key>`, and why a session in a pane was not claimed. `DaemonOptions.orcaWake` (Orca,
   screen, clock, timings) and `DaemonOptions.nudge` are for tests: `orca-wake.test.ts` (fake run and clock),
-  `orca-wake-daemon.test.ts` (the hook route, the CLI's pane, the wiring, the settings) and `e2e/orca-wake.test.mjs` (a
-  stand-in script). The person's "assign artifact to a session" (`artifacts.assign`) still runs the profile's nudge.
+  `orca-wake-daemon.test.ts` (the hook route, the CLI's pane, the wiring, the settings), `orca-kind.test.ts`
+  (`orcaKindOf`, the probe, `sameOrcaPane`, `rowHarness`), `orca-server-daemon.test.ts` (an Orca server with a screen:
+  pages, `auto`, a pane taken over, another kind of agent) and `e2e/orca-wake.test.mjs` (a stand-in script). The person's "assign artifact to a session" (`artifacts.assign`) still runs the profile's nudge.
 
 - **Where a new artifact goes** (`Tools.place` in `packages/daemon/src/tools.ts`, `project.ts`, `settings.ts`,
   `config.ts`): a `publish` that names no `folder` is placed by `artifactsLocation`, `home`

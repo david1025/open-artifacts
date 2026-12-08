@@ -140,7 +140,7 @@ import { startOf } from './harness-profiles.ts';
 import { profileSessionModels, profileStarterHarness, profileStarters, startProfileSession } from './session-starter.ts';
 import { HostStarters, hostStarterOf } from './host-starters.ts';
 import { openPageInOrca } from './orca-open.ts';
-import { orcaPaneKey } from './orca-cli.ts';
+import { OrcaKindProbe, orcaPaneKey } from './orca-cli.ts';
 import { OrcaWaker, type OrcaWakerOptions } from './orca-wake.ts';
 import { HOME_HARNESS, Ownership, ownerGoneMs } from './ownership.ts';
 import { ensureDir, expandHome, files, homeResolution, inside, openArtifactsHome, readJson, realInside, writeJson } from './paths.ts';
@@ -665,6 +665,8 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
   readonly hostStarters: HostStarters;
   /** Wakes idle agents in Orca terminals by typing a line, where no Orca plugin does (`orca-wake.ts`). */
   readonly orcaWaker: OrcaWaker;
+  /** Which Orca the sessions' Orca terminals belong to: a server, seen from a paired desktop, or the app here. */
+  readonly orcaKind: OrcaKindProbe;
   /** Tool calls running now (a runtime switch waits for none). */
   private toolCalls = 0;
   readonly shellDir: string;
@@ -795,9 +797,18 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     });
     // What the ledger says waits and no inbox holds went nowhere while the daemon was down.
     this.requests.reconcile(this.inbox.all());
+    const orcaCli = options.orcaWake ?? {};
+    this.orcaKind = new OrcaKindProbe({
+      ...(orcaCli.program ? { program: orcaCli.program } : {}),
+      ...(orcaCli.run ? { run: orcaCli.run } : {}),
+      ...(orcaCli.env ? { env: orcaCli.env } : {}),
+      ...(orcaCli.now ? { now: orcaCli.now } : {}),
+      log,
+    });
     this.orcaWaker = new OrcaWaker({
-      ...(options.orcaWake ?? {}),
+      ...orcaCli,
       settings: () => this.settings.orca,
+      server: () => this.orcaKind.known() === 'server',
       // The hub is made below; it is there before any wake.
       paneOf: (target) => this.harnesses?.orcaPaneOf(target) ?? null,
       workspaceOf: (target) => this.harnesses?.workspaceOf(target) ?? target.workspace,
@@ -1042,6 +1053,10 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       openInDesktop: () => this.settings.openInDesktop === true,
       launchDesktop: options.launchDesktop === undefined ? systemLaunchDesktop : options.launchDesktop,
       openInOrca: options.openInOrca === undefined ? (workspace, url) => openPageInOrca({ workspace, viewUrl: url }, { log }) : options.openInOrca,
+      orcaServer: async (ref) => {
+        const folder = this.harnesses?.workspaceOf(ref) ?? ref.workspace;
+        return (await this.orcaKind.read(folder && isAbsolute(folder) && existsSync(folder) ? folder : undefined)) === 'server';
+      },
       openArtifacts: async (url, caller) => {
         const result = await this.tools.call('Artifact', { action: 'open', url }, caller);
         if (result.error) throw new OpenArtifactsError(result.error.code, result.error.message);
@@ -4218,6 +4233,8 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
         // none says the session is not in Orca now.
         const pane = orcaPaneKey(body.orca && typeof body.orca === 'object' ? body.orca.pane : null);
         this.harnesses.remember(ref, { orca: pane ? { pane } : null });
+        // Learn now which Orca that is (a server's person is elsewhere), before a page or a message needs it.
+        if (pane) void this.orcaKind.read(ref.workspace && isAbsolute(ref.workspace) && existsSync(ref.workspace) ? ref.workspace : undefined);
         const keys = [sessionKeyOf(ref), sessionKeyOf({ harness: ref.harness, session: null, workspace: ref.workspace })].filter((k): k is string => !!k);
         // Start or refresh the hook turn before taking the inbox so wakes taken here mark their artifacts at work.
         if (body.event === 'UserPromptSubmit' || (body.event === 'Stop' && body.take !== false)) this.harnesses.hookRunning(keys);

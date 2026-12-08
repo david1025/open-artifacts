@@ -124,7 +124,7 @@ for such an agent and it is idle, the daemon types one fixed line into its termi
 
 | Key | Default | Means |
 | --- | --- | --- |
-| `orca.wakeIdleAgents` | `auto` | `auto`: only where this computer has no screen. `on`: everywhere. `off`: never. |
+| `orca.wakeIdleAgents` | `auto` | `auto`: where the agent's Orca is a server (`orca serve`, seen from a paired desktop) or this computer has no screen. `on`: everywhere. `off`: never. |
 | `orca.wakeLine` | `Open Artifacts: new messages from an artifact page are waiting. Handle them.` | The line typed for agents whose Open Artifacts hooks hand them the messages. One line of printable text, at most 200 characters, not starting with `-`. |
 
 The home folder also holds `agent-plugins/`, which is not a setting: the plugin folders `open-artifacts agents install`

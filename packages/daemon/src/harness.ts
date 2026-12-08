@@ -72,7 +72,7 @@ import type { Inbox } from './inbox.ts';
 import { files, readJson, samePath, writeJson } from './paths.ts';
 import { nudgeableSession } from './nudge.ts';
 import { automaticOpening } from './orca-open.ts';
-import { orcaPaneKey } from './orca-cli.ts';
+import { orcaPaneKey, sameOrcaPane } from './orca-cli.ts';
 import { HARNESS_FEATURES, negotiateProtocol } from './harness-features.ts';
 import { harnessProfile, saveAdapterProfile, sessionWorkspaceOf } from './harness-profiles.ts';
 import { EMBED_METHODS, EmbedViews, handleEmbedCall } from './harness-embed.ts';
@@ -517,6 +517,11 @@ export interface HarnessHubOptions {
    * open it: on a computer without a screen, such as a Remote Orca Server, or with `$OPEN_ARTIFACTS_BROWSER` `orca`.
    */
   openInOrca?: ((workspace: string, url: string) => Promise<boolean>) | null;
+  /**
+   * Whether the Orca of a session's terminal is a server (`orca serve`), seen from a paired desktop: its person is not
+   * at this computer, so the session's pages go to Orca, not to this computer's browser. Unset: never.
+   */
+  orcaServer?: (ref: SessionRef) => Promise<boolean>;
   /** A polling adapter's poll took messages that waited for it in the daemon: the session `key` has them now. */
   pollTook?: (key: string, messages: InboxMessage[]) => void;
   /** A turn of a session ended (it ran, and says it no longer does): what it took of the pages' requests is done. */
@@ -714,7 +719,9 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
 
   /**
    * Remembers a session in `sessions.json`; returns its key. `orca`: the Orca pane its hook said it runs in, or `null`
-   * when its hook said none (it left Orca); left out, the pane known stays.
+   * when its hook said none (it left Orca); left out, the pane known stays. A pane runs one agent at a time: the
+   * session whose hook names it now has it, and any other that had it no longer does (its agent ended there, and a
+   * line typed into the pane would reach this one).
    */
   remember(ref: SessionRef, extra: { title?: string; orca?: { pane: string } | null } = {}): string | null {
     const key = sessionKeyOf(ref);
@@ -723,8 +730,16 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
     const { orca, ...rest } = extra;
     // A call that does not know the folder keeps the one a hook said.
     const next: KnownSession = { ...(before ?? {}), ...ref, workspace: ref.workspace || before?.workspace || null, ...rest, seenAt: new Date().toISOString() };
-    if (orca) next.orca = { pane: orca.pane };
-    else if (orca === null) delete next.orca;
+    if (orca) {
+      next.orca = { pane: orca.pane };
+      for (const [other, session] of Object.entries(this.known)) {
+        if (other === key || !session.orca || !sameOrcaPane(session.orca.pane, orca.pane)) continue;
+        const left: KnownSession = { ...session };
+        delete left.orca;
+        this.known[other] = left;
+        this.options.log(`session ${other} is no longer in the Orca pane ${orca.pane}: ${key} runs there now`);
+      }
+    } else if (orca === null) delete next.orca;
     this.known[key] = next;
     this.persist();
     return key;
@@ -1044,17 +1059,20 @@ export class HarnessHub extends EventEmitter<{ changed: [] }> {
 
   /**
    * Shows an artifact for the caller, for the agent: in its app (`host.open`), else in this computer's browser when
-   * the harness's profile says `open: "browser"`, else (no screen here, or `$OPEN_ARTIFACTS_BROWSER` `orca`) in the
-   * Orca workspace that holds the session's folder. Not for the person's own clicks, whose page is already in front of
+   * the harness's profile says `open: "browser"`, else (no screen here, `$OPEN_ARTIFACTS_BROWSER` `orca`, or the session
+   * is in a terminal of an Orca server) in the Orca workspace that holds the session's folder. Not for the person's own clicks, whose page is already in front of
    * them. `null` when it was shown nowhere.
    */
   async show(ref: SessionRef | null, params: { url: string; view_url: string; title?: string }): Promise<'app' | 'desktop' | 'browser' | 'orca' | null> {
     if (await this.hostOpen(ref, params)) return 'app';
     if (!this.browserFor(ref)) return null;
+    // A session in a terminal of an Orca server: its person is at the paired desktop, not at this computer's screen
+    // (which a server with a remote desktop session has); its pages go to Orca there.
+    const elsewhere = !!ref && !!this.orcaPaneOf(ref) && !!this.options.orcaServer && (await this.options.orcaServer(ref).catch(() => false));
     // The person's setting: the step that would open the browser goes to the Open Artifacts Desktop app.
-    if (this.options.openInDesktop?.() && (await this.desktopOpen(params))) return 'desktop';
+    if (!elsewhere && this.options.openInDesktop?.() && (await this.desktopOpen(params))) return 'desktop';
     // `$OPEN_ARTIFACTS_BROWSER` `orca`: agents' pages go to Orca, not the browser (a sign-in link still opens there).
-    if (automaticOpening(process.env) !== 'orca' && this.options.browse?.(params.view_url)) return 'browser';
+    if (!elsewhere && automaticOpening(process.env) !== 'orca' && this.options.browse?.(params.view_url)) return 'browser';
     const orca = this.options.openInOrca;
     if (ref?.workspace && orca && (await orca(ref.workspace, params.view_url).catch(() => false))) {
       this.options.log(`open ${params.url}: shown in Orca`);

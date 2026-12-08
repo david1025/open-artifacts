@@ -28,7 +28,7 @@
 
 import { existsSync, statSync } from 'node:fs';
 import { hasScreen, type OrcaSettings, type SessionRef, type WakePayload } from '@openartifactsai/protocol';
-import { harnessProfile } from './harness-profiles.ts';
+import { harnessProfile, profiledHarnesses } from './harness-profiles.ts';
 import { envelopeOf, orcaPaneKey, orcaProgram, orcaRunner, saidBy, unknownFlag, type HostRun, type HostRunResult } from './orca-cli.ts';
 import { sessionKeyOf } from './store.ts';
 
@@ -107,6 +107,8 @@ const ADDRESS = /^[A-Za-z0-9_][A-Za-z0-9._:@/+=-]{0,255}$/;
 /** An agent row of `worktree ps` (`RuntimeWorktreeAgentRow` in Orca), as far as the waker reads it. */
 export interface OrcaAgentRow {
   paneKey: string;
+  /** Orca's kind of the agent in the pane now (`claude`, `codex`, …). */
+  agentType?: string;
   address?: string;
   state?: string;
   hasLivePty?: boolean;
@@ -131,6 +133,13 @@ export interface OrcaWakerOptions {
   env?: NodeJS.ProcessEnv;
   /** Whether this computer has a screen (default: `hasScreen`), for `wakeIdleAgents: auto`. */
   screen?: () => boolean;
+  /**
+   * Whether the Orca of these terminals is a server (`OrcaKindProbe`), for `wakeIdleAgents: auto`: its person is at a
+   * paired desktop, even where this computer has a screen. Unset: never.
+   */
+  server?: () => boolean;
+  /** The harnesses the daemon knows (default: those with a profile), to tell another agent in the pane by its kind. */
+  harnesses?: () => readonly string[];
   /** Whether a harness's agents have hooks (default: {@link hasHooks}). */
   hasHooks?: (harness: string) => boolean;
   now?: () => number;
@@ -192,6 +201,20 @@ export function rowOf(rows: readonly OrcaAgentRow[], pane: string): OrcaAgentRow
   return rows.find((row) => row.paneKey === pane) ?? rows.find((row) => !!orcaPaneKey(row.paneKey) && /-/.test(leafOf(pane)) && leafOf(row.paneKey) === leafOf(pane)) ?? null;
 }
 
+/** Orca's agent kinds whose harness has another name. */
+const KIND_HARNESS: Readonly<Record<string, string>> = { claude: 'claude-code', 'claude-agent-teams': 'claude-code' };
+
+/**
+ * The harness of the agent a row shows, by Orca's kind of it, when it is one of `known`; else `null` (no kind, or one
+ * the daemon has no profile for, so nothing can be said).
+ */
+export function rowHarness(row: Pick<OrcaAgentRow, 'agentType'>, known: readonly string[]): string | null {
+  const kind = typeof row.agentType === 'string' ? row.agentType.toLowerCase() : '';
+  if (!kind) return null;
+  const harness = KIND_HARNESS[kind] ?? kind;
+  return harness !== ORCA_HARNESS && known.includes(harness) ? harness : null;
+}
+
 /** Whether Orca took the line: an `ok` envelope whose send was not refused. */
 function accepted(ran: HostRunResult): boolean | null {
   const envelope = envelopeOf(ran);
@@ -235,12 +258,15 @@ export class OrcaWaker {
     return (this.#options.workspaceOf ? this.#options.workspaceOf(target) : target.workspace) || null;
   }
 
-  /** Whether waking is on: `orca.wakeIdleAgents` `on`, or `auto` (the default) on a computer without a screen. */
+  /**
+   * Whether waking is on: `orca.wakeIdleAgents` `on`, or `auto` (the default) where the person is not at this computer's
+   * screen: it has none, or the Orca of its terminals is a server, seen from a paired desktop.
+   */
   #mode(): 'on' | 'off' | 'screen' {
     const mode = this.#options.settings()?.wakeIdleAgents ?? 'auto';
     if (mode === 'on' || mode === 'off') return mode;
     const screen = this.#options.screen ? this.#options.screen() : hasScreen(process.platform, this.#options.env ?? process.env);
-    return screen ? 'screen' : 'on';
+    return !screen || this.#options.server?.() === true ? 'on' : 'screen';
   }
 
   /** The sessions messages wait for, by key (tests). */
@@ -259,7 +285,7 @@ export class OrcaWaker {
     const mode = this.#mode();
     if (mode === 'off') return false;
     if (mode === 'screen') {
-      this.#log(`orca wake: ${key} is in an Orca terminal; not typed into, as this computer has a screen (orca.wakeIdleAgents is auto)`);
+      this.#log(`orca wake: ${key} is in an Orca terminal; not typed into, as this computer has a screen and its Orca is not a server (orca.wakeIdleAgents is auto)`);
       return false;
     }
     if (!this.#program()) {
@@ -396,9 +422,23 @@ export class OrcaWaker {
         if (state === 'missing' && envelope.result?.truncated === true) this.#log(`orca wake: the pane of ${entry.key} is not among the agents Orca listed (it listed only some)`);
       }
       entry.state = state;
+      if (row && this.#another(entry, row)) {
+        this.#forget(entry, `is no longer the agent in the Orca pane ${entry.pane} (a ${row.agentType} agent is); its messages stay in its inbox`);
+        continue;
+      }
       if (row && this.#ready(entry, row, now)) await this.#type(entry, row.address!, cwdOf(entry), run);
     }
     this.#interval = changed ? this.#timing.firstMs : Math.min(this.#interval * 2, this.#timing.maxMs);
+  }
+
+  /**
+   * Whether another kind of agent runs in the session's pane now: the session's own ended there and another started
+   * (one without an Open Artifacts hook, which would have taken the pane). Not for an `orca` session, which is the pane.
+   */
+  #another(entry: Waiting, row: OrcaAgentRow): boolean {
+    if (entry.target.harness === ORCA_HARNESS) return false;
+    const harness = rowHarness(row, (this.#options.harnesses ?? profiledHarnesses)());
+    return !!harness && harness !== entry.target.harness;
   }
 
   /** Whether the line goes now: messages came since the last line, and the agent is idle, not at a prompt, and has been for a moment. */

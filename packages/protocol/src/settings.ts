@@ -172,8 +172,9 @@ export interface OpenArtifactsSettings {
 }
 
 /**
- * {@link OrcaSettings.wakeIdleAgents}: `auto` (the default) on a computer without a screen only, as a Remote Orca
- * Server is; `on` everywhere; `off` never.
+ * {@link OrcaSettings.wakeIdleAgents}: `auto` (the default) where the person is not at this computer's screen: the
+ * agents' Orca is a server (a Remote Orca Server, seen from a paired desktop), or the computer has none; `on`
+ * everywhere; `off` never.
  */
 export type OrcaWakeMode = 'auto' | 'on' | 'off';
 
