@@ -23,8 +23,9 @@
  *     artifact-types/<id>/                         the built-in types, each scripts/cli.mjs running type-server/
  *                                                  (scripts/vendor-types.mjs)
  *     agent-plugins/<name>/                        the agent apps' plugins without the skill (their wrappers), which the
- *                                                  `agents` command assembles with this folder into a whole plugin, and
- *     agent-plugins/marketplace/                   the marketplace files (scripts/plugin-wrappers.mjs)
+ *                                                  `agents` command assembles with this folder into a whole plugin
+ *                                                  (agent-plugins/doubao/ is whole: it carries a light skill of its own),
+ *     agent-plugins/marketplace/                   and the marketplace files (scripts/plugin-wrappers.mjs)
  *
  * Run `node scripts/build.mjs` first (the Shell, frame-host and the type server come from it); missing or incomplete
  * build outputs fail the build so skills and plugins never ship with missing editors.

@@ -123,8 +123,13 @@ export interface CopyTarget {
 export interface PrepareTarget {
   /** The manifest inside the folder (`plugin.json`, `plugin.yaml`). */
   manifest: string;
-  /** Reads the folder's manifest and runtime version when the manifest is not JSON. */
+  /** Reads the folder's manifest and runtime version when the manifest is not JSON (or is inside the ZIP). */
   read?(dir: string): PluginFolder;
+  /**
+   * The person is given a ZIP of the plugin to upload rather than the folder (Doubao Work): its name in the folder,
+   * which then holds only it, and what writes it from the app's wrapper (`wrapper`, a whole plugin: no skill is added).
+   */
+  zip?: { name: string; write(wrapper: string, out: string): Promise<unknown> };
 }
 
 /** One agent app. */

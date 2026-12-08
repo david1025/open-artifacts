@@ -15,6 +15,7 @@ every type, with each type's own editor and comments inside. `/open-artifacts sl
 | [`grok/`](grok/README.md) | Grok Build (`grok` CLI and terminal UI) | MCP tools, skill, hooks | after each tool call, and at the end of a turn (the turn goes on); an idle session gets them on its next turn |
 | [`zcode/`](zcode/README.md) | ZCode | MCP tools, skill, hooks, extension | at session start, with the person's next message, at the end of a turn (the turn goes on), and while the session idles (the extension starts a turn the moment they are sent) |
 | [`devin/`](devin/README.md) | Devin (the `devin` CLI, Devin Desktop's local agent) | MCP tools, skill, hooks | at session start, with the person's next message, at the end of a turn (the turn goes on) |
+| [`doubao/`](doubao/README.md) | Doubao Work (豆包工作), in its local-computer tasks | skill, the command line (a launcher that downloads the runtime the first time) | when the person tells the agent to check them (「看评论」), or in the result of its next call: no hooks, and Doubao Work cannot be woken |
 | [`orca/`](orca/README.md) | Orca (the agents in its terminals, on the computer its desktop runs on; a paired Orca server uses the Open Artifacts installed there, see [Remote Orca servers](orca/README.md#remote-orca-servers-ssh-and-wsl)) | pages as tabs in Orca's browser, a sidebar panel, a status bar item; for agents with no plugin of their own, an MCP server you add in Orca's settings | through each agent's own plugin; when the agent is done (idle), the plugin also types one fixed line into its terminal so the turn starts (a worker on `harness-kit` that answers `held`) |
 | [`dsh/`](dsh/README.md) | DeepSeek Harness | native tools, the Open Artifacts sidebar page, comment cards, `/open-artifacts`, a new session started from an artifact's page with the model and reasoning effort you pick | right away: a new turn when the session idles, added to the running turn otherwise (a full adapter, L3) |
 | [`pi/`](pi/README.md) | Pi (`pi` CLI) | native tools, skill, system prompt section, `/open-artifacts` | right away: the owner's words as a user message (a new turn when Pi is idle, steered into the running turn otherwise), anyone else's as a custom message the model reads (a full adapter, L3) |
@@ -78,6 +79,7 @@ person picks that app in the consent dialog. The daemon reaches each app by the 
 | Codex, Cursor | its command line (`generate`, run read-only) | listed only when `codex` / `cursor-agent` is found; the dialog says the command line can still read files while it writes |
 | any MCP client that declares `sampling` | MCP sampling (`sampling/createMessage`) | the answer arrives in one piece; through `open-artifacts mcp` or HTTP MCP |
 | Antigravity, ZCode, Devin, Grok Build, ChatGPT | MCP sampling only, if their MCP client declares it | no adapter that declares `caps.sample` and no `generate` in their profiles |
+| Doubao Work | none | its agent runs the command line: no MCP client, no adapter and no `generate` in its profile |
 
 How far each row was checked: the adapters' rows (Pi, OMP, DeepSeek Harness, Hermes Agent) are what their code and
 tests show, against the kit's fake daemon with the app's model call faked: the apps themselves were not run for
@@ -129,6 +131,9 @@ someone who already has Open Artifacts Desktop or the command line. The plugin i
   release updates the repository, and the plugin updates through the app's own plugin update.
 - **From the ZIP** (`open-artifacts-plugins.zip` on GitHub Releases), the offline fallback: each guide has the steps.
 
+Doubao Work is the exception: it takes only a ZIP uploaded in the app, `open-artifacts-doubao.zip`, which each GitHub
+release has and `open-artifacts agents prepare doubao` writes ([its guide](doubao/README.md#install)).
+
 Keep to one way per computer. If the plugin was installed from a repository, the ZIP or a checkout and you then use
 **Install** or **Update** in Desktop or `agents install | update`, Open Artifacts says the plugin came from elsewhere
 and replaces it only after you agree: Desktop asks, and the command line needs `--replace`.
@@ -146,8 +151,8 @@ open-artifacts agents install claude-code   # install: also codex, copilot, grok
                                             # devin, pi, omp, dsh, orca
 open-artifacts agents update --all          # update every app whose plugin is older than this one
 open-artifacts agents install orca --approve <fingerprint>   # Orca asks once what the plugin may do
-open-artifacts agents guide zcode           # the steps to do it by hand (for ZCode, the only way)
-open-artifacts agents prepare zcode         # the plugin folder those steps use (Hermes, Devin and ZCode only)
+open-artifacts agents guide zcode           # the steps to do it by hand (for ZCode and Doubao Work, the only way)
+open-artifacts agents prepare zcode         # the plugin folder those steps use (Hermes, Devin, ZCode and Doubao Work only)
 ```
 
 The plugin installed is the one this Open Artifacts carries (the same version as the command line or Desktop; nothing
@@ -166,12 +171,16 @@ and you run `update`.
 | DeepSeek Harness | `dsh plugin --profile <profile> add dsh-open-artifacts@<this version>` (from npm). The app's own command line first (`DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, macOS, or a `dsh` on PATH linked to it): the `desktop` profile, the app open or not. Else npm's `dsh` on PATH, any system: the `web` profile, `pnpm` needed on PATH, never the `desktop` profile (`dsh_desktop_profile`) | If the app (or `dsh web`) is running, start it again |
 | Orca (macOS) | The app's own command line, `Orca.app/Contents/Resources/bin/orca plugin install openartifactsai/open-artifacts-orca@v<this version>`. Only while Orca runs: else `app_not_running`. The first install stops with `needs_approval`, which names what the plugin may do and a fingerprint: run it again with `--approve <fingerprint>` (Desktop asks you). An update that asks for nothing new keeps the approval | Nothing |
 | ZCode | Only the steps by hand: `agents guide zcode`, and `agents prepare zcode` assembles the folder they add as a marketplace in `<home>/agent-plugins/zcode/`. ZCode has no command line for plugins, and where it keeps them is not known | Install it in ZCode's plugin store |
+| Doubao Work | Only the steps by hand: `agents guide doubao`, and `agents prepare doubao` writes the ZIP they upload, `<home>/agent-plugins/doubao/open-artifacts-doubao.zip`. Doubao Work has no command line for plugins | Upload the ZIP in Doubao Work: 「插件 · 技能」 (Plugins · Skills), the 「插件」 tab, 「+ 添加」 (Add), 「上传插件」 (Upload plugin). Then, in a 「本地电脑」 task, ask for Open Artifacts by name (「用 Open Artifacts 做……」) or pick it under 「技能」: a plain request goes to Doubao's own skills |
 
 ChatGPT on the web and GitHub Copilot in VS Code are not covered: use their guides.
 
 For Devin and ZCode the installed plugin cannot be read from their files. Devin's is shown as `agents` installed it (its
 record in `installs.json`, with a note that says so); otherwise, and for ZCode always, the list shows no plugin version
-and no installed state, only whether the app is found, with a note to check in the app. Orca's plugins are read from
+and no installed state, only whether the app is found, with a note to check in the app. Doubao Work's is read from the
+skill it copies from the plugin when the next task starts, `…/DoubaoWork/<profile>/.doubaowork/agent_mode/workspace/.user_skills/open-artifacts/SKILL.md`
+(under `~/Library/Application Support/`), whose `generated-by` gives the version (Doubao Work's own list shows a
+version it gives every personal upload, 1.0.0); it is looked for on macOS only. Orca's plugins are read from
 `~/Library/Application Support/orca/plugins/plugins.lock.json` (macOS only). OMP is found by its configuration folder
 (`~/.omp`) and its plugin package file; that detection, and OMP's install commands, have not been confirmed against a
 real OMP install. Orca is set up only on macOS, through the command line inside its `.app`; DeepSeek Harness through the
@@ -191,7 +200,7 @@ themselves need Node.js 22.18+.
 
 States in the list:
 
-| State | Means | Offered (every app but ZCode) |
+| State | Means | Offered (every app but ZCode and Doubao Work) |
 |---|---|---|
 | `absent` | No plugin in the app | `install` |
 | `current` | The same version as the one carried here | `uninstall`, `repair` |
@@ -205,9 +214,10 @@ States in the list:
 one. Nothing is offered for an app that is not found, whose command line is not found, or whose folder holds a plugin
 that is not Open Artifacts. Hermes, Devin, Pi, OMP, DeepSeek Harness and Orca also offer `guide` (Desktop: **Steps**)
 after these, even when nothing else can be done (their command line not found), and their guide starts with the
-command that does it for you when there is one. ZCode offers only `guide`. `prepare` (Desktop: **Prepare the Folder**)
-is offered for Hermes, Devin and ZCode when the app is found, the plugin is not installed, and the prepared folder is
-missing, older than the plugin carried here, or broken.
+command that does it for you when there is one. ZCode and Doubao Work offer only `guide`. `prepare` (Desktop: **Prepare
+the Folder**) is offered for Hermes, Devin, ZCode and Doubao Work when the app is found, the plugin is not installed
+(for Doubao Work: not installed, or older than the one carried here, so a newer ZIP can be uploaded), and what was
+prepared (the folder; Doubao Work's ZIP) is missing, older than the plugin carried here, or broken.
 
 Things to know:
 
@@ -219,7 +229,7 @@ Things to know:
 - `--restart-daemon`: the Open Artifacts daemon runs from a folder the action replaces or removes; without it the
   command stops with `daemon_in_use`. With it the daemon is stopped, the change made and the daemon started again;
   connected apps reconnect. `update --all` takes `--restart-daemon` but not `--replace` or `--approve`: it never
-  replaces a plugin that came from elsewhere, and it skips ZCode.
+  replaces a plugin that came from elsewhere, and it skips ZCode and Doubao Work.
 - `--approve <fingerprint>`: what you approve for an app that asks (Orca); the first install stops with
   `needs_approval`, which says what the plugin may do and the fingerprint, and changes nothing.
 - An app that has to be signed in (`sign_in_first`, Devin) or running (`app_not_running`, Orca) stops the command
@@ -264,7 +274,8 @@ why its guide clones. Devin's commands are as its help describes them, and were 
 
 GitHub Releases also includes `open-artifacts-plugins.zip` with the same prebuilt plugin folders, the ChatGPT web
 connector and the local marketplace catalogs, for a computer that cannot reach those repositories; each guide has the
-ZIP steps. The [quick start](../README.md#1-as-a-plugin-in-your-agent-app-recommended) covers installation from npm for
+ZIP steps. Doubao Work's plugin has no repository: it is `open-artifacts-doubao.zip`, a release asset of its own, the
+file to upload in Doubao Work. The [quick start](../README.md#1-as-a-plugin-in-your-agent-app-recommended) covers installation from npm for
 DeepSeek Harness, Pi and OMP.
 
 ### For any other agent: the skill
@@ -360,7 +371,18 @@ and the icon, and adds no skill. Orca installs it from a repository whose root i
 build there and tags it, with `scripts/publish-orca-repo.mjs`. The worker sends the current agent status after attaching a session if the status changed while the daemon was confirming it.
 Its panel tests run under Orca's own runner (`orca plugin test plugins/orca`), and `npm test` runs the worker tests.
 
-Every agent plugin but the npm ones also goes to a repository of its own, whose root is the plugin folder
+`doubao/` (Doubao Work) carries a light skill of its own instead of the skill (`LIGHT_SKILL` in
+`scripts/plugin-wrappers.mjs`): `skills/open-artifacts/SKILL.md` rendered for the `doubao` harness with the front matter
+Doubao Work takes, the skill's `reference/`, and `scripts/open-artifacts.mjs`, the launcher bundled from
+`plugins/doubao/src/` with esbuild (about 90 KB, no dependencies). Its `src/` and `README.md` stay out.
+`build-plugins.mjs` writes `dist/plugins/doubao/` and zips it as `dist/plugins/open-artifacts-doubao.zip`, and fails when
+the ZIP breaks one of Doubao Work's rules (`packages/daemon/src/doubao-package.ts`: at most 16 MB, 1024 entries and 2 MB
+a file; `plugin.json`'s name and `com.doubao` texts; a 512×512 icon; each SKILL.md's `name` and a `description` of at
+most 300 characters; no hooks, no `com.doubao/cli.json`, no MCP server that is not remote HTTPS). The skill carries the
+same plugin in `vendor/agent-plugins/doubao/`, whole, for `agents prepare doubao`. It goes to no repository: each
+release's Publish to npm run attaches the ZIP to the GitHub release, after npm has the version its launcher downloads.
+
+Every agent plugin but the npm ones and Doubao Work's also goes to a repository of its own, whose root is the plugin folder
 (`openartifactsai/open-artifacts-claude-code`, `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy` for
 Antigravity and `-grok`): each release's Publish to npm run commits `dist/plugins/<name>` there and tags it, with
 `node scripts/publish-plugin-repo.mjs --all` (the table of repositories is in that script;
@@ -400,6 +422,7 @@ already running keeps what it started with (`open-artifacts daemon stop`, and th
 | Copilot (CLI, VS Code agent mode) | `OPEN_ARTIFACTS_REMOTE` in the environment `copilot` starts in, or `preset.json`. No install-time setting in the plugin format. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Copilot CLI 1.0.114, `copilot -p --plugin-dir` with a probe server: the shell's variables reach a plugin's MCP server (GitHub's docs say only `PATH` and a few others are inherited: if a later version follows the docs, use `preset.json`). VS Code agent mode not tried. |
 | Antigravity | `preset.json`. No install-time setting in the plugin format, and whether the app passes its environment to a plugin's MCP server is not documented. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Antigravity's plugin and MCP docs read; not run. |
 | Devin | `preset.json`. The plugin has no install-time setting, and whether Devin passes its environment to a plugin's MCP server is not documented. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Devin's plugin and MCP docs read; not run. |
+| Doubao Work | `preset.json`. The plugin has no setting for it. The launcher passes the environment of Doubao's shell on to the runtime (less Doubao's credentials), but whether Doubao Work lets you add a variable there was not checked. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Read from the launcher's code; not run. |
 | Grok Build | `OPEN_ARTIFACTS_REMOTE` in the environment `grok` starts in (the plugin's `.mcp.json` forwards the five variables with `${NAME:-}`, since Grok passes no other environment to MCP servers), or `preset.json`. No install-time setting in the plugin format. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Grok Build 2.0.9 with a probe in the installed `.mcp.json`: `${GROK_PLUGIN_ROOT}` and `${NAME:-}` expand (an unset variable arrives empty, which the daemon treats as unset), and no variable it does not name reaches the server. |
 | DeepSeek Harness (`dsh/`) | `OPEN_ARTIFACTS_REMOTE` in the environment DeepSeek Harness runs in (the plugin starts the daemon with its whole environment), or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Read from the plugin's code (`daemonOptions` copies `process.env`). Not run. Its `cordis.patch.yml` config has no server setting: whether DeepSeek Harness shows a plugin's config to the person could not be confirmed. |
 | ChatGPT on the web | The environment of `open-artifacts chatgpt`, or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`. | Read from the code (the command starts the daemon with its own environment). Not run. |
@@ -447,6 +470,7 @@ A call that names no folder leaves the choice to the daemon. With nothing set, i
 | GitHub Copilot CLI | `<workspace>/artifacts/<slug>` | `copilot --add-dir ~/OpenArtifacts` |
 | Cursor | `<workspace>/artifacts/<slug>` | none found for `cursor-agent` short of `--force` |
 | Antigravity, ZCode, Devin, Grok Build, DeepSeek Harness, the `orca` MCP server | `<workspace>/artifacts/<slug>` | not measured |
+| Doubao Work | `<task folder>/artifacts/<slug>`, the task folder being `~/DoubaoWork/chats/<date>/<slug>` | not measured |
 | ChatGPT on the web | `<workspace>/artifacts/<slug>` | keep the workspace: the connector knows its artifacts by that path |
 | Pi, the skill's command line, an app without a profile | `~/OpenArtifacts/<project>/<slug>` | nothing to set |
 
@@ -471,6 +495,13 @@ told it may write the Open Artifacts folder. The whole of it, with what was meas
   `agentStop` `decision: "block"`; Antigravity `injectSteps` system messages and Stop `decision: "continue"`; Devin
   Claude Code's shape, with the folder from `DEVIN_PROJECT_DIR` (its hook input names none); Grok Build
   `PostToolUse` `additionalContext` and Stop `decision: "block"` (its SessionStart only registers).
+- **Command line:** Doubao Work's plugin has neither: its agent runs `node "<skill>/scripts/open-artifacts.mjs"
+  <command> '<json>'`, a launcher that runs a runtime of this computer (downloading the plugin's version the first time)
+  with `OPEN_ARTIFACTS_HARNESS=doubao` and `OPEN_ARTIFACTS_PLUGIN_DIR` set to the skill folder; its profile says
+  `entry: "cli"`. The session comes from `MCP_VM_CONVERSATION_ID`, one per Doubao task. As the MCP bridge and the hooks
+  do, the command line never takes a plugin's or a skill's own folder for the workspace (the current folder inside
+  `OPEN_ARTIFACTS_PLUGIN_DIR`, `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT`, `CURSOR_PLUGIN_ROOT`, `DEVIN_PLUGIN_ROOT` or
+  `GROK_PLUGIN_ROOT`): what `artifact`, `data` and `comments` make from there goes to the person's Open Artifacts folder.
 - **`--session-env <VAR>`:** `mcp --session-env ORCA_PANE_KEY` takes the session id from that variable, for an app
   that sets it in every terminal (Orca), so it cannot be a profile's `sessionEnv` without marking the person's own
   commands as an agent's.
@@ -499,4 +530,5 @@ call to the caller's workspace: folders, file paths in arguments and listings; s
 | Cursor CLI 2026.11.13 (`cursor-agent`) | Installed by copying `dist/plugins/cursor` to `~/.cursor/plugins/local/open-artifacts`; runs with `cursor-agent -p --force` (without it every tool call is refused). The MCP server loads as `plugin-open-artifacts-open-artifacts`, and a whiteboard was made in the run's folder (`artifacts/<slug>`), owned by the chat: `sessionStart` registered it. `cursor-agent -p` runs `sessionStart` (not on `--resume`), `beforeMCPExecution`, `postToolUse` and `sessionEnd`, never `stop`, and gives the MCP server no session variable (its folder is the workspace). With a page request waiting, a resumed chat asked only to run `ls` got it from `postToolUse` as added context and renamed the note. In the Cursor app (3.30.8), a deck was made and opened in its built-in browser; a comment sent to the agent while the chat was idle waited (Cursor has no way to start a turn in an idle chat from outside) and was handed over by the hooks on the person's next message: Cursor added the subtitle, but its auto-review (Smart Mode) blocked the reply as an outside write, and the model did not ask for approval, so the thread stayed waiting. The tools now carry `openWorldHint: false`, and their words say the threads are the person's own, kept in the artifact's folder. |
 | ChatGPT | The connector was driven over MCP (initialize, tools, the card resource, publish with files, read, ShowArtifact, comments in the next result, a wrong path, a foreign Origin); the card was rendered with a stand-in `window.openai`. Not tried in ChatGPT itself. |
 | ZCode 3.19.1 | Installed and updated through a local-folder marketplace (a built `dist/plugins/zcode`; the release ZIP's `zcode/` folder is the same layout). The first-use `sessions.write` grant dialog appears once. Sessions show present with their running/idle status, and a message sent to an idle session is delivered the moment it is sent. The queued paths (session start, the person's next message, the end of a turn) were verified before the wake delivery was reworked, and not re-run after. Not individually checked: several comments sent at once, delivery of what waited through a reconnect, and session removal (the app has no close-session control). On Windows the daemon ends with the app, so pages cannot send while ZCode is closed. |
+| Doubao Work 2.40.3 (macOS) | The plugin uploaded as a personal plugin (listed under Settings → 「插件·技能·连接器」 → 「插件」 → 个人, at a version Doubao gives it, 1.0.0; the skill reaches `.user_skills/` when the next task starts) and used in a 「本地电脑」 task. A plain 「做一份 3 页的幻灯片」 went to Doubao's own PPT skill; asked by name (「用 Open Artifacts 做……」), the agent made a deck in the task folder's `artifacts/`, checked it, opened it and gave the link. A request sent from the Ask pane waited; after 「看评论」 the agent read it with `comments read`, changed the deck, checked it and replied in the thread, resolving it. The first call, with no runtime on the computer, downloaded about 26 MB in 4 seconds from `registry.npmjs.org`. A test plugin showed before that hooks are refused at upload and `com.doubao/cli.json` is dropped. Not checked: Windows. |
 | Devin (documentation of CLI 3000.16) | Not run in Devin. The built `dist/plugins/devin` was driven as Devin's plugin docs describe: the MCP server started in the plugin's folder with `${PLUGIN_ROOT}` expanded and `PLUGIN_ROOT` set, the hook commands run through `sh` with Devin's stdin (`hook_event_name`, `session_id`) and `DEVIN_PROJECT_DIR`. The session was registered with the project's folder, a whiteboard made through the tools landed in `<project>/artifacts/`, owned by the session, and messages that waited came back as added context and as `Stop`'s reason. Not checked: Windows, and Devin Desktop's several sessions in one background process. |

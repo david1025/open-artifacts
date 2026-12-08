@@ -223,7 +223,7 @@ function validField(key: string, value: unknown): unknown {
     case 'level':
       return value === 'L1' || value === 'L2' || value === 'L3' ? value : undefined;
     case 'entry':
-      return value === 'harness-api' || value === 'mcp' || value === 'mod' ? value : undefined;
+      return value === 'harness-api' || value === 'mcp' || value === 'mod' || value === 'cli' ? value : undefined;
     case 'sessionEnv':
       return typeof value === 'string' && ENV_NAME.test(value) ? value : undefined;
     case 'wake':

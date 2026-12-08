@@ -10,8 +10,9 @@
  *   agents skill install (--global [--dir <dir>] | --project <dir> [--subdir <dir>] [--link <dir>]... [--light]) [--restart-daemon] [--json]
  *   agents skill update | remove <path> [--restart-daemon] [--json]
  *
- * `prepare` assembles the plugin folder the steps by hand give an app (Hermes, Devin, ZCode). `--approve` passes on the
- * fingerprint an app asks the person to approve (Orca prints it; `needs_approval` says it).
+ * `prepare` assembles the plugin folder the steps by hand give an app (Hermes, Devin, ZCode), or writes the ZIP one is
+ * given to upload (Doubao Work). `--approve` passes on the fingerprint an app asks the person to approve (Orca prints
+ * it; `needs_approval` says it).
  * `skill install --project` writes a whole copy under `--subdir` (`.agents/skills`), or with `--light` only a SKILL.md
  * that runs the global copy (`--full`, the default, is still taken); each `--link` folder of the project gets a link to
  * it, so other agents read the same copy.

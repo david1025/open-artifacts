@@ -1,7 +1,7 @@
 /**
  * What the drivers share: telling the managed folder from another, reading a plugin folder into a {@link FoundPlugin},
  * registering a marketplace only when it is not already this one, reading an npm package a `package.json` depends on,
- * and the plugin folder a `guide` app is given (`agents prepare`).
+ * and the plugin folder (or ZIP) a `guide` app is given (`agents prepare`).
  */
 
 import { isAbsolute, join, resolve } from 'node:path';
@@ -89,31 +89,35 @@ export function dependencyAt(folder: string, name: string): FoundPlugin | null {
   return npmPackageAt(join(folder, 'node_modules', name));
 }
 
-/** What `agents prepare` made for an app: the folder, and whether it is there at the version carried here. */
+/** What `agents prepare` made for an app: the folder (or the ZIP in it), and whether it is there at the version carried here. */
 export interface PreparedFolder {
-  /** `<home>/agent-plugins/<wrapper>`. */
+  /** `<home>/agent-plugins/<wrapper>`, or the ZIP in it for an app given one (`PrepareTarget.zip`). */
   path: string;
   state: 'missing' | 'current' | 'outdated' | 'newer' | 'broken';
   version: string | null;
+  /** `path` is the ZIP the app is given, not the folder. */
+  zip?: true;
 }
 
-/** The plugin folder of a `guide` app that is given one (`null`: it is not given one). */
+/** The plugin folder (or ZIP) of a `guide` app that is given one (`null`: it is not given one). */
 export function preparedFolder(ctx: AgentsContext, driver: Pick<AgentDriver, 'wrapper' | 'prepare'>): PreparedFolder | null {
   if (!driver.prepare || !driver.wrapper) return null;
-  const path = join(managedRoot(ctx), driver.wrapper);
-  if (!present(path)) return { path, state: 'missing', version: null };
-  const { manifest, read } = driver.prepare;
-  const found = (read ?? ((dir: string) => readPluginFolder(dir, manifest)))(path);
-  if (!found.readable || !found.version || found.name !== PLUGIN_NAME || (found.runtime && found.runtime !== found.version)) return { path, state: 'broken', version: found.version };
+  const { manifest, read, zip } = driver.prepare;
+  const folder = join(managedRoot(ctx), driver.wrapper);
+  const path = zip ? join(folder, zip.name) : folder;
+  const kind = zip ? { zip: true as const } : {};
+  if (!present(path)) return { path, state: 'missing', version: null, ...kind };
+  const found = (read ?? ((dir: string) => readPluginFolder(dir, manifest)))(folder);
+  if (!found.readable || !found.version || found.name !== PLUGIN_NAME || (found.runtime && found.runtime !== found.version)) return { path, state: 'broken', version: found.version, ...kind };
   const order = compareVersions(found.version, ctx.version);
-  return { path, state: order === 0 ? 'current' : order < 0 ? 'outdated' : 'newer', version: found.version };
+  return { path, state: order === 0 ? 'current' : order < 0 ? 'outdated' : 'newer', version: found.version, ...kind };
 }
 
-/** The first guide step of an app given a folder: prepare it, when it is not there at the version carried here. */
+/** The first guide step of an app given a folder (or a ZIP): prepare it, when it is not there at the version carried here. */
 export function prepareSteps(id: string, prepared: PreparedFolder | null): AgentGuide['steps'] {
   if (!prepared || prepared.state === 'current' || prepared.state === 'newer') return [];
   const command = `open-artifacts agents prepare ${id}`;
-  return [{ code: 'guide-prepare', args: { command }, command, path: prepared.path }];
+  return [{ code: prepared.zip ? 'guide-prepare-zip' : 'guide-prepare', args: { command }, command, path: prepared.path }];
 }
 
 /** A guide step that runs `command` (words quoted for `platform`), with `path` when it works on a folder. */

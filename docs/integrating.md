@@ -48,7 +48,8 @@ and how to check it.
 
 The shipped integrations sit at these levels: Claude Code, Codex, Cursor, Copilot, Antigravity, Grok Build, ZCode
 and Devin are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
-Hermes Agent (`plugins/hermes`) is a full adapter in Python over `open-artifacts harness --stdio`.
+Hermes Agent (`plugins/hermes`) is a full adapter in Python over `open-artifacts harness --stdio`; Doubao Work
+(`plugins/doubao`) is level 0, a skill whose launcher runs the command line.
 [`plugins/README.md`](../plugins/README.md) lists them.
 
 ## Level 0: the skill and the command line
@@ -74,6 +75,14 @@ open-artifacts comments '{"action":"wait"}'
 
 `open-artifacts` is the `@openartifactsai/cli` package, or `node <plugin>/skills/open-artifacts/scripts/open-artifacts.mjs`
 inside a plugin. It starts the daemon when none runs.
+
+An app whose plugins can carry only a skill, under a size limit the runtime does not fit in, can ship a light skill, as
+Doubao Work's plugin does (`plugins/doubao`): the SKILL.md rendered for its harness and `scripts/open-artifacts.mjs`, a
+launcher of about 90 KB that runs the newest runtime on the computer at least as new as the skill, downloads exactly
+that version of `@openartifactsai/cli` the first time ([Runtime and updates](integrating/runtime.md#a-launcher-that-downloads-its-runtime)),
+and runs it with `OPEN_ARTIFACTS_HARNESS=<your harness>` and `OPEN_ARTIFACTS_PLUGIN_DIR=<the skill folder>`. Its profile
+says `entry: "cli"` ([profile reference](spec/profile.md)). The command line never takes a plugin's or a skill's own
+folder for the workspace: run from there, what it makes goes to the person's Open Artifacts folder.
 
 - **What the person sees:** the agent replies with the artifact's `view_url`; they open it in a browser.
 - **How comments come back:** in the `messages` of the agent's next tool result, or while it runs `open-artifacts wait`.

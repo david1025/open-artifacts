@@ -267,6 +267,8 @@ test('unknown apps, guide apps, apps not here and apps without their command lin
   assert.equal((await runAgentAction(w.ctx, 'dsh', 'install')).error?.code, 'not_available');
   mkdirSync(join(w.userHome, '.zcode'));
   assert.equal((await runAgentAction(w.ctx, 'zcode', 'install')).error?.code, 'not_available');
+  mkdirSync(join(w.userHome, 'Library', 'Application Support', 'DoubaoWork'), { recursive: true });
+  assert.equal((await runAgentAction({ ...w.ctx, platform: 'darwin' }, 'doubao', 'install')).error?.code, 'not_available');
   mkdirSync(join(w.userHome, '.claude'));
   assert.equal((await runAgentAction(w.ctx, 'claude-code', 'install')).error?.code, 'cli_not_found');
   w.install('claude');

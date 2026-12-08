@@ -57,6 +57,15 @@ node <skill>/scripts/open-artifacts.mjs artifact --file request.json
 
 `node <skill>/scripts/open-artifacts.mjs --version`（或 `-v`）打印运行时的版本。
 
+轻量 skill（比如豆包工作插件里的那个）不带 daemon：它的 `scripts/open-artifacts.mjs` 是一个小启动器，运行这台电脑上不低于
+skill 版本的最新运行时；一个都没有时，第一次运行会下载正好这个版本（下载约 26 MB，进度写在 stderr 上，等它下完）。它的 skill
+目录在 `Application Support` 下面，路径要加引号：`node "<skill>/scripts/open-artifacts.mjs" …`。
+`node "<skill>/scripts/open-artifacts.mjs" runtime-path` 告诉你会用哪个运行时，不下载任何东西。下载被拒或失败时，把命令
+打印的内容转告用户：里面写了怎么手动安装运行时。
+
+从插件或 skill 自己的文件夹里运行的命令，不把那里当工作区（`OPEN_ARTIFACTS_PLUGIN_DIR`、`PLUGIN_ROOT`、`CLAUDE_PLUGIN_ROOT`
+等变量指的就是这些文件夹）：做出来的作品会放进用户的 Open Artifacts 文件夹。请在你工作的文件夹里运行命令。
+
 > **重要：** 在 Open Artifacts daemon/宿主管理下运行时，**切勿**直接调用单个类型目录里的 `artifact-types/<type>/scripts/cli.mjs open | serve | share | wait | stop`。页面服务、打开方式与唤醒路由均由 daemon 统一接管。
 
 ## 3. 标准创建流程
@@ -115,6 +124,8 @@ node <skill>/scripts/open-artifacts.mjs artifact --file request.json
 ## 5. 处理评论与 “Send to agent”
 
 用户在页面点击 **Send to agent** 后，消息会以 `[Artifact comment sent to agent]` 或 `[Artifact edit request sent to agent]` 开头送达 Agent（通过插件 hooks、后台 monitor、工具返回中的 `messages` 字段，或 `ArtifactComments {action: "wait", timeout_ms: 600000}`）。
+
+在没有 hooks、也没有办法唤醒的应用里（豆包工作），发来的消息会等着拥有该作品的会话。在那里每次把 `view_url` 给用户时，都要在同一条回复里说明：在页面上评论或提问并发出之后，回到这个任务说「看评论」；豆包的 profile `rules` 就是这么要求的。不要在后台跑 `wait`：应用没法在它结束时通知你。用户说「看评论」时，用 `comments '{"action":"read","url":"…"}'` 读取发来的内容，按下面的流程处理每一条。你下一次调用的 `messages` 里也会带上它们。在豆包工作里，用户点名 Open Artifacts 或在「技能」里选它时才会用这个 skill；只说「做一份幻灯片」会交给豆包自带的 PPT 技能。
 
 如果你的应用的 MCP 客户端用 MCP 修订版 `2026-07-28` 和 Events 扩展通信（Beta；本地是 `open-artifacts mcp --events` 或
 `OPEN_ARTIFACTS_EVENTS=1`，站点上由运营者设 `OA_MCP_EVENTS`），同样的消息会以 `artifact.feedback` 事件一发出就到，消息文字
@@ -215,5 +226,5 @@ claude.ai 上分享的设计画布的链接（`https://claude.ai/artifact/<id>`�
   - 设置同样由用户决定：`open-artifacts config set | unset`（作品放哪、Open Artifacts 文件夹、端口）在 agent 会话里会被拒绝，也不要替用户去编辑任何一份设置文件。`open-artifacts config` 和 `config get <key>` 只读取，在哪都能用。见[设置](settings.zh-CN.md)。
   - 0.23 之前（Open Artifacts 还叫「Open Artifact」时）的名字仍然有效，原样留着：`~/.agents/open-artifact`（daemon 会自己搬它的 home）、`~/OpenArtifact`、项目里的 `.agents/open-artifact/settings.json`、`OPEN_ARTIFACT_*` 环境变量。不要自己把它们改名、搬走或复制成新名字。见 [0.23 之前的名字](settings.zh-CN.md#023-之前的名字)。
   - 停用或启用类型（`open-artifacts types enable | disable`）、信任项目里的类型（`types trust | untrust`），以及安装、更新、卸载类型（`types install | update | uninstall`）由用户决定：在 agent 会话里运行这些命令会被拒绝。请用户在自己的终端或首页的**设置 → 类型**里操作。重启 daemon（`open-artifacts daemon restart`）也一样，重启后每个已连接的应用和打开的页面都要重新连接。
-  - 各个 agent 应用里的 Open Artifacts 插件，以及 skill 的副本，由用户来安装、更新、从旧名字迁移或移除：`open-artifacts agents install | update | uninstall | migrate | repair | remove-legacy | prepare <应用>`、`agents update --all` 和 `agents skill install | update | remove` 在 agent 会话里会被拒绝，应用自己的插件命令你也不要替用户去跑。`open-artifacts agents list`、`agents guide <应用>` 和 `agents skill list` 只读，随处可用：用 `agents list` 看每个应用里装的是哪个版本的插件（ZCode 读不到已装的插件；Devin 的只有经 `agents install` 装的才显示），再请用户运行它给出的命令（或用 Desktop 侧边栏的 **Agent 插件**）。见[安装与升级插件](../plugins/README.md#install-and-upgrade)。
+  - 各个 agent 应用里的 Open Artifacts 插件，以及 skill 的副本，由用户来安装、更新、从旧名字迁移或移除：`open-artifacts agents install | update | uninstall | migrate | repair | remove-legacy | prepare <应用>`、`agents update --all` 和 `agents skill install | update | remove` 在 agent 会话里会被拒绝，应用自己的插件命令你也不要替用户去跑。`open-artifacts agents list`、`agents guide <应用>` 和 `agents skill list` 只读，随处可用：用 `agents list` 看每个应用里装的是哪个版本的插件（ZCode 读不到已装的插件；Devin 的只有经 `agents install` 装的才显示；豆包工作的从它复制过去的 skill 里读），再请用户运行它给出的命令（或用 Desktop 侧边栏的 **Agent 插件**）。见[安装与升级插件](../plugins/README.md#install-and-upgrade)。
 - **拒绝冒充与欺诈**：不得制作冒充真实个人或机构的页面、伪造真实收据/评论/记录，或伪装收集密码与支付信息的表单。
