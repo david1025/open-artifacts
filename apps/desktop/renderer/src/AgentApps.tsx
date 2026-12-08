@@ -1,10 +1,12 @@
-import type { AgentAppView, AgentGuideView, AgentResultView, AgentsAnswer, AgentsBusy, AgentsConfirm, AgentsReportView, AgentsRequest, AgentsView, SkillTargetView, SkillView } from '../../src/agent-apps.ts';
+import type { AgentAppView, AgentGuideView, AgentResultView, AgentsAnswer, AgentsBusy, AgentsConfirm, AgentsQueue, AgentsReportView, AgentsRequest, AgentsView, SkillTargetView, SkillView } from '../../src/agent-apps.ts';
 import type { WordsProps } from './types.ts';
 import type { Translate } from './words.ts';
 // Agent plugins (the home tab's page of that name, opened from the sidebar's row, the app menu or the notice of a new
 // version): the agent apps on this computer and the Open Artifacts plugin in each (one main button per app, the rest in
-// its ⋯ menu), the apps not found, the skill for any other agent as a list of places (every global skills folder,
-// installed or not, any other folder with a whole copy, the projects with a copy, Update All), and the MCP server entry.
+// its ⋯ menu; Update all, a plain button with the version it goes to said beside it, is off once every plugin is up to
+// date), the apps not found, the
+// skill for any other agent as a list of places (every global skills folder, installed or not, any other folder with a
+// whole copy, the projects with a copy, Update All), and the MCP server entry.
 // Every app and place says where it is with a badge (not installed, up to date, an update available…), and what is under
 // way on it (Installing…); how an action went is said under the row it was done on. The main process runs everything
 // (`agent-apps.ts`) and decides what is asked first; this page names apps, actions, folders and copies only as the view
@@ -519,7 +521,7 @@ function PendingRow({ t, kind, label }: WordsProps & { kind: 'global' | 'project
 }
 
 /** How a queue went (several projects, Update All): how many were done, then each folder with its result. */
-function BatchNote({ t, kind, results, onCopy, onDismiss }: WordsProps & { kind: 'projects' | 'update-all'; results: AgentResultView[]; onCopy(result: AgentResultView, index: number): Promise<boolean>; onDismiss(): void }) {
+function BatchNote({ t, kind, results, onCopy, onDismiss }: WordsProps & { kind: 'projects' | 'update-all' | 'update-apps'; results: AgentResultView[]; onCopy(result: AgentResultView, index: number): Promise<boolean>; onDismiss(): void }) {
   if (results.length === 1) return <ResultNote t={t} result={results[0]} onCopy={(index) => onCopy(results[0], index)} onDismiss={onDismiss} />;
   const done = results.filter((result) => result.ok).length;
   const next = new Map<string, AgentResultView['next'][number]>();
@@ -1049,8 +1051,12 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
   const report = agents?.report ?? null;
   const carried = report?.version ?? '';
   const busy = agents?.busy ?? [];
-  // Each app and each folder runs its own action; a queue (Add Projects, Update All) holds every one of the skill's.
-  const skillLocked = !!agents?.queue;
+  // Each app and each folder runs its own action; a queue (Add Projects, Update All) holds every one of the skill's, and
+  // the apps' Update All holds every app. One queue runs at a time.
+  const appsQueue = agents?.queue?.kind === 'update-apps';
+  const anyQueue = !!agents?.queue;
+  const skillLocked = anyQueue && !appsQueue;
+  const appsBusy = busy.some((one) => one.kind === 'app');
   const skillBusy = busy.some((one) => one.kind !== 'app');
   const apps = useMemo(() => report?.apps ?? [], [report]);
   const found = apps.filter(detected);
@@ -1108,6 +1114,16 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
   const others = placed.filter(({ skill }) => skill.scope === 'global');
   const projects = placed.filter(({ skill }) => skill.scope === 'project');
   const updatableCopies = skills.filter(canUpdate).length;
+  // What the apps' Update All does, and what it leaves to the apps' own buttons (a move to the new name is asked about).
+  const appUpdates = agents?.appUpdates ?? 0;
+  const appOthers = Math.max(0, (agents?.updatable ?? 0) - appUpdates);
+  // Beside the button: how many it updates and to which version, or that there is nothing to update.
+  const appsHint =
+    appUpdates > 0
+      ? t('agents.apps.toUpdate', { count: String(appUpdates), version: carried })
+      : appOthers > 0
+        ? t('agents.apps.othersOnly', { count: String(appOthers) })
+        : t('agents.apps.upToDate', { version: carried });
   const copyStep = (result: AgentResultView, index: number) => copied({ act: 'copy', what: 'step', result: result.id, index }, result.row);
 
   // The folders the skill is going into that have no row yet: a project, or a global folder picked.
@@ -1159,7 +1175,7 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
    * What goes under a heading: the results of its part of the page whose rows are not there (`section`), the refusals
    * of requests asked from it (`asked`: the rows its buttons ask from start so), and a queue's results (`kind`).
    */
-  const headingNote = (section: AgentResultView['section'] | null, asked: string | null, kind: 'projects' | 'update-all' | null): ReactNode => {
+  const headingNote = (section: AgentResultView['section'] | null, asked: string | null, kind: AgentsQueue['kind'] | null): ReactNode => {
     const parts = [
       ...(section ? [...byRow.entries()].filter(([row, result]) => result.section === section && !rows.has(row)).map(([, result]) => resultNote(result)) : []),
       ...(asked ? Object.keys(errors).filter((row) => row.startsWith(asked)).map((row) => errorNote(row)) : []),
@@ -1179,7 +1195,7 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
     );
   }
 
-  const appsHeading = headingNote('apps', null, null);
+  const appsHeading = headingNote('apps', 'apps:', 'update-apps');
   const globalsHeading = headingNote('globals', 'globals:add', null);
   const projectsHeading = headingNote('projects', 'projects:', 'projects');
   const allHeading = headingNote(null, 'globals:update-all', 'update-all');
@@ -1225,7 +1241,27 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
 
       {report && (
         <div className="agents-block">
-          <SettingsGroup title={t('agents.detected')} data-testid="agents-detected">
+          <SettingsGroup
+            title={t('agents.detected')}
+            data-testid="agents-detected"
+            action={
+              <div className="agents-group-action">
+                <span className="oa-set-hint" data-testid="agents-apps-hint" data-state={appsQueue ? 'busy' : appUpdates > 0 ? 'outdated' : 'current'}>
+                  {appsQueue && <Spinner />}
+                  {appsQueue && agents.queue ? t('agents.queue.apps', { done: String(Math.min(agents.queue.done + 1, agents.queue.total)), total: String(agents.queue.total) }) : appsHint}
+                </span>
+                <SettingsButton
+                  data-testid="agents-apps-update-all"
+                  title={appUpdates > 0 && !appsQueue ? t('agents.apps.updateAllTitle', { count: String(appUpdates), version: carried }) : appsHint}
+                  disabled={appUpdates === 0 || anyQueue || appsBusy}
+                  onClick={() => void act({ act: 'apps-update-all', generation }, 'apps:update-all')}
+                >
+                  {appsQueue && <Spinner />}
+                  {appsQueue ? busyWord(t, 'update') : t('agents.apps.updateAll')}
+                </SettingsButton>
+              </div>
+            }
+          >
             {found.length === 0 && <SettingsRow hint={t('agents.noneDetected')} />}
             {found.map((app) => {
               const appBusy = busyApp(busy, app.id);
@@ -1236,7 +1272,7 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
                     app={app}
                     carried={carried}
                     busy={appBusy}
-                    locked={!!appBusy}
+                    locked={!!appBusy || appsQueue}
                     onAct={(action) => runApp(app, action)}
                     onMenu={(anchor) => setMenu({ kind: 'app', id: app.id, anchor })}
                   />
@@ -1282,9 +1318,9 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
             title={t('agents.other')}
             data-testid="agents-other"
             action={
-              (agents.queue || updatableCopies > 1) && (
+              ((agents.queue && !appsQueue) || updatableCopies > 1) && (
                 <div className="agents-group-action">
-                  {agents.queue && (
+                  {agents.queue && !appsQueue && (
                     <span className="oa-set-hint" data-testid="agents-queue">
                       <Spinner />
                       {t(agents.queue.kind === 'projects' ? 'agents.queue.projects' : 'agents.queue', {
@@ -1294,7 +1330,7 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
                     </span>
                   )}
                   {updatableCopies > 1 && (
-                    <SettingsButton data-testid="agents-update-all" disabled={skillLocked || skillBusy} onClick={() => void act({ act: 'skill-update-all', generation }, 'globals:update-all')}>
+                    <SettingsButton data-testid="agents-update-all" disabled={anyQueue || skillBusy} onClick={() => void act({ act: 'skill-update-all', generation }, 'globals:update-all')}>
                       {agents.queue?.kind === 'update-all' && <Spinner />}
                       {agents.queue?.kind === 'update-all' ? busyWord(t, 'update') : t('agents.updateAll')}
                     </SettingsButton>
@@ -1365,7 +1401,7 @@ function AgentAppsList({ t, agents, windows, onDialog }: WordsProps & { agents: 
               ))}
             <Item busy={false} note={projectsHeading}>
               <SettingsRow className="agents-subhead" label={t('agents.projects')} hint={t('agents.projectHint')}>
-                <SettingsButton data-testid="agents-add-projects" disabled={skillLocked} onClick={() => setProject(true)}>
+                <SettingsButton data-testid="agents-add-projects" disabled={anyQueue} onClick={() => setProject(true)}>
                   {t('agents.addProjects')}
                 </SettingsButton>
               </SettingsRow>

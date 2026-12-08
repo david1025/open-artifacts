@@ -252,7 +252,10 @@ page shows and does is the carried command line's `open-artifacts agents … --j
   update), the engine's notes, one main button
   (the first action offered: Install, Update, Migrate, Repair, Steps…; never one that removes; Update and Migrate in
   the orange of their badge, so they are told from Install's blue) and a ⋯ menu with the
-  rest and Show in Finder. Hermes, Devin, WorkBuddy, Pi, OMP, DeepSeek Harness, Orca and Doubao Work install with one
+  rest and Show in Finder. **Update all**, in the group's heading, is a plain button (not a main one) with, beside it,
+  how many it updates and to which version (`3 to update → 0.26.0`; its tooltip says the same); it runs
+  `agents update --all`'s apps as a queue and is off, saying "All up to date, 0.26.0", when none is older. It leaves a
+  move to the new name (Migrate: asked on its own row), a guide app and a repair to the app's own buttons. Hermes, Devin, WorkBuddy, Pi, OMP, DeepSeek Harness, Orca and Doubao Work install with one
   click like the others; their ⋯ menu also has Steps… (the main button only when their command line is not found), and
   ZCode, which installs its plugin only in the app, has Steps… alone: a dialog with
   the numbered steps, their commands to copy and folders to show; for Hermes, Devin, WorkBuddy and ZCode it also has
@@ -288,10 +291,14 @@ page shows and does is the carried command line's `open-artifacts agents … --j
   be clicked (`busy` lists what is under way; another action on the same app or folder is refused meanwhile). The
   engine writes its ledger (`installs.json`) under a lock, so actions running at once lose nothing of each other's;
   after each, the list is read again (once more when a read was already under way).
-- **Queues**: several projects, and Update All, run in the main process one command line at a time (their entry in
-  `busy` names the folder under way, `queue` how far it is), alone among the skill's actions (the apps' still run); a failure does not stop the rest, the list is read again at the end, and
-  the result shows each folder. A copy the service runs from comes back asking for the restart: asked once for all of
-  them, then those run again. Closing the app stops the queue.
+- **Queues**: several projects, Update All of the skill's copies and Update all of the apps' plugins run in the main
+  process one command line at a time (their entry in `busy` names the folder or app under way, `queue` how far it is);
+  one queue runs at a time. The skill's queue is alone among the skill's actions (the apps' still run); the apps' queue
+  holds each app it updates (their buttons are off meanwhile; the other apps and the skill's actions still run). A
+  failure does not stop the rest, the list is read again at the end, and the result shows each folder or app. A copy the
+  service runs from, or a plugin that replaces an install from elsewhere, comes back asking: asked once for all of
+  them, then those run again; an app that asks for the person's approval (Orca) is left to its own row, as the
+  fingerprint is its own. Closing the app stops the queue.
 - **Questions**: Uninstall, Migrate, Remove old version and uninstalling a copy of the skill are asked first, as is replacing an
   install that came from elsewhere (`--replace`) and changing the plugin the service runs from (`--restart-daemon`);
   an action that comes back `needs_replace` or `daemon_in_use` is asked about and run again. The main process decides
@@ -597,8 +604,9 @@ npm test         # builds, then runs test/*.test.ts one file at a time
   field (the global folders with their copies, the copies to update), one action per app or folder at a time (others
   side by side, a queue alone among the skill's, a read after an action), every request checked
   against the last list, the questions (and the flags their yes adds), `needs_replace` and `daemon_in_use` asked about
-  and run again, results and the row each names, several projects and Update All as a queue (one failing, the restart
-  asked once, closing stops it), a project's skills folder and links checked (`projectDirOf`), the MCP entry in each
+  and run again, results and the row each names, several projects, Update All of the skill's copies and of the apps'
+  plugins as a queue (one failing, the restart or the replacement asked once, an approval left to its row, one queue at
+  a time, closing stops it), a project's skills folder and links checked (`projectDirOf`), the MCP entry in each
   format (`mcpText`), the notice's count, the test-mode environment; Doubao Work's Download the ZIP (prepared first
   when offered, saved by version into the test's downloads folder over one of that name, shown; a failed prepare saves
   nothing), Copy the Prompt in Chinese and English (the English the engine's `DOUBAO_PROMPT`), and the sign-in page
