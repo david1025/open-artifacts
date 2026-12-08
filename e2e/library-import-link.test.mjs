@@ -21,10 +21,16 @@
 //      naming `/_blob/<id>`), the input off and Open in Make a copy's place, with the keyboard. The list has the copy (a
 //      design, owned by nobody, `copied_from` the page without its fragment), and nothing opens until Enter on Open,
 //      which goes to the copy's `/a/<id>`.
-//  (e) A slide deck on claude.ai: the dialog says only design canvases are copied from there; a canvas its content
-//      origin refuses (403, not shared publicly): the dialog says nothing is shared publicly at the link. Nothing is
-//      written either time.
+//  (e) Another kind of artifact on claude.ai (a design system): the dialog says only design canvases and slide decks
+//      are copied from there; a canvas its content origin refuses (403, not shared publicly): the dialog says nothing
+//      is shared publicly at the link. Nothing is written either time.
 //  (f) A claude.ai link pasted on the page opens the dialog with it.
+//
+// With the built Slides type (skipped without it), a slide deck shared on claude.ai:
+//
+//  (g) Its link makes a copy that leaves nothing out: the dialog closes and the copy opens in the page's place
+//      (`/a/<id>`), where the slides editor shows the deck. The list has it (a slides artifact, owned by nobody,
+//      `copied_from` the page without its fragment).
 //
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -36,7 +42,7 @@ import { createHarness } from '@openartifactsai/harness-kit';
 import { findChrome, launch } from './lib/browser.mjs';
 import { startFakeClaudeServer } from './lib/fake-claude-server.mjs';
 import { startFakeShareServer } from './lib/fake-share-server.mjs';
-import { until } from './lib/http.mjs';
+import { png, until } from './lib/http.mjs';
 import { browserOff, removeTmp, repoRoot, skipFor, tmpDir } from './lib/target.mjs';
 
 const CLI = path.join(repoRoot, 'packages', 'daemon', 'src', 'bin', 'open-artifacts.ts');
@@ -55,8 +61,9 @@ const INPUT = `${DIALOG} input`;
 const PRIMARY = `${DIALOG} button[type=submit]`;
 const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const PAGE_HTML = '<!doctype html><title>Launch notes</title><h1>Launch notes</h1><p>What ships this week.</p>\n';
-/** The claude.ai cases need the built Design type (what a canvas is copied as). */
+/** The claude.ai cases need the built Design type (what a canvas is copied as), the deck's the built Slides type. */
 const NO_DESIGN = skipFor('design');
+const NO_SLIDES = skipFor('slides');
 /** What a copy from a link that fails is answered with; the tab reports it as a failed request. */
 const IMPORT_REFUSED = /HTTP 4\d\d: .*\/api\/open-artifacts\.artifacts\.import$/;
 
@@ -92,6 +99,32 @@ class Component extends DCLogic {}
 </html>
 `,
 };
+
+/**
+ * A slide deck as claude.ai serves its `project/`: its index and two slides in Claude's own format (one `<section>` a
+ * file, its id the slide's), the second naming an upload the fake has, under claude.ai's id.
+ */
+const DECK = {
+  'project/deck.json': JSON.stringify(
+    {
+      v: 4,
+      createdOnFiles: { v: 1, at: '2026-11-25T00:20:00Z' },
+      title: 'Quarterly Review',
+      cover: 'cover',
+      order: ['cover', 'numbers'],
+      sections: {},
+      faces: {},
+      designSystems: [],
+      attachments: {},
+    },
+    null,
+    2,
+  ),
+  'project/slides/cover.html': '<section id="cover" style="background:#131313; color:#f2f2f2; padding:128px">\n<h1 style="font-size:144px">Quarterly Review</h1>\n</section>\n',
+  'project/slides/numbers.html':
+    '<section id="numbers" style="background:#f8f8f8; padding:128px">\n<h2 style="font-size:72px">The numbers</h2>\n<img src="/_blob/upl_Chart-1" alt="Revenue by month" style="width:960px; height:540px">\n</section>\n',
+};
+const DECK_BLOBS = { 'upl_Chart-1': { bytes: png([40, 90, 200], { width: 64, height: 36 }), type: 'image/png' } };
 
 function skip() {
   if (browserOff || !findChrome()) return 'no browser (E2E_BROWSER=0 or no Chrome)';
@@ -292,7 +325,7 @@ describe('importing a shared artifact from its link on the home page', { skip: s
 
       // Text that is not such a link: a hint, and still off.
       await page.type('hello');
-      assert.ok(await page.waitFor(`${q('#oa-import-hint')}?.textContent === 'This is not the link of an artifact shared to the web, or of a design canvas on claude.ai.'`, 5000), 'the hint shows');
+      assert.ok(await page.waitFor(`${q('#oa-import-hint')}?.textContent === 'This is not the link of an artifact shared to the web, or of a design canvas or slide deck on claude.ai.'`, 5000), 'the hint shows');
       assert.equal(await page.evaluate(`${q(INPUT)}.getAttribute('aria-invalid')`), 'true');
       assert.equal(await page.evaluate(`${q(PRIMARY)}.disabled`), true);
 
@@ -462,11 +495,11 @@ describe('importing a shared artifact from its link on the home page', { skip: s
     }
   });
 
-  it('(e) a slide deck on claude.ai, and a canvas not shared publicly: the dialog says why, and nothing is written', { ...T, skip: NO_DESIGN }, async () => {
-    const deck = await ctx.claude.add({
+  it('(e) a design system on claude.ai, and a canvas not shared publicly: the dialog says why, and nothing is written', { ...T, skip: NO_DESIGN }, async () => {
+    const system = await ctx.claude.add({
       files: {
-        'project/deck.json': JSON.stringify({ title: 'Quarterly review', order: ['s1'] }),
-        'project/slides/s1.html': '<section class="slide"><h1>Quarter in review</h1></section>\n',
+        'project/design-system.json': JSON.stringify({ title: 'Acme', namespace: 'acme' }),
+        'project/tokens.json': JSON.stringify({ color: { accent: '#3b63fb' } }),
       },
     });
     const hidden = await ctx.claude.add({ files: CANVAS, current: 403 });
@@ -476,11 +509,11 @@ describe('importing a shared artifact from its link on the home page', { skip: s
       const folders = places();
       const ALERT = `${DIALOG} [role=alert]`;
       await openDialog(page);
-      await page.type(deck.link);
+      await page.type(system.link);
       assert.ok(await page.waitFor(`!${q(PRIMARY)}.disabled`, 5000), 'Make a copy is on');
       await clickOn(page, PRIMARY);
       assert.ok(
-        await page.waitFor(`${q(ALERT)}?.textContent === 'Only design canvases can be copied from claude.ai, and this is another kind of artifact. A Claude doc comes over another way: on claude.ai, export its tabs as Word or Markdown from its Export menu, then import the files into a doc here.'`, 30000),
+        await page.waitFor(`${q(ALERT)}?.textContent === 'Only design canvases and slide decks can be copied from claude.ai, and this is another kind of artifact. A Claude doc comes over another way: on claude.ai, export its tabs as Word or Markdown from its Export menu, then import the files into a doc here.'`, 30000),
         `the dialog says why: ${await page.evaluate(`${q(DIALOG)}?.innerText`)}`,
       );
       assert.ok(await page.waitFor(`!${q(INPUT)}.disabled && document.activeElement === ${q(INPUT)}`, 5000), 'the input has the keyboard again');
@@ -516,6 +549,61 @@ describe('importing a shared artifact from its link on the home page', { skip: s
       await page.press('Escape');
       assert.ok(await page.waitFor(`!${q(DIALOG)}`, 5000), 'Escape closes it, nothing copied');
       assert.deepEqual(ctx.claude.requests.filter(r => r.artifact === canvas.id), [], 'nothing was read from claude.ai');
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('(g) a claude.ai slide deck: the copy is a slides artifact, and it opens in the page’s place', { ...T, skip: NO_SLIDES }, async () => {
+    const deck = await ctx.claude.add({ files: DECK, blobs: DECK_BLOBS });
+    const page = await ctx.browser.load(`${ctx.state.url}/`, { ready: LIBRARY, ignore: IGNORE });
+    try {
+      // The import's answer, as the page gets it, kept where the page the copy opens in can read it.
+      await page.evaluate(`(() => {
+        const fetched = window.fetch;
+        window.fetch = async (...args) => {
+          const response = await fetched(...args);
+          if (String(args[0]).includes('artifacts.import')) sessionStorage.setItem('e2e-import', JSON.stringify(await response.clone().json()));
+          return response;
+        };
+      })()`);
+      const before = await listed();
+      await openDialog(page);
+      await page.type(deck.link);
+      assert.ok(await page.waitFor(`!${q(PRIMARY)}.disabled && !${q('#oa-import-hint')}`, 5000), 'Make a copy is on, no hint');
+      await page.press('Enter');
+
+      // Nothing was left out: no notes to read first, so the copy opens in the page's place.
+      let at = '';
+      const moved = await until(async () => {
+        at = await page.evaluate('location.pathname').catch(() => '');
+        return /^\/a\/[^/]+\/?$/.test(at);
+      }, 30000);
+      assert.ok(moved, `the copy did not open: at ${at}\n${ctx.daemonOut.slice(-2000)}`);
+      const id = decodeURIComponent(at.split('/')[2]);
+      const answer = JSON.parse(await page.evaluate("sessionStorage.getItem('e2e-import')"));
+      assert.equal(answer.id, id, 'the copy it made opened');
+      assert.equal(answer.copied_from, deck.pageUrl, 'a copy of the page, without its fragment');
+      assert.equal(answer.notes, undefined, 'nothing was left out');
+
+      // The copy is in the library: a slides artifact owned by nobody, with the deck's files and its upload.
+      const added = (await listed()).filter(each => !before.includes(each));
+      assert.deepEqual(added, [id], 'one new artifact');
+      const copy = await artifact(id);
+      assert.equal(copy.type, 'slides');
+      assert.equal(copy.title, 'Quarterly Review');
+      assert.equal(copy.owner ?? null, null, 'owned by nobody');
+      assert.ok(copy.root.startsWith(ctx.homeWorkspace), `${copy.root} is in the person's Open Artifacts folder`);
+      const got = filesOf(copy.root);
+      assert.equal(got.get('project/deck.json')?.toString('utf8'), DECK['project/deck.json'], 'deck.json, byte for byte');
+      assert.ok(got.has('project/slides/cover.html') && got.has('project/slides/numbers.html'), "the deck's slides");
+      assert.equal(JSON.parse(got.get('.artifact.json').toString('utf8')).type, 'slides');
+      assert.ok(fs.readFileSync(path.join(ctx.home, 'logs', 'daemon.log'), 'utf8').includes(`audit: imported ${deck.pageUrl} (version ${deck.version}) as ${id} (slides)`), 'the daemon log says what was copied');
+
+      // The slides editor shows the deck: its two slides in the rail, the cover on the stage.
+      assert.ok(await page.waitFor(`document.querySelectorAll('[data-open-artifacts-thumbs] [data-slide-index]').length === 2`, 30000), 'the rail does not show the deck\'s two slides');
+      assert.ok(await page.waitFor(`document.querySelector('[data-open-artifacts-mode="edit"][data-open-artifacts-slide="cover"] h1')?.textContent === 'Quarterly Review'`, 30000), 'the stage does not show the cover');
       assert.deepEqual(page.problems, []);
     } finally {
       await page.close();

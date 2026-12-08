@@ -1,5 +1,6 @@
 // A fake of claude.ai's shared artifacts, in-process, for the end-to-end suites: what `open-artifacts import <link>`
-// and `Artifact {action: "import"}` read to copy a design canvas shared on claude.ai (packages/daemon/src/claude-artifact.ts).
+// and `Artifact {action: "import"}` read to copy a design canvas or a slide deck shared on claude.ai
+// (packages/daemon/src/claude-artifact.ts), and to tell another kind of artifact from them.
 //
 // The artifact pages (`/artifact/<id>`, `/code/artifact/<id>`) are on the fake's own origin, on 127.0.0.1. A page names
 // its artifact's content origin on its `<html>` (`data-frame-uuid`, `data-frame-uchost`), as claude.ai's do; each
@@ -36,7 +37,7 @@ const typeOf = path => TYPES[/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ??
 /** An id like claude.ai's artifact ids: 22 letters and digits. */
 const pageId = () => randomBytes(24).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 22);
 
-/** Claude's own editor, served beside a canvas's `project/` files: never part of a copy. */
+/** Claude's own editor, served beside an artifact's `project/` files (a canvas's, a deck's): never part of a copy. */
 const EDITOR = {
   'index.html': '<!doctype html><html lang="en"><head><title>Claude design</title><script type="module" src="./artifact-type/app.js"></script></head><body></body></html>\n',
   'SKILL.md': '# Claude design\n\nThe editor of a design canvas.\n',
@@ -144,7 +145,7 @@ export async function startFakeClaudeServer() {
       const frame = await contentOrigin(artifact);
       artifacts.set(id, { artifact, frame });
       const pageUrl = `${origin}/artifact/${id}`;
-      // The link as the Share menu copies it: the canvas's page in its fragment.
+      // The link as the Share menu copies it: a canvas's page in its fragment, which a copy leaves out.
       return { id, uuid: artifact.uuid, version: artifact.version, pageUrl, link: `${pageUrl}#page-${randomBytes(6).toString('hex')}`, frame };
     },
     close: () =>

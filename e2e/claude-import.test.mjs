@@ -1,12 +1,16 @@
-// Making a local copy of a design canvas shared on claude.ai, from its link, on a real daemon (`open-artifacts daemon
-// run`, from source, a temporary OPEN_ARTIFACTS_HOME and HOME on a free port) with the built Design type, against a
-// fake claude.ai (`lib/fake-claude-server.mjs`): nothing reaches the real one.
+// Making a local copy of a design canvas or a slide deck shared on claude.ai, from its link, on a real daemon
+// (`open-artifacts daemon run`, from source, a temporary OPEN_ARTIFACTS_HOME and HOME on a free port) with the built
+// Design and Slides types, against a fake claude.ai (`lib/fake-claude-server.mjs`): nothing reaches the real one.
 //
 // The canvas is served the way claude.ai serves one shared publicly: its page names a content origin, whose
 // `/_f/current/` redirects to the live version and whose `_files.json` lists Claude's own editor beside the `project/`
 // files. It has two artboards (one in a folder), an image note, and three uploads named in its files: one whose id is
 // not one of this computer's (`upl_Photo-1`, renamed), one whose id is (32 hex digits, kept), and one the content
 // origin no longer has (`gone_1`).
+//
+// The deck is served the same way: its `deck.json` (v4, with `title`, `cover` and `order`), two slides in Claude's own
+// format (one `<section id>` a file, its style inline), the second naming an upload under claude.ai's id
+// (`upl_Chart-1`, renamed), and the copy of the design system it installed (`project/ds/acme/tokens.json`).
 //
 //  (a) `open-artifacts import <link with a #page-… fragment>`: a design artifact with the `project/` files and the two
 //      uploads in `_blobs/`, the renamed one's references rewritten, nothing of Claude's editor (not even read), the
@@ -16,9 +20,18 @@
 //      (`/_f/current/` answers 403): `not_found` with a fix, and no folder is written.
 //  (c) The copy opens in Chrome: the Shell frames the design editor, which draws both artboards with their titles from
 //      `canvas.json`, and the uploads load in them (skipped without a browser).
-//  (d) A slide deck on claude.ai (`project/deck.json`, no `canvas.json`): `unsupported`, from the tool and the command
-//      line; none of its files is read and nothing is written.
-//  (e) A Claude doc (its share holds only the Claude Docs viewer, whose `SKILL.md` is named `pages`): `unsupported`,
+//  (d) A slide deck on claude.ai (`project/deck.json`, no `canvas.json`), with the built Slides type (skipped without
+//      it): `open-artifacts import <link>` and `Artifact {action: "import"}` each make a slides artifact named from the
+//      deck's title, with every `project/` file (`deck.json` byte for byte) and the upload under its new id, its
+//      reference rewritten; nothing of Claude's editor is read, no token or cookie is sent, and the daemon log has the
+//      audit line.
+//  (e) The deck's copy opens in Chrome: the Shell frames the slides editor, whose rail holds the deck's two slides in
+//      its `order` and whose stage shows the cover's heading; on the second slide the upload loads at its new
+//      `/_blob/<id>`, and nothing is read from the fake claude.ai (skipped without a browser).
+//  (f) Another kind of artifact on claude.ai (a design system: `project/design-system.json`, no canvas or deck):
+//      `unsupported`, saying what it is, from the tool and the command line; none of its files is read and nothing is
+//      written.
+//  (g) A Claude doc (its share holds only the Claude Docs viewer, whose `SKILL.md` is named `pages`): `unsupported`,
 //      saying its text stays in Claude Docs, with a fix to export its tabs as Word or Markdown and import the files
 //      into a doc; of its files only `SKILL.md` is read, and nothing is written.
 //
@@ -105,6 +118,41 @@ const CANVAS = {
 
 const BLOBS = { 'upl_Photo-1': { bytes: PHOTO, type: 'image/png' }, [MARK_ID]: { bytes: MARK, type: 'image/svg+xml' } };
 
+/** The deck's cases need the built Slides type (what a deck is copied as). */
+const NO_SLIDES = skipFor('slides');
+
+// The deck's upload: a chart under an id of claude.ai's.
+const CHART = png([40, 90, 200], { width: 64, height: 36 });
+const CHART_ID = sha32(CHART);
+
+/**
+ * The deck's `project/` files, as claude.ai serves them: its index, two slides in Claude's own format (one `<section>`
+ * a file, its id the slide's), the second naming the chart, and the copy of the design system it installed.
+ */
+const DECK = {
+  'project/deck.json': JSON.stringify(
+    {
+      v: 4,
+      createdOnFiles: { v: 1, at: '2026-11-25T00:20:00Z' },
+      title: 'Quarterly Review',
+      cover: 'cover',
+      order: ['cover', 'numbers'],
+      sections: { s0: { description: 'Opening', start: 'cover' } },
+      faces: {},
+      designSystems: [{ artifact: 'https://claude.ai/artifact/28wWyrSFbDkJw2pvCFWh1d', namespace: 'acme', title: 'Acme', version: null, copiedAt: '2026-11-25T00:20:00Z' }],
+      attachments: {},
+    },
+    null,
+    2,
+  ),
+  'project/slides/cover.html': '<section id="cover" style="background:#131313; color:#f2f2f2; padding:128px">\n<h1 style="font-size:144px">Quarterly Review</h1>\n  <aside>Open with the headline.</aside>\n</section>\n',
+  'project/slides/numbers.html':
+    '<section id="numbers" style="background:#f8f8f8; padding:128px">\n<h2 style="font-size:72px">The numbers</h2>\n<img src="/_blob/upl_Chart-1" alt="Revenue by month" style="width:960px; height:540px">\n</section>\n',
+  'project/ds/acme/tokens.json': JSON.stringify({ color: { accent: '#3b63fb' } }),
+};
+
+const DECK_BLOBS = { 'upl_Chart-1': { bytes: CHART, type: 'image/png' } };
+
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -133,7 +181,7 @@ function filesOf(root) {
 /** What the folders hold at their top, where a copy's folder would go (the copies' own servers write inside theirs). */
 const footprint = dirs => JSON.stringify(dirs.map(dir => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null)));
 
-describe('making a local copy of a design canvas shared on claude.ai', { skip: skipFor('design') }, () => {
+describe('making a local copy of a design canvas or a slide deck shared on claude.ai', { skip: skipFor('design') }, () => {
   const ctx = { opened: [] };
 
   before(async () => {
@@ -150,6 +198,7 @@ describe('making a local copy of a design canvas shared on claude.ai', { skip: s
     const user = path.join(root, 'user');
     for (const dir of [builtin, ctx.workspace, ctx.homeWorkspace, user, userHome, ctx.home]) fs.mkdirSync(dir, { recursive: true });
     fs.cpSync(typePath('design'), path.join(builtin, 'design'), { recursive: true });
+    if (!NO_SLIDES) fs.cpSync(typePath('slides'), path.join(builtin, 'slides'), { recursive: true });
     ctx.env = {
       ...process.env,
       HOME: userHome,
@@ -259,6 +308,38 @@ describe('making a local copy of a design canvas shared on claude.ai', { skip: s
     assert.equal(got.get('project/flows/Checkout.dc.html').toString('utf8'), CANVAS['project/flows/Checkout.dc.html'], 'a file naming no upload, as it was');
   };
 
+  /** Checks a deck's copy: every `project/` file of the deck and its upload under its new id, as a slides artifact. */
+  const assertDeck = (root, id) => {
+    const got = filesOf(root);
+    const own = [...got.keys()].filter(rel => !rel.startsWith('_agent/') && !rel.startsWith('history/') && rel !== '.gitignore').sort();
+    const want = ['.artifact.json', `_blobs/${CHART_ID}.png`, ...Object.keys(DECK)];
+    assert.deepEqual(own, want.sort(), 'the project files and the upload, nothing of Claude’s editor');
+    assert.ok(!fs.existsSync(path.join(root, 'artifact-type')) && !fs.existsSync(path.join(root, 'SKILL.md')) && !fs.existsSync(path.join(root, 'index.html')));
+    const marker = JSON.parse(got.get('.artifact.json').toString('utf8'));
+    assert.equal(marker.type, 'slides');
+    assert.equal(marker.id, id);
+    assert.ok(got.get(`_blobs/${CHART_ID}.png`).equals(CHART), 'the chart, byte for byte');
+    // The index, the cover and the design system's copy come over byte for byte; the slide naming the chart points at
+    // its new id.
+    for (const file of ['project/deck.json', 'project/slides/cover.html', 'project/ds/acme/tokens.json']) assert.equal(got.get(file).toString('utf8'), DECK[file], `${file}, byte for byte`);
+    const numbers = got.get('project/slides/numbers.html').toString('utf8');
+    assert.equal(numbers, DECK['project/slides/numbers.html'].replace('/_blob/upl_Chart-1', `/_blob/${CHART_ID}`));
+    assert.doesNotMatch(numbers, /upl_Chart/);
+  };
+
+  /** Checks what the fake was asked for a deck since `from`: its page once, its listing, its files and upload, as GETs with no token or cookie. */
+  const assertDeckRead = (deck, from) => {
+    const seen = asked(deck, from);
+    const paths = seen.map(r => `${r.at} ${r.path}`);
+    const folder = `/_f/${deck.version}`;
+    assert.deepEqual(paths.filter(p => p.startsWith('page ')), [`page /artifact/${deck.id}`], 'the page once, without its fragment');
+    for (const want of ['/_f/current/', `${folder}/_files.json`, ...Object.keys(DECK).map(file => `${folder}/${file}`), '/_blob/upl_Chart-1']) {
+      assert.ok(paths.includes(`content ${want}`), `${want} was read:\n${paths.join('\n')}`);
+    }
+    assert.deepEqual(paths.filter(p => /\/(index\.html|SKILL\.md|artifact-type\/)/.test(p)), [], 'Claude’s editor is not read');
+    assert.deepEqual(seen.filter(r => r.auth || r.cookie || r.method !== 'GET'), [], 'GETs only, with no token and no cookie');
+  };
+
   it('(a) open-artifacts import <claude.ai link> makes a design artifact of the canvas', T, async () => {
     const from = ctx.claude.requests.length;
     const run = await cli(['import', ctx.canvas.link]);
@@ -366,30 +447,108 @@ describe('making a local copy of a design canvas shared on claude.ai', { skip: s
     }
   });
 
-  it('(d) a slide deck on claude.ai is unsupported; nothing is read past its listing, nothing is written', T, async () => {
-    const deck = await ctx.claude.add({
+  it('(d) a slide deck on claude.ai becomes a slides artifact, from the command line and from Artifact import', { ...T, skip: NO_SLIDES }, async () => {
+    ctx.deck = await ctx.claude.add({ files: DECK, blobs: DECK_BLOBS });
+
+    // The command line, with the link as the Share menu copies it.
+    let from = ctx.claude.requests.length;
+    const run = await cli(['import', ctx.deck.link]);
+    assert.equal(run.code, 0, run.stderr);
+    const made = JSON.parse(run.stdout);
+    assert.equal(made.type, 'slides');
+    assert.equal(made.title, 'Quarterly Review');
+    assert.equal(made.copied_from, ctx.deck.pageUrl, 'the page, without its fragment');
+    assert.equal(made.files, 5, 'four project files and one upload');
+    assert.equal(made.notes, undefined, 'nothing was left out');
+    assert.ok(made.root.startsWith(ctx.homeWorkspace), `${made.root} is in the person's Open Artifacts folder`);
+    assert.equal(path.basename(made.root), 'quarterly-review', 'named from deck.json\'s title');
+    assertDeck(made.root, made.id);
+    assertDeckRead(ctx.deck, from);
+    assert.equal((await fetch(`${ctx.state.url}/a/${made.id}`)).status, 200);
+    assert.ok(daemonLog().includes(`audit: imported ${ctx.deck.pageUrl} (version ${ctx.deck.version}) as ${made.id} (slides)`), 'the daemon log says what was copied');
+
+    // The tool, in the host's session: a deck of the session's, open in the app.
+    const opened = ctx.opened.length;
+    from = ctx.claude.requests.length;
+    const { isError, result } = await mcp({ action: 'import', source: ctx.deck.link });
+    assert.equal(isError, false, JSON.stringify(result));
+    assert.equal(result.type, 'slides');
+    assert.equal(result.type_url, 'open-artifacts://type/slides');
+    assert.equal(result.title, 'Quarterly Review');
+    assert.equal(result.open, 'now');
+    assert.equal(result.copied_from, ctx.deck.pageUrl);
+    assert.equal(result.files, 5);
+    assert.ok(!(result.notes ?? []).some(note => /no longer on claude\.ai/.test(note)), JSON.stringify(result.notes));
+    assert.ok(result.root.startsWith(ctx.homeWorkspace) && result.root !== made.root, `${result.root} is a folder of its own in the person's Open Artifacts folder`);
+    assertDeck(result.root, idOf(result.url));
+    assertDeckRead(ctx.deck, from);
+    assert.ok(await until(() => ctx.opened.length > opened, 10000), 'the app was asked to show it');
+    assert.equal(ctx.opened.at(-1).url, result.url);
+    const listed = await ctx.host.call('Artifact', { action: 'list' }, ctx.caller);
+    const mine = (listed.artifacts ?? []).find(a => a.url === result.url);
+    assert.ok(mine, `the session lists the copy: ${JSON.stringify(listed)}`);
+    assert.equal(mine.type, 'slides');
+    assert.ok(daemonLog().includes(`audit: imported ${ctx.deck.pageUrl} (version ${ctx.deck.version}) as ${idOf(result.url)} (slides)`));
+    ctx.deckCopy = result;
+  });
+
+  it('(e) the deck\'s copy opens in the Shell: the slides editor shows its slides, and the upload loads', { ...T, skip: NO_SLIDES || (browserOff || !findChrome() ? 'no browser (E2E_BROWSER=0 or no Chrome)' : false) }, async () => {
+    assert.ok(ctx.deckCopy, 'a copy of the deck was made');
+    ctx.browser ??= await launch({ width: 1400, height: 900 });
+    const page = await ctx.browser.load(ctx.deckCopy.view_url, { ready: "document.querySelector('iframe')", ignore: [/favicon/] });
+    try {
+      const rail = '[data-open-artifacts-thumbs] [data-slide-index]';
+      const stage = slide => `document.querySelector('[data-open-artifacts-mode="edit"][data-open-artifacts-slide="${slide}"]')`;
+      // The rail has the deck's slides in its order; the stage opens on the first, the cover.
+      const order = `[...document.querySelectorAll('${rail}')].map(item => item.querySelector('[data-open-artifacts-slide]')?.getAttribute('data-open-artifacts-slide') ?? '?').join()`;
+      assert.ok(
+        await page.waitFor(`document.querySelectorAll('${rail}').length === 2 && ${order} === 'cover,numbers'`, 30000),
+        `the rail does not show the deck's two slides: ${JSON.stringify(await page.evaluateAll(order).catch(() => []))}`,
+      );
+      assert.ok(await page.waitFor(`${stage('cover')}?.querySelector('h1')?.textContent === 'Quarterly Review'`, 30000), 'the stage shows the cover\'s heading');
+
+      // The second slide on the stage: its chart loads from the copy's `_blobs/`, under its new id.
+      await page.evaluateAll(`if (document.querySelector('${rail}')) location.hash = '#slide-~numbers'`);
+      const chart = `${stage('numbers')}?.querySelector('img')`;
+      assert.ok(await page.waitFor(`${stage('numbers')}?.querySelector('h2')?.textContent === 'The numbers'`, 30000), 'the stage shows the second slide');
+      assert.ok(await page.waitFor(`${chart}?.complete && ${chart}.naturalWidth === 64`, 30000), 'the chart loads');
+      const src = (await page.evaluateAll(`${chart} ? new URL(${chart}.src).pathname : undefined`)).find(Boolean);
+      assert.equal(src, `/_blob/${CHART_ID}`);
+      assert.ok([...page.urls].some(u => u.endsWith(`/_blob/${CHART_ID}`)), 'the chart was asked for under its new id');
+      assert.ok(![...page.urls].some(u => u.includes('upl_Chart')), 'nothing asks for the chart under claude.ai’s id');
+      assert.ok(![...page.urls].some(u => u.startsWith(ctx.claude.origin) || u.startsWith(ctx.deck.frame)), 'nothing is read from claude.ai');
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('(f) another kind of artifact on claude.ai is unsupported, saying what it is; nothing is read past its listing, nothing is written', T, async () => {
+    // A design system: its index, and Claude's editor beside it.
+    const system = await ctx.claude.add({
       files: {
-        'project/deck.json': JSON.stringify({ title: 'Quarterly review', order: ['s1'] }),
-        'project/slides/s1.html': '<section class="slide"><h1>Quarter in review</h1></section>\n',
+        'project/design-system.json': JSON.stringify({ title: 'Acme', namespace: 'acme' }),
+        'project/tokens.json': JSON.stringify({ color: { accent: '#3b63fb' } }),
       },
     });
     const before = places();
     const from = ctx.claude.requests.length;
-    const { isError, result } = await mcp({ action: 'import', source: deck.link });
+    const { isError, result } = await mcp({ action: 'import', source: system.link });
     assert.equal(isError, true);
     const error = result.error ?? result;
     assert.equal(error.code, 'unsupported', JSON.stringify(result));
-    assert.match(error.message, /is a slide deck on claude\.ai, not a design canvas/);
-    assert.ok(error.fix, 'it says what to do');
-    assert.deepEqual(asked(deck, from).map(r => `${r.at} ${r.path}`), [`page /artifact/${deck.id}`, 'content /_f/current/', `content /_f/${deck.version}/_files.json`], 'only the listing is read');
+    assert.equal(error.message, `${system.pageUrl} is a design system on claude.ai, not a design canvas or a slide deck: Open Artifacts copies Claude's design canvases and slide decks only.`);
+    assert.match(error.fix ?? '', /canvas\.json.*deck\.json/, 'it says what to give instead');
+    assert.deepEqual(asked(system, from).map(r => `${r.at} ${r.path}`), [`page /artifact/${system.id}`, 'content /_f/current/', `content /_f/${system.version}/_files.json`], 'only the listing is read');
 
-    const run = await cli(['import', deck.link]);
+    const run = await cli(['import', system.link]);
     assert.equal(run.code, 1);
-    assert.match(run.stderr, /a slide deck on claude\.ai, not a design canvas/);
+    assert.match(run.stderr, /is a design system on claude\.ai, not a design canvas or a slide deck/);
     assert.equal(places(), before, 'nothing was written');
+    assert.ok(!daemonLog().includes(`imported ${system.pageUrl}`), 'nothing was imported');
   });
 
-  it('(e) a Claude doc is unsupported, saying to export its tabs and import the files into a doc; only its SKILL.md is read', T, async () => {
+  it('(g) a Claude doc is unsupported, saying to export its tabs and import the files into a doc; only its SKILL.md is read', T, async () => {
     const doc = await ctx.claude.add({
       editor: false,
       files: {

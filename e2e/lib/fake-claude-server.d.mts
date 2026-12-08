@@ -5,7 +5,7 @@ export interface FakeClaudeArtifactOptions {
   id?: string;
   /** The live version (`/_f/<ver>/`); default: a new one. */
   version?: string;
-  /** Files of the version, by path (`project/canvas.json`, …). */
+  /** Files of the version, by path (`project/canvas.json`, `project/deck.json`, …). */
   files?: Record<string, string | Buffer>;
   /** Uploads at `/_blob/<id>`: their bytes and media type. */
   blobs?: Record<string, { bytes: string | Buffer; type: string }>;
