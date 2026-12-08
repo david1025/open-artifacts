@@ -88,9 +88,12 @@ const failureSay = (t: Translate, failure: unknown) => {
   return t('agents.failed', { message: own !== key ? own : message });
 };
 
-/** An action's name. */
-const actionWord = (t: Translate, action: string) => {
-  const key = `agents.action.${action}`;
+/** The apps whose prepared plugin is a ZIP the person uploads (Doubao Work), not a folder. */
+const ZIP_APPS: ReadonlySet<string> = new Set(['doubao']);
+
+/** An action's name; Prepare names a ZIP for {@link ZIP_APPS}. */
+const actionWord = (t: Translate, action: string, app?: { id: string }) => {
+  const key = `agents.action.${action === 'prepare' && app && ZIP_APPS.has(app.id) ? 'prepareZip' : action}`;
   const word = t(key);
   return word !== key ? word : action;
 };
@@ -365,7 +368,7 @@ function AppRow({
           onClick={() => onAct(primary)}
         >
           {busy === primary && <Spinner />}
-          {busy === primary ? busyWord(t, primary) : actionWord(t, primary)}
+          {busy === primary ? busyWord(t, primary) : actionWord(t, primary, app)}
         </SettingsButton>
       )}
       {more && (
@@ -600,10 +603,10 @@ function StepsDialog({
       <h2>{title}</h2>
       {app.actions.includes('prepare') && (
         <div className="oa-set-well agents-prepare">
-          <span className="oa-set-hint">{t('agents.prepareHint')}</span>
+          <span className="oa-set-hint">{t(ZIP_APPS.has(app.id) ? 'agents.prepareZipHint' : 'agents.prepareHint')}</span>
           <SettingsButton variant="primary" data-testid="agents-prepare" disabled={locked} onClick={onPrepare}>
             {busy && <Spinner />}
-            {busy ? busyWord(t, 'prepare') : actionWord(t, 'prepare')}
+            {busy ? busyWord(t, 'prepare') : actionWord(t, 'prepare', app)}
           </SettingsButton>
         </div>
       )}

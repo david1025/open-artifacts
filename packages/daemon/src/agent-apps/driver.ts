@@ -55,8 +55,11 @@ export const nothingFound = (): Detection => ({ current: null, legacy: null, con
 /** How a step's command is judged. */
 export interface RunOptions {
   tolerate?: boolean;
-  /** An error of the driver's own for what the command (`command`, as one line) printed (signed out, not running, …), or `null`. */
-  check?(run: ExecResult, command: string): AgentsError | null;
+  /**
+   * An error of the driver's own for what the command (`command`, as one line; `label`, the step) printed (signed out,
+   * not running, …), or `null`.
+   */
+  check?(run: ExecResult, command: string, label: AgentCode): AgentsError | null;
 }
 
 /** What a step of a `cli` driver is given. */
@@ -123,8 +126,13 @@ export interface CopyTarget {
 export interface PrepareTarget {
   /** The manifest inside the folder (`plugin.json`, `plugin.yaml`). */
   manifest: string;
-  /** Reads the folder's manifest and runtime version when the manifest is not JSON. */
+  /** Reads the folder's manifest and runtime version when the manifest is not JSON (or is inside the ZIP). */
   read?(dir: string): PluginFolder;
+  /**
+   * The person is given a ZIP of the plugin to upload rather than the folder (Doubao Work): its name in the folder,
+   * which then holds only it, and what writes it from the app's wrapper (`wrapper`, a whole plugin: no skill is added).
+   */
+  zip?: { name: string; write(wrapper: string, out: string): Promise<unknown> };
 }
 
 /** One agent app. */
@@ -145,12 +153,24 @@ export interface AgentDriver {
   programInPlacesOnly?: boolean;
   /** Its own places are looked at before PATH: the command line inside the app is preferred to another of the name. */
   programPlacesFirst?: boolean;
+  /**
+   * Variables its command line needs besides this process's environment (WorkBuddy's runs only with two of its own,
+   * and against the app's folder). Each `run` of a step gets them (`runProgram` does not), and the command line a step
+   * shows starts with them, so that it runs the same when copied.
+   */
+  programEnv?(ctx: AgentsContext): Record<string, string>;
   /** Its `.app` names (macOS). */
   bundles?: string[];
   /** Its own configuration folder: there, the app is (or was) used here (`null`: not known on this platform). */
   configDir(ctx: AgentsContext): string | null;
   /** Its plugin's wrapper in `vendor/agent-plugins/` (methods `cli` and `copy`, and a `guide` app that needs a folder). */
   wrapper?: string;
+  /**
+   * Where its plugin carries the skill, inside the plugin folder: `skills/open-artifacts` when left out (`PLUGIN_SKILL`),
+   * or `.`, the plugin's root (WorkBuddy, which would take the type skills in a `skills/` folder's `vendor/` for skills
+   * of the plugin too).
+   */
+  skillAt?: string;
   /**
    * A `guide` app (or a `byHand` one) whose steps by hand need its plugin folder in the managed folder (`agents
    * prepare`); needs a `wrapper`.

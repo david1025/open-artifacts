@@ -71,10 +71,12 @@ describe('sharing an artifact from the Share panel’s site cards', { skip: skip
 
   before(async () => {
     // The official site: snapshots now, comments to come (its discovery document); editing on a paid plan (the
-    // account's capabilities, with the origin known only once it listens).
+    // account's capabilities, with the origin known only once it listens). Its viewers are all older than this
+    // runtime (a release the service has no viewer of yet): sharing goes on with the newest one.
     const capabilities = {};
     ctx.fake = await startFakeShareServer({
       user: { id: 'u_pat', name: 'Pat Example' },
+      viewers: ['0.2.0', '0.1.0'],
       limits: { file_bytes: FILE_LIMIT },
       capabilities,
       discovery: origin => ({
@@ -320,8 +322,10 @@ describe('sharing an artifact from the Share panel’s site cards', { skip: skip
     const page = ctx.page;
     const facts = (await daemonCall(`shares.facts?id=${ctx.deck.id}&site=official`)).body.snapshot;
     assert.equal(facts.can_share, true, JSON.stringify(facts.refusal));
+    assert.equal(facts.viewer, '0.2.0', 'a runtime newer than every viewer is shown with the newest');
     await click(page, '[data-share-start="official"]');
     assert.ok(await page.waitFor(`document.querySelector('[data-share-confirm="snapshot"]')`, 15000), await body(page));
+    assert.equal(await page.evaluate(`document.querySelector('[data-share-confirm] [data-share-refusal]')`), null, await text(page, '[data-share-confirm]'));
     assert.match(await text(page, '[data-share-facts]'), new RegExp(`^${facts.files} files?, `));
     const links = await page.evaluate(`[...document.querySelectorAll('[data-share-confirm] a')].map(a => a.href)`);
     assert.deepEqual(links, [ctx.fake.meta.terms_url, ctx.fake.meta.privacy_url]);
@@ -350,6 +354,7 @@ describe('sharing an artifact from the Share panel’s site cards', { skip: skip
     assert.equal(await page.evaluate(`document.querySelector('${inCard('official', '[data-share-link="viewer"]')}').dataset.shareStanding`), 'available');
     const held = shareOf(ctx.fake, ctx.shareId);
     assert.equal(held.status, 'live');
+    assert.equal(held.live.viewer, '0.2.0', 'shown with the newest viewer');
     assert.equal(held.allow_copy, false, 'the box was unticked');
     assert.equal(held.live.files.length, facts.files);
     assert.equal(held.live.files.reduce((n, f) => n + f.size, 0), facts.bytes);

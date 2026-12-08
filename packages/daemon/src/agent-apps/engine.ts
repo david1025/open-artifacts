@@ -12,7 +12,6 @@
 import { mkdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { compareVersions } from '@openartifactsai/harness-kit';
-import { shellWord } from '../paths.ts';
 import { agentText, type AgentAction, type AgentAppStatus, type AgentCode, type AgentGuide, type AgentMessage, type AgentPluginState, type AgentsActionResult, type AgentsBatchResult, type AgentsReport, type AgentStep } from './contract.ts';
 import { isFolder, type AgentsContext, type ExecResult } from './context.ts';
 import { folderInUse } from './daemon-use.ts';
@@ -23,7 +22,7 @@ import { INSTALL_MARK } from './drivers/copy.ts';
 import { managedRoot, preparedFolder, type PreparedFolder } from './drivers/shared.ts';
 import { assemblePlugin, readText, removeFolder, replaceFolder, wrappersOf, type FolderSwap } from './files.ts';
 import { readLedger, updateLedger } from './ledger.ts';
-import { childEnv, findBundle, findProgram, probeNode } from './programs.ts';
+import { childEnv, commandLine, findBundle, findProgram, probeNode } from './programs.ts';
 import { AGENT_DRIVERS, driverOf } from './registry.ts';
 import { skillsReport } from './skills.ts';
 
@@ -57,9 +56,6 @@ function tailOf(run: ExecResult): string {
   const all = [run.stdout, run.stderr, run.error].filter(Boolean).join('\n').trim();
   return all.length > TAIL_CHARS ? all.slice(-TAIL_CHARS) : all;
 }
-
-/** A command as one line to copy. */
-const commandLine = (file: string, args: readonly string[], platform: NodeJS.Platform): string => [file, ...args].map((word) => shellWord(word, platform)).join(' ');
 
 /** The plugin's state from what was found. */
 function stateOf(ctx: AgentsContext, current: FoundPlugin | null, legacy: FoundPlugin | null): AgentPluginState {
@@ -147,7 +143,8 @@ export async function inspect(ctx: AgentsContext, driver: AgentDriver, options: 
   if (current && !current.foreign && current.problem) notes.push(current.problem);
   if (current?.disabled) notes.push({ code: 'disabled' });
   if (state === 'newer' && current?.version) notes.push({ code: 'newer-than-here', args: { version: current.version, here: ctx.version } });
-  if (fromElsewhere(driver, current)) {
+  // A `guide` app's plugin is never installed here, so nothing here replaces it.
+  if (fromElsewhere(driver, current) && driver.method !== 'guide') {
     notes.push({ code: 'replaces-other-source', args: { path: current.path ?? '', source: current.source } });
   } else if (detection.conflict && driver.method !== 'guide') {
     notes.push({ code: 'replaces-other-source', args: { path: detection.conflict.path, source: detection.conflict.source } });
@@ -170,9 +167,10 @@ export async function inspect(ctx: AgentsContext, driver: AgentDriver, options: 
   if (driver.method === 'guide') {
     actions = ['guide'];
     notes.push({ code: 'guide-only' });
-    // The folder it is given: offered while it is not there at the version carried here (a link to a folder elsewhere
-    // does not use it).
-    if (prepared && app.found && state !== 'dev' && prepared.state !== 'current' && prepared.state !== 'newer') {
+    // The folder (or ZIP) it is given: offered while it is not there at the version carried here, unless the app has the
+    // plugin at that version or a newer one already (or a link to a folder elsewhere, which does not use it).
+    const installed = state === 'current' || state === 'newer' || state === 'dev';
+    if (prepared && app.found && !installed && prepared.state !== 'current' && prepared.state !== 'newer') {
       if (payload) notes.push({ code: 'runtime-incomplete', args: { path: payload } });
       else actions.push('prepare');
     }
@@ -417,7 +415,7 @@ export async function runAgentAction(ctx: AgentsContext, id: string, action: Age
 
   const next: AgentMessage[] = [];
   if (ok && action === 'prepare' && after.prepared) {
-    next.push({ code: 'prepared-follow-guide', args: { path: after.prepared.path, command: `open-artifacts agents guide ${id}` } });
+    next.push({ code: after.prepared.zip ? 'prepared-zip-follow-guide' : 'prepared-follow-guide', args: { path: after.prepared.path, command: `open-artifacts agents guide ${id}` } });
   } else if (ok) {
     const key: AgentAction = INSTALLING.includes(action) ? 'install' : action;
     for (const code of driver.next?.[key] ?? []) next.push({ code });
@@ -466,11 +464,23 @@ async function fileStep<T>(steps: AgentStep[], label: AgentCode, work: () => Pro
   }
 }
 
-/** Assembles the app's plugin in the managed folder, and writes its marketplace files. */
+/**
+ * Assembles the app's plugin in the managed folder (or, for an app given a ZIP, writes the folder with only that ZIP,
+ * from the wrapper as it is), and writes its marketplace files.
+ */
 async function prepareManaged(ctx: AgentsContext, driver: AgentDriver, steps: AgentStep[], swaps: FolderSwap[]): Promise<void> {
   const wrapper = driver.wrapper!;
   const root = managedRoot(ctx);
-  swaps.push(await fileStep(steps, 'step-assemble', () => replaceFolder(ctx, join(root, wrapper), (dest) => assemblePlugin(ctx, wrapper, dest)), 'copy_failed'));
+  const zip = driver.prepare?.zip;
+  if (zip) {
+    const write = async (dest: string): Promise<void> => {
+      mkdirSync(dest, { recursive: true });
+      await zip.write(join(wrappersOf(ctx)!, wrapper), join(dest, zip.name));
+    };
+    swaps.push(await fileStep(steps, 'step-zip', () => replaceFolder(ctx, join(root, wrapper), write)));
+  } else {
+    swaps.push(await fileStep(steps, 'step-assemble', () => replaceFolder(ctx, join(root, wrapper), (dest) => assemblePlugin(ctx, wrapper, dest, driver.skillAt)), 'copy_failed'));
+  }
   for (const file of driver.marketplaceFiles ?? []) {
     const from = join(wrappersOf(ctx)!, 'marketplace', file);
     swaps.push(
@@ -488,15 +498,21 @@ async function runCli(ctx: AgentsContext, before: Inspection, action: AgentActio
   const { driver } = before;
   const cli = before.cli!;
   const steps_ = driver.cli!;
-  const exec: StepIo['runProgram'] = async (label, file, args, runOptions = {}) => {
-    const command = commandLine(file, args, ctx.platform);
-    const run = await ctx.exec(file, args, { env: childEnv(ctx), timeoutMs: STEP_TIMEOUT_MS });
-    steps.push({ label, command, code: run.code, tail: tailOf(run) });
-    const own = runOptions.check?.(run, command);
-    if (own) throw own;
-    if (run.code !== 0 && !runOptions.tolerate) throw new AgentsError('step_failed', { label: agentText({ code: label }), command });
-    return run;
-  };
+  // The app's command line runs with the variables it needs (`programEnv`); another program with this process's.
+  const appEnv = driver.programEnv?.(ctx) ?? {};
+  const execWith =
+    (extra: Record<string, string>): StepIo['runProgram'] =>
+    async (label, file, args, runOptions = {}) => {
+      const command = commandLine(file, args, ctx.platform, extra);
+      const run = await ctx.exec(file, args, { env: { ...childEnv(ctx), ...extra }, timeoutMs: STEP_TIMEOUT_MS });
+      steps.push({ label, command, code: run.code, tail: tailOf(run) });
+      const own = runOptions.check?.(run, command, label);
+      if (own) throw own;
+      if (run.code !== 0 && !runOptions.tolerate) throw new AgentsError('step_failed', { label: agentText({ code: label }), command });
+      return run;
+    };
+  const exec = execWith({});
+  const execApp = execWith(appEnv);
   const io: StepIo = {
     ctx,
     cli,
@@ -506,7 +522,7 @@ async function runCli(ctx: AgentsContext, before: Inspection, action: AgentActio
     before: before.detection,
     action,
     approve: options.approve ?? null,
-    run: (label, args, runOptions) => exec(label, cli, args, runOptions),
+    run: (label, args, runOptions) => execApp(label, cli, args, runOptions),
     next: (message) => void said.push(message),
     runProgram: exec,
     async swap(label, work) {
@@ -557,7 +573,7 @@ async function runCopy(ctx: AgentsContext, before: Inspection, action: AgentActi
         'step-swap',
         () =>
           replaceFolder(ctx, target, async (dest) => {
-            await assemblePlugin(ctx, driver.wrapper!, dest);
+            await assemblePlugin(ctx, driver.wrapper!, dest, driver.skillAt);
             writeFileSync(join(dest, INSTALL_MARK), `${JSON.stringify({ by: 'open-artifacts agents', version: ctx.version, at: ctx.now().toISOString() }, null, 2)}\n`);
           }),
         'copy_failed',

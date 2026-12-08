@@ -19,7 +19,7 @@ Which one applies, when nothing is set:
 
 | The session's app | Default | Why |
 | --- | --- | --- |
-| Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Grok Build, ZCode, Devin, DeepSeek Harness | `workspace` | In their usual modes the ones that were measured ask before, or refuse, a write outside the working folder ([below](#let-your-app-write-to-the-open-artifacts-folder)); the others are kept the same until they are measured. |
+| Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Grok Build, ZCode, Devin, WorkBuddy, Doubao Work, DeepSeek Harness | `workspace` | In their usual modes the ones that were measured ask before, or refuse, a write outside the working folder ([below](#let-your-app-write-to-the-open-artifacts-folder)); the others are kept the same until they are measured. |
 | ChatGPT on the web (`open-artifacts chatgpt`) | `workspace` | The connector tells its artifacts apart by their path. |
 | Pi, OMP, Hermes Agent, the `open-artifacts` command line, any app without a profile | `home` | Nothing stops the write. |
 | An app that starts the daemon with `OPEN_ARTIFACTS_WORKSPACE_FOLDERS_ONLY=1` | `workspace`, always | A confined daemon keeps every folder in the workspace; no setting or call changes that. |
@@ -28,6 +28,10 @@ When an app's default puts artifacts in a Git checkout and Open Artifacts has to
 writes `artifacts/.gitignore` (one line, `*`), so the artifacts stay out of `git status`. Delete that file to track
 them. A folder that was already there, or one that you, the project or the call chose, gets no `.gitignore`: there the
 artifacts are meant to be seen by git.
+
+In Doubao Work the session's folder is the task's own folder, `~/DoubaoWork/chats/<date>/<slug>`. A command run from a
+plugin's or a skill's own folder (the folder `OPEN_ARTIFACTS_PLUGIN_DIR`, `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT` and the
+like name) has no workspace: what it makes goes to `home`.
 
 Artifacts you make on the home page (no session) go to `~/OpenArtifacts/artifacts/<slug>`, as before.
 
@@ -90,7 +94,7 @@ write:
 | Cursor CLI | None found: `--add-dir` does not lift it. `--force` allows every write. | 2026.11.13 |
 | Pi | Nothing to set. | 1.6.1 |
 
-These were measured on macOS, in each app's headless mode. Not measured: Antigravity, Grok Build, ZCode, Devin, DeepSeek Harness, OMP, the
+These were measured on macOS, in each app's headless mode. Not measured: Antigravity, Grok Build, ZCode, Devin, WorkBuddy, Doubao Work, DeepSeek Harness, OMP, the
 apps' interactive prompts, the Cursor editor, the Claude desktop app, Windows and Linux. Open Artifacts never changes
 another app's permission settings for you.
 
@@ -130,7 +134,7 @@ for such an agent and it is idle, the daemon types one fixed line into its termi
 The home folder also holds `agent-plugins/`, which is not a setting: the plugin folders `open-artifacts agents install`
 assembles for the agent apps (laid out as a marketplace, the apps' own commands install from it; for Hermes and Devin,
 the folder the app is given, which `agents install` makes and `agents update` replaces; for ZCode, the folder
-`agents prepare` makes), and `agent-plugins/installs.json`, which records only what that command installed or prepared,
+`agents prepare` makes; for Doubao Work, the ZIP it writes, `agent-plugins/doubao/open-artifacts-doubao.zip`), and `agent-plugins/installs.json`, which records only what that command installed or prepared,
 under a lock (`installs.json.lock`) while one action writes it. Leave them to the command: see
 [Install and upgrade](../plugins/README.md#install-and-upgrade).
 
@@ -250,8 +254,8 @@ from there on its own.
 with a dot while something there can be updated) or **Agent Plugins…** (in the app menu on macOS, the **File** menu on
 Windows). It lists the agent apps found
 on this computer with the version of the Open Artifacts plugin in each, and installs, updates or removes it with one
-click, through each app's own command line where it has one; ZCode, which installs plugins only in its own store, gets
-the steps instead ([the same as `open-artifacts agents`](../plugins/README.md#install-and-upgrade)). When Orca asks you
+click, through each app's own command line where it has one; ZCode and Doubao Work, which install plugins only in
+their own app, get the steps instead ([the same as `open-artifacts agents`](../plugins/README.md#install-and-upgrade)). When Orca asks you
 to approve what the plugin may do, the page asks with what it may do and **Approve** goes on. Under **Skill for other agents** it
 lists every global skills folder (installed or not) and every project with a copy of the skill, each with its version
 and Install, Update or Uninstall; **Add Projects…** puts a whole copy into several projects at once (in `.agents/skills`

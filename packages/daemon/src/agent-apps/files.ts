@@ -16,6 +16,12 @@ export const SKILL_ENTRIES = ['SKILL.md', 'reference', 'scripts', 'vendor'] as c
 export const PLUGIN_NAME = 'open-artifacts';
 export const LEGACY_NAME = 'open-artifact';
 
+/**
+ * Where a plugin carries the skill, inside the plugin folder: `skills/open-artifacts/`, unless its app's driver says
+ * otherwise (`AgentDriver.skillAt`; `.`, the plugin's root, for WorkBuddy).
+ */
+export const PLUGIN_SKILL = join('skills', PLUGIN_NAME);
+
 /** A JSON file's value, or `null` when it is missing or not JSON. */
 export function readJsonFile(file: string): unknown {
   try {
@@ -65,22 +71,25 @@ export interface PluginFolder {
   name: string | null;
   /** The manifest's `version`. */
   version: string | null;
-  /** The version its skill's `vendor/runtime.json` says (`skills/open-artifacts`, or `skills/open-artifact` of an old one). */
+  /** The version its skill's `vendor/runtime.json` says (the skill where the plugin carries it; `skills/open-artifact` of an old one). */
   runtime: string | null;
   /** Whether the manifest could be read. */
   readable: boolean;
 }
 
-/** The version a plugin folder's skill says (`vendor/runtime.json` of `skills/open-artifacts`, or of the old `skills/open-artifact`). */
-export function runtimeVersionOf(dir: string): string | null {
-  const runtimeOf = (skill: string): string | null => text(record(readJsonFile(join(dir, 'skills', skill, 'vendor', 'runtime.json')))?.version);
-  return runtimeOf(PLUGIN_NAME) ?? runtimeOf(LEGACY_NAME);
+/**
+ * The version a plugin folder's skill says: `vendor/runtime.json` of the skill at `skillAt` (inside the folder), or, for
+ * a plugin that carries it in `skills/`, of the old `skills/open-artifact`.
+ */
+export function runtimeVersionOf(dir: string, skillAt: string = PLUGIN_SKILL): string | null {
+  const runtimeOf = (skill: string): string | null => text(record(readJsonFile(join(dir, skill, 'vendor', 'runtime.json')))?.version);
+  return runtimeOf(skillAt) ?? (skillAt === PLUGIN_SKILL ? runtimeOf(join('skills', LEGACY_NAME)) : null);
 }
 
-/** Reads a plugin folder: its manifest (`manifest`, relative) and its skill's runtime version. */
-export function readPluginFolder(dir: string, manifest: string): PluginFolder {
+/** Reads a plugin folder: its manifest (`manifest`, relative) and the runtime version of its skill (at `skillAt`). */
+export function readPluginFolder(dir: string, manifest: string, skillAt: string = PLUGIN_SKILL): PluginFolder {
   const value = record(readJsonFile(join(dir, manifest)));
-  return { name: text(value?.name), version: text(value?.version), runtime: runtimeVersionOf(dir), readable: !!value };
+  return { name: text(value?.name), version: text(value?.version), runtime: runtimeVersionOf(dir, skillAt), readable: !!value };
 }
 
 /** Reads a plugin folder whose manifest is a YAML file (Hermes's `plugin.yaml`): its `name:` and `version:`. */
@@ -251,13 +260,19 @@ export function wrappersOf(ctx: AgentsContext): string | null {
 
 /**
  * Assembles a whole plugin at `dest` (which must not exist): the app's wrapper, then the runtime folder's skill
- * entries as `skills/open-artifacts/`. The same, byte for byte, as `dist/plugins/<wrapper>/` of the build it came from.
+ * entries at `skillAt` (`skills/open-artifacts/`, or `.`: beside the wrapper's files, none of which they may replace).
+ * The same, byte for byte, as `dist/plugins/<wrapper>/` of the build it came from.
+ * A wrapper that carries a skill of its own (`skills/open-artifacts/SKILL.md`: Doubao Work's light skill) is whole
+ * already: the skill is not added.
  */
-export async function assemblePlugin(ctx: AgentsContext, wrapper: string, dest: string): Promise<void> {
+export async function assemblePlugin(ctx: AgentsContext, wrapper: string, dest: string, skillAt: string = PLUGIN_SKILL): Promise<void> {
   const wrappers = wrappersOf(ctx);
   if (!wrappers || !ctx.runtimeDir || !existsSync(join(wrappers, wrapper))) throw new Error(`no plugin files for ${wrapper} in ${wrappers ?? ctx.runtimeDir ?? 'this runtime'}`);
   await ctx.copyTree(join(wrappers, wrapper), dest);
-  await copySkill(ctx, join(dest, 'skills', PLUGIN_NAME));
+  if (existsSync(join(wrappers, wrapper, 'skills', PLUGIN_NAME, 'SKILL.md'))) return;
+  const taken = SKILL_ENTRIES.find((entry) => present(join(dest, skillAt, entry)));
+  if (taken) throw new Error(`the plugin files for ${wrapper} already have ${join(skillAt, taken)}, where the skill goes`);
+  await copySkill(ctx, join(dest, skillAt));
 }
 
 /** Copies the runtime folder's skill entries to `dest` (a whole copy of the skill, which runs on its own). */

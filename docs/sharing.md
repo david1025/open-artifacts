@@ -328,8 +328,8 @@ The first time, the command says what will be sent and what is left out, then as
 - **Left out:** the version history, the comments, the agent's channel (`_agent/`), every dot file (`.artifact.json`,
   `.gitignore`, …), and names the web cannot serve (a reserved folder such as `_share/`, two files that would have one
   address). The command counts and names them.
-- The size, against the service's limits; a type the service does not take, or a runtime newer than its viewers, is
-  refused before anything is sent.
+- The size, against the service's limits; a type the service does not take is refused before anything is sent. A
+  release newer than every viewer the service has is shown with its newest viewer, so a new release shares at once.
 
 `--yes` answers for you (the only way to share where there is no terminal to ask at). The upload shows its progress,
 and the command ends with the link.
@@ -371,7 +371,9 @@ again. The service keeps the shared files for a while (90 days on the official s
   revision is not the one this computer last sent (another computer updated it), the artifact shows as changed since.
 - **Restored after its files were gone:** the link stays off until you share the artifact again
   (`open-artifacts share <id>`, or Share in the panel). That sends its files to the same share, and the same link works
-  again. `share <id> --status` says when this is the case.
+  again. `share <id> --status` says when this is the case, also when this computer never saw the share taken down (it
+  was taken down and restored while nothing here asked): it then shows the artifact as no longer shared, taken down,
+  and restored.
 
 If the service has not restored it, sharing it again makes a new link. A share stopped elsewhere (at the service's site
 or from another computer) always gets a new link.
@@ -386,7 +388,9 @@ own would end at the service if the folder were sent without it.
 
 An artifact that is in a library folder shared to a site is shared there with the folder. Its Share panel and
 `share <id> --status --site <site>` name the folders. Uploaded with its folder, it has **no page of its own**: its
-address is the one inside the first shared folder, and its own link answers 404.
+address is the one inside the first shared folder, and its own link answers 404. The library (deleting it warns that
+this address keeps working) and an agent's `delete` answer give that address too; `share list` prints
+`(in shared folders only)` in place of a link.
 
 On that site's card in the Share panel:
 

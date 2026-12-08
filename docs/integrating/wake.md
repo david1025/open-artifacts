@@ -390,6 +390,11 @@ a `.cmd` or `.bat` is skipped and logged, because Node runs those only through a
 A profile with `"wakesIdle": false` says nothing can start a turn in an idle session: messages wait for the person's next
 turn.
 
+A harness whose MCP client starts a turn on a channel notice needs no `nudge`: its bridge, run with `--channel`, sends a
+one-line notice naming the artifact when a message for its session waits in the inbox, and the turn's agent reads it
+with `ArtifactComments` ([Level 1](../integrating.md#level-1-mcp)). The notice takes nothing from the
+inbox, so where the app drops it the hooks still hand the messages over.
+
 A harness without an adapter cannot answer `session.start`, but its profile may give a `start`: the app's own command
 line that starts a session with a first message. The daemon runs it when the person picks the app as "New session" for
 an artifact no session owns ([above](#starting-a-new-session)), with that first message as one argument by itself. A
