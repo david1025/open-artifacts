@@ -12,8 +12,8 @@ import { DEFAULT_WAKE_LINE } from '../src/agents.mjs';
 import { createWorker } from '../src/worker.mjs';
 
 /** An Orca `activate` object that records what the worker does. */
-function fakeOrca({ workspaces = [], agents = {}, settings = {}, context = null, listFails = false } = {}) {
-  const state = { workspaces, agents, settings, context, listFails, accepted: true };
+function fakeOrca({ workspaces = [], agents = {}, settings = {}, context = null, listFails = false, truncated = false } = {}) {
+  const state = { workspaces, agents, settings, context, listFails, truncated, accepted: true };
   const handlers = {};
   const events = {};
   const commands = {};
@@ -34,7 +34,7 @@ function fakeOrca({ workspaces = [], agents = {}, settings = {}, context = null,
             return { settings: state.settings };
           case 'workspace.list':
             if (state.listFails) throw Object.assign(new Error('workspace.list is not available'), { code: 'unavailable' });
-            return { workspaces: state.workspaces, truncated: false };
+            return { workspaces: state.workspaces, truncated: state.truncated };
           case 'agents.list':
             return { agents: state.agents[params.workspaceId] ?? [] };
           case 'terminal.sendText':
@@ -354,10 +354,10 @@ describe('pages and the panel', () => {
 
   it('oa.list for a workspace on another computer: remote, and no artifacts from this daemon', async () => {
     const asked = [];
-    const artifacts = [{ id: 'a1', url: 'open-artifacts://artifact/a1', title: 'Deck', type: 'slides', root: '/home/me/repo/deck', view_url: 'http://x/a/a1', updatedAt: '2026-01-01T00:00:00Z', owner: null }];
+    const artifacts = [{ id: 'a1', url: 'open-artifacts://artifact/a1', title: 'Deck', type: 'slides', root: '/srv/work/repo/deck', view_url: 'http://x/a/a1', updatedAt: '2026-01-01T00:00:00Z', owner: null }];
     const { fake, o } = await setUp(
       {
-        workspaces: [ws('w1', '/repo/one'), ws('srv', '/home/me/repo', { hostId: 'runtime:srv' }), ws('box', '/srv/repo', { hostId: 'ssh:x' }), ws('wsl', '\\\\wsl.localhost\\Ubuntu\\repo', { hostId: 'local' })],
+        workspaces: [ws('w1', '/repo/one'), ws('srv', '/srv/work/repo', { hostId: 'runtime:srv' }), ws('box', '/srv/repo', { hostId: 'ssh:x' }), ws('wsl', '\\\\wsl.localhost\\Ubuntu\\repo', { hostId: 'local' })],
         agents: { w1: [agent('codex', 'thread-1', 't1')], srv: [agent('codex', 'remote-1', 't2')] },
         context: { workspaceId: 'srv', branch: 'main', displayName: 'srv', terminals: [] },
       },
@@ -366,7 +366,7 @@ describe('pages and the panel', () => {
     await until(() => fake.sessions.has('codex:thread-1'));
     assert.deepEqual(await o.request('oa.list', {}), {
       daemon: true,
-      workspace: { id: 'srv', name: 'srv', path: '/home/me/repo' },
+      workspace: { id: 'srv', name: 'srv', path: '/srv/work/repo' },
       remote: { kind: 'runtime' },
       artifacts: [],
     });
@@ -384,6 +384,52 @@ describe('pages and the panel', () => {
     assert.equal(local.remote, undefined);
     assert.equal(local.workspace.path, '/repo/one');
     assert.deepEqual(asked, ['artifacts']);
+  });
+  // 2026-12-07 (issue #133): a workspace on a paired Orca server is not in Orca's workspace.list on the desktop, and
+  // readContext gives the server's own id; the panel matched it by name and branch to a local one, or to none.
+  it('oa.list: a focused workspace Orca does not list is on a paired server, even with a local twin of its name', async () => {
+    const asked = [];
+    const artifacts = [{ id: 'a1', url: 'open-artifacts://artifact/a1', title: 'Mac deck', type: 'slides', root: '/Users/me/main/deck', view_url: 'http://x/a/a1', updatedAt: '2026-01-01T00:00:00Z', owner: null }];
+    const { o } = await setUp(
+      {
+        workspaces: [ws('identity:wt2:local:1', '/Users/me/main', { name: 'main' }), ws('folder:2', '/Users/me/notes', { name: 'notes', hostId: null, branch: null })],
+        context: { workspaceId: 'repo-1::/srv/work/main', branch: 'main', displayName: 'main', terminals: [] },
+      },
+      { api: async (_state, name) => (asked.push(name), name === 'artifacts' ? { artifacts } : null) },
+    );
+    assert.deepEqual(await o.request('oa.list', {}), {
+      daemon: true,
+      workspace: { id: 'repo-1::/srv/work/main', name: 'main', path: null },
+      remote: { kind: 'runtime' },
+      artifacts: [],
+    });
+    o.state.context = { workspaceId: 'repo-1::/srv/work/kelpfish', branch: 'feature', displayName: 'kelpfish', terminals: [] };
+    assert.deepEqual((await o.request('oa.list', {})).remote, { kind: 'runtime' });
+    assert.deepEqual(asked, [], 'this computer\'s daemon is not asked for its artifacts');
+
+    // The local one of the same name is listed as before.
+    o.state.context = { workspaceId: 'identity:wt2:local:1', branch: 'main', displayName: 'main', terminals: [] };
+    const local = await o.request('oa.list', {});
+    assert.equal(local.remote, undefined);
+    assert.deepEqual(local.artifacts.map((a) => a.title), ['Mac deck']);
+  });
+
+  it('oa.list: a workspace made since the last read is read again and listed here; a list cut short decides nothing', async () => {
+    const artifacts = [{ id: 'a1', url: 'open-artifacts://artifact/a1', title: 'New deck', type: 'slides', root: '/repo/new/deck', view_url: 'http://x/a/a1', updatedAt: '2026-01-01T00:00:00Z', owner: null }];
+    const { o } = await setUp({ workspaces: [ws('w1', '/repo/one')], context: { workspaceId: 'w1', branch: 'main', displayName: 'w1', terminals: [] } }, { api: async (_state, name) => (name === 'artifacts' ? { artifacts } : null) });
+    assert.equal((await o.request('oa.list', {})).workspace.id, 'w1');
+    o.state.workspaces = [...o.state.workspaces, ws('w2', '/repo/new')];
+    o.state.context = { workspaceId: 'w2', branch: 'main', displayName: 'w2', terminals: [] };
+    const fresh = await o.request('oa.list', {});
+    assert.equal(fresh.remote, undefined);
+    assert.equal(fresh.workspace.path, '/repo/new');
+    assert.deepEqual(fresh.artifacts.map((a) => a.title), ['New deck']);
+
+    o.state.truncated = true;
+    o.state.context = { workspaceId: 'repo-1::/srv/work/far', branch: 'main', displayName: 'far', terminals: [] };
+    const unsure = await o.request('oa.list', {});
+    assert.equal(unsure.remote, undefined, 'not said to be elsewhere');
+    assert.equal(unsure.workspace, null, 'every artifact, as for no workspace');
   });
 });
 
@@ -412,12 +458,12 @@ describe('the panel without a daemon', () => {
 
   it('a workspace on a paired server is remote, with this computer\'s daemon not running', async () => {
     const { o } = bare({
-      workspaces: [ws('srv', '/home/me/repo', { hostId: 'runtime:srv' })],
+      workspaces: [ws('srv', '/srv/work/repo', { hostId: 'runtime:srv' })],
       context: { workspaceId: 'srv', branch: 'main', displayName: 'srv', terminals: [] },
     });
     assert.deepEqual(await o.request('oa.list', {}), {
       daemon: false,
-      workspace: { id: 'srv', name: 'srv', path: '/home/me/repo' },
+      workspace: { id: 'srv', name: 'srv', path: '/srv/work/repo' },
       remote: { kind: 'runtime' },
       artifacts: [],
     });

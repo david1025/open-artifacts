@@ -10,6 +10,7 @@ import {
   Code,
   EmptyState,
   IconButton,
+  on,
   plugin,
   read,
   Row,
@@ -47,7 +48,8 @@ type Remote = { kind: 'ssh' | 'runtime' | 'wsl' };
 
 type Listing = {
   daemon: boolean;
-  workspace: { id: string; name: string; path: string } | null;
+  /** `path` is null for a workspace on a paired Orca server: Orca does not list it on this computer. */
+  workspace: { id: string; name: string | null; path: string | null } | null;
   /** The workspace runs on another computer: its agents use the Open Artifacts there, and nothing is listed. */
   remote?: Remote | null;
   artifacts: Artifact[];
@@ -71,12 +73,30 @@ const note = atom<{ tone: 'danger' | 'neutral'; text: string } | null>(null);
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+let loading: Promise<void> | null = null;
+let again = false;
+
+/** Reads the status and the workspace's artifacts; asked while it reads, it reads once more after. */
 async function load(): Promise<void> {
+  if (loading) {
+    again = true;
+    return loading;
+  }
+  loading = (async () => {
+    do {
+      again = false;
+      try {
+        set(status, (await plugin.request('oa.status', {}, { timeoutMs: 15_000 })) as Status);
+        set(listing, (await plugin.request('oa.list', {}, { timeoutMs: 15_000 })) as Listing);
+      } catch (error) {
+        set(note, { tone: 'danger', text: message(error) });
+      }
+    } while (again);
+  })();
   try {
-    set(status, (await plugin.request('oa.status', {}, { timeoutMs: 15_000 })) as Status);
-    set(listing, (await plugin.request('oa.list', {}, { timeoutMs: 15_000 })) as Listing);
-  } catch (error) {
-    set(note, { tone: 'danger', text: message(error) });
+    await loading;
+  } finally {
+    loading = null;
   }
 }
 
@@ -130,6 +150,8 @@ export function setup(ctx: PanelContext): void {
     plugin.on('oa.changed', () => void load()),
     plugin.on('oa.waiting', () => void load()),
     plugin.on('oa.status', (next: Status) => set(status, next)),
+    // Another workspace came to the front (or its terminals changed): its artifacts, or that it is elsewhere.
+    on('workspace.changed', () => void load()),
   );
   void load();
 }
