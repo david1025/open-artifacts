@@ -152,7 +152,8 @@ In Doubao Work 2.40.3 on macOS, this plugin uploaded as a personal plugin and us
 name, the agent made a deck (its files written in the task folder's `artifacts/`), ran the check and opened it, with
 the link in its reply. A request sent from the page's Ask pane waited; after 「看评论」 the agent read it, changed the
 deck, checked it again and replied in the thread, resolving it. With no runtime on the computer, the first call
-downloaded about 26 MB in 4 seconds from `registry.npmjs.org`.
+downloaded about 26 MB in 4 seconds from `registry.npmjs.org`. With the profile's rules as they are now, the agent
+ended the reply that gave the link to a doc it made by telling you to come back and say 「看评论」.
 
 Measured before, with a test plugin: hooks are refused at upload, `com.doubao/cli.json` is dropped, and the skill folder
 is copied to `.user_skills/<skill>/` with its scripts still executable. In a local-computer task the agent's shell runs
