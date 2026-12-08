@@ -46,8 +46,8 @@ and how to check it.
 | 3. Pages in your UI | An `open` callback and an embedding | The page beside the chat | As above, plus **Ask** starts or opens your sessions |
 | 4. The library | Cards or a list from artifact events | Cards under messages, or your own artifact list | As above |
 
-The shipped integrations sit at these levels: Claude Code, Codex, Cursor, Copilot, Antigravity, Grok Build, ZCode
-and Devin are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
+The shipped integrations sit at these levels: Claude Code, Codex, Cursor, Copilot, Antigravity, Grok Build, ZCode,
+Devin and WorkBuddy are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
 Hermes Agent (`plugins/hermes`) is a full adapter in Python over `open-artifacts harness --stdio`.
 [`plugins/README.md`](../plugins/README.md) lists them.
 
@@ -99,6 +99,10 @@ Comments reach an MCP-only agent in the `messages` of its next tool result. If y
 message, and at the end of a turn. The hook reads your app's hook input on stdin and answers in your app's format; the
 profile's `hookDialect` says which (`claude-code`, `cursor`, `copilot`, `antigravity`, `grok`, or a mapping of your own,
 [profile reference](spec/profile.md)).
+
+If your app's MCP client takes Claude Code's channel notices (`notifications/claude/channel`) and starts a turn on one,
+run the bridge with `--channel`: when comments wait for the session, it sends a one-line notice that names the artifact
+(never the comments' text), and the agent reads them with `ArtifactComments`. So an idle session wakes with no `nudge`.
 
 Without hooks, an MCP client can have comments pushed to it as they are sent (Beta): run the bridge with `--events`
 and speak MCP revision `2026-07-28` with the Events extension, and they arrive as `artifact.feedback` events

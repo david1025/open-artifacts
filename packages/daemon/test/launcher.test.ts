@@ -30,15 +30,31 @@ mkdirSync(join(pluginSkill, 'vendor'));
 copyFileSync(launcher, join(pluginSkill, 'scripts', 'open-artifacts.mjs'));
 writeFileSync(join(pluginSkill, 'vendor', 'open-artifacts.mjs'), STUB);
 writeFileSync(join(plugin, 'plugin.json'), '{}');
-// Both carry the shipped harness profiles, as a built skill does (vendor/harnesses).
+// And where WorkBuddy's plugin carries it: at the plugin's root, beside `.codebuddy-plugin/` and `.mcp.json`.
+const rootPlugin = realpathSync(mkdtempSync(join(tmpdir(), 'oa-root-plugin-')));
+mkdirSync(join(rootPlugin, 'scripts'));
+mkdirSync(join(rootPlugin, 'vendor'));
+mkdirSync(join(rootPlugin, '.codebuddy-plugin'));
+copyFileSync(launcher, join(rootPlugin, 'scripts', 'open-artifacts.mjs'));
+writeFileSync(join(rootPlugin, 'vendor', 'open-artifacts.mjs'), STUB);
+writeFileSync(join(rootPlugin, '.codebuddy-plugin', 'plugin.json'), '{}');
+// A whole skill copy in a skills folder (`~/.agents/skills/open-artifacts`), whose folders hold no plugin files.
+const agents = realpathSync(mkdtempSync(join(tmpdir(), 'oa-agents-')));
+const standalone = join(agents, 'skills', 'open-artifacts');
+mkdirSync(join(standalone, 'scripts'), { recursive: true });
+mkdirSync(join(standalone, 'vendor'));
+copyFileSync(launcher, join(standalone, 'scripts', 'open-artifacts.mjs'));
+writeFileSync(join(standalone, 'vendor', 'open-artifacts.mjs'), STUB);
+// Each carries the shipped harness profiles, as a built skill does (vendor/harnesses).
 const shipped = resolve(import.meta.dirname, '..', 'harnesses');
-cpSync(shipped, join(skill, 'vendor', 'harnesses'), { recursive: true });
-cpSync(shipped, join(pluginSkill, 'vendor', 'harnesses'), { recursive: true });
+for (const dir of [skill, pluginSkill, rootPlugin, standalone]) cpSync(shipped, join(dir, 'vendor', 'harnesses'), { recursive: true });
 // The Open Artifacts home the launcher reads the person's profiles from: never the real one.
 const home = mkdtempSync(join(tmpdir(), 'oa-launcher-home-'));
 after(() => {
   rmSync(skill, { recursive: true, force: true });
   rmSync(plugin, { recursive: true, force: true });
+  rmSync(rootPlugin, { recursive: true, force: true });
+  rmSync(agents, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
 });
 
@@ -102,7 +118,9 @@ test('launcher: Orca\u2019s pane key is no agent marker; the orca MCP server lea
 
 test('launcher: names the plugin it came in, whose folder is never the workspace', () => {
   assert.equal(run(pluginSkill, ['mcp', '--harness', 'codex']).plugin, plugin);
+  assert.equal(run(rootPlugin, ['mcp', '--harness', 'workbuddy']).plugin, rootPlugin, 'the skill at the plugin\'s root (WorkBuddy)');
   assert.equal(run(skill, ['mcp', '--harness', 'codex']).plugin, null, 'a skill folder on its own is no plugin');
+  assert.equal(run(standalone, ['mcp', '--harness', 'codex']).plugin, null, 'nor a skill copy in a skills folder');
 });
 
 test('launcher: a harness of the person\'s own is told by the markers its profile names', () => {

@@ -651,7 +651,7 @@ test('zcode: found by its folder or .app; the plugin is never reported; the guid
 
 // ---- the list
 
-test('the list carries all thirteen apps in order and reads only; the steps by hand come after the actions', async () => {
+test('the list carries all fourteen apps in order and reads only; the steps by hand come after the actions', async () => {
   const w = world({ programs: ['hermes', 'devin', 'pi'] });
   const report = await listAgents(w.ctx);
   assert.deepEqual(report.apps.map((app) => [app.id, app.method]), [
@@ -659,6 +659,7 @@ test('the list carries all thirteen apps in order and reads only; the steps by h
     ['codex', 'cli'],
     ['copilot', 'cli'],
     ['grok', 'cli'],
+    ['workbuddy', 'cli'],
     ['cursor', 'copy'],
     ['antigravity', 'copy'],
     ['hermes', 'cli'],
@@ -673,7 +674,7 @@ test('the list carries all thirteen apps in order and reads only; the steps by h
   assert.deepEqual(actions.hermes, ['install', 'guide', 'prepare'], 'the main action is the install');
   assert.deepEqual(actions.devin, ['install', 'guide', 'prepare']);
   assert.deepEqual(actions.pi, ['install', 'guide']);
-  for (const id of ['omp', 'dsh', 'orca', 'zcode']) assert.deepEqual(actions[id], ['guide'], `${id} is not here: only its steps`);
+  for (const id of ['workbuddy', 'omp', 'dsh', 'orca', 'zcode']) assert.deepEqual(actions[id], ['guide'], `${id} is not here: only its steps`);
   assert.deepEqual(report.apps.filter((app) => app.actions.includes('prepare')).map((app) => app.id), ['hermes', 'devin']);
   assert.equal(existsSync(w.home), false, 'the Open Artifacts home is not made');
   assert.deepEqual(w.calls, []);

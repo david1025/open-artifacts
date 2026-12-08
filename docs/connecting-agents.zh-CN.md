@@ -272,6 +272,7 @@ open-artifacts unpublish art_0mwrwt1jtf8c269e185698c2e
 | `CODEX_THREAD_ID` | Codex |
 | `ANTIGRAVITY_AGENT`、`ANTIGRAVITY_CONVERSATION_ID` | Antigravity |
 | `GROK_AGENT`、`GROK_SESSION_ID` | Grok Build |
+| `CODEBUDDY_SESSION_ID` | WorkBuddy |
 | 每个 Agent 应用配置的 `sessionEnv` | `<OPEN_ARTIFACTS_HOME>/harnesses/*.json` 里的配置，以及 Open Artifacts 自带的配置（自带的没有比上面更多的变量） |
 
 `remote status`、`remote list`、`daemon …` 和 Agent 自己的工具不受影响。在这里只设了 `CLAUDE_CODE_SESSION_ID` 时运行过：
@@ -454,6 +455,7 @@ link: published art_0mwrwucojb833c54804e959cb to work by itself
 | GitHub Copilot CLI | 启动 `copilot` 的环境里的 `OPEN_ARTIFACTS_REMOTE`，或者 `preset.json` | 同 Claude Code | 用探针运行过；VS Code 的 agent 模式没试 |
 | Antigravity | `preset.json` | `preset.json`、命令行或分享面板 | 读了文档；没有运行 |
 | Grok Build | 启动 `grok` 的环境里的 `OPEN_ARTIFACTS_REMOTE`，或者 `preset.json` | 同 Claude Code | 用探针运行过 |
+| WorkBuddy | 插件的 `remote` 设置项，WorkBuddy 里没有设置它的地方（在 `~/.workbuddy-ai/settings.json` 的 `pluginConfigs["open-artifacts@open-artifacts"].options.remote`）；或者 `preset.json` | `preset.json`、命令行或分享面板 | 从应用的文件里查到设置存放的位置；没有端到端运行过 |
 | DeepSeek Harness | 它运行时的环境，或者 `preset.json` | 同 Claude Code | 读了插件代码；没有运行 |
 | 网页版 ChatGPT | `open-artifacts chatgpt` 的环境，或者 `preset.json` | 同 Claude Code | 读了代码；没有运行 |
 | 任何带 skill 的 Agent | Agent 运行 `open-artifacts` 时的环境，或者 `preset.json` | 同 Claude Code | 读了代码；没有运行 |

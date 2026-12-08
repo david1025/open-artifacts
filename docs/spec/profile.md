@@ -236,7 +236,7 @@ What the person can choose for each in Settings → Models:
 
 | Name | Used by |
 | --- | --- |
-| `claude-code` | Claude Code, Codex, ZCode, Devin |
+| `claude-code` | Claude Code, Codex, ZCode, Devin, WorkBuddy |
 | `cursor` | Cursor |
 | `copilot` | GitHub Copilot |
 | `antigravity` | Antigravity |
@@ -284,11 +284,17 @@ mapping, `sessionWorkspace` a known name. A bad field is refused with a sentence
 | `omp` | L3 | harness-api | live, inbox | — | — | `OMP_BASH_SESSION` |
 | `orca` | L1 | mcp | live, inbox | — | — | — (`--session-env ORCA_PANE_KEY`) |
 | `pi` | L3 | harness-api | live, inbox | — | — | `PI_SESSION_ID` |
+| `workbuddy` | L2 | mcp | inbox (`wakesIdle: false`) | `claude-code` | — | `CODEBUDDY_SESSION_ID` |
 | `zcode` | L2 | mcp | inbox (`wakesIdle: false`) | `claude-code` | — | — |
 
-Every shipped profile but `chatgpt` and `dsh` says `"open": "browser"`. Every shipped profile but `pi`, `omp` and `hermes` says
+Every shipped profile but `chatgpt`, `dsh` and `workbuddy` says `"open": "browser"`. Every shipped profile but `pi`, `omp` and `hermes` says
 `"policy": { "artifacts": "workspace" }`.
 
 `orca` (the MCP server added in Orca's settings for agents that have no Open Artifacts plugin of their own; see the [Orca plugin](../../plugins/orca/README.md)) has no
 `sessionEnv`: Orca sets `ORCA_PANE_KEY` in every terminal, the person's own commands included, so as a `sessionEnv` it would mark them as
 an agent's. Its MCP command names it instead, with `open-artifacts mcp --session-env ORCA_PANE_KEY`.
+
+`workbuddy` has no `open`: WorkBuddy's agent shows the page from its link in WorkBuddy's own preview panel. WorkBuddy
+gives MCP servers no session variable, so its `CODEBUDDY_SESSION_ID` reaches the daemon through the hooks, and since
+every WorkBuddy task runs in the one app process, the bridge's calls go to the WorkBuddy session registered most
+recently ([the WorkBuddy plugin](../../plugins/workbuddy/README.md#send-to-agent)).

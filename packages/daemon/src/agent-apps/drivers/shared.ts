@@ -9,7 +9,7 @@ import { compareVersions } from '@openartifactsai/harness-kit';
 import { agentPluginsOf, samePath, shellWord } from '../../paths.ts';
 import type { AgentAppStatus, AgentGuide, AgentPluginSource } from '../contract.ts';
 import type { AgentsContext } from '../context.ts';
-import type { AgentDriver, FoundPlugin, StepIo } from '../driver.ts';
+import type { AgentDriver, FoundPlugin, RunOptions, StepIo } from '../driver.ts';
 import { PLUGIN_NAME, isLink, present, readJsonFile, readPluginFolder, record, text, type PluginFolder } from '../files.ts';
 
 /** `<home>/agent-plugins`. */
@@ -42,15 +42,17 @@ export function pluginAt(dir: string, manifest: string, source: AgentPluginSourc
 /**
  * Registers the managed folder as the marketplace `name`, unless it already is: `registered` is where the app says
  * that name points now (`null`: not registered). Another folder is removed first (the person agreed: `--replace`;
- * the engine refused otherwise) unless the app repoints by itself (`repoints`).
+ * the engine refused otherwise) unless the app repoints by itself (`repoints`). `check` judges what each command
+ * printed (`RunOptions.check`).
  */
 export async function ensureMarketplace(
   io: StepIo,
-  options: { name: string; registered: string | null; add: string[]; remove: string[]; repoints?: boolean },
+  options: { name: string; registered: string | null; add: string[]; remove: string[]; repoints?: boolean; check?: RunOptions['check'] },
 ): Promise<void> {
   if (options.registered && samePath(options.registered, io.managed)) return;
-  if (options.registered && !options.repoints) await io.run('step-marketplace-remove', options.remove);
-  await io.run('step-marketplace-add', options.add);
+  const run = options.check ? { check: options.check } : undefined;
+  if (options.registered && !options.repoints) await io.run('step-marketplace-remove', options.remove, run);
+  await io.run('step-marketplace-add', options.add, run);
 }
 
 /** The guide steps of an app the engine installs itself: the command, then what it does, by hand. */
@@ -98,12 +100,12 @@ export interface PreparedFolder {
 }
 
 /** The plugin folder of a `guide` app that is given one (`null`: it is not given one). */
-export function preparedFolder(ctx: AgentsContext, driver: Pick<AgentDriver, 'wrapper' | 'prepare'>): PreparedFolder | null {
+export function preparedFolder(ctx: AgentsContext, driver: Pick<AgentDriver, 'wrapper' | 'prepare' | 'skillAt'>): PreparedFolder | null {
   if (!driver.prepare || !driver.wrapper) return null;
   const path = join(managedRoot(ctx), driver.wrapper);
   if (!present(path)) return { path, state: 'missing', version: null };
   const { manifest, read } = driver.prepare;
-  const found = (read ?? ((dir: string) => readPluginFolder(dir, manifest)))(path);
+  const found = (read ?? ((dir: string) => readPluginFolder(dir, manifest, driver.skillAt)))(path);
   if (!found.readable || !found.version || found.name !== PLUGIN_NAME || (found.runtime && found.runtime !== found.version)) return { path, state: 'broken', version: found.version };
   const order = compareVersions(found.version, ctx.version);
   return { path, state: order === 0 ? 'current' : order < 0 ? 'outdated' : 'newer', version: found.version };

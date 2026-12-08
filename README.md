@@ -80,7 +80,7 @@ If you already have Open Artifacts, let it do this instead, from the plugin it c
 works offline). With Open Artifacts Desktop (**Agent plugins** in the sidebar) or the command line
 (`npm install -g @openartifactsai/cli`), it finds your agent apps, shows the plugin version in each, and installs,
 updates or removes the plugin for Claude Code, Codex, GitHub Copilot CLI, Grok Build, Cursor, Antigravity, Hermes,
-Devin, Pi, OMP and DeepSeek Harness (its app on macOS, or npm's `dsh` on PATH), and on macOS Orca:
+Devin, Pi, OMP and DeepSeek Harness (its app on macOS, or npm's `dsh` on PATH), and on macOS Orca and WorkBuddy:
 
 ```bash
 open-artifacts agents list
@@ -104,6 +104,7 @@ own repository with the app's own commands. Keep to one way per computer;
 | [Grok Build](plugins/grok/README.md) | Run `grok plugin install openartifactsai/open-artifacts-grok --trust` (or `grok plugin install` the extracted `grok/` folder), then start a new `grok` session. |
 | [ZCode](plugins/zcode/README.md) | Clone `https://github.com/openartifactsai/open-artifacts-zcode` to a permanent location, add that folder as a plugin marketplace in Plugin Marketplace, then install **Open Artifacts** from the listing. |
 | [Devin](plugins/devin/README.md) (CLI, Devin Desktop) | Run `devin plugins install openartifactsai/open-artifacts-devin`, then start a new session. |
+| [WorkBuddy](plugins/workbuddy/README.md) (WorkBuddy AI desktop app) | In WorkBuddy, add `openartifactsai/open-artifacts-workbuddy` as a plugin marketplace (or the extracted `open-artifacts-plugins` folder), install **Open Artifacts** from it, then start a new task. |
 | [Orca](plugins/orca/README.md) (1.4.276+) | Alongside your agents' own plugins: run `orca plugin install https://github.com/openartifactsai/open-artifacts-orca`, then run it again with the `--approve <fingerprint>` it prints to approve the access it lists. |
 | [ChatGPT on the web](plugins/chatgpt/README.md) | Run the prebuilt connector from the extracted `chatgpt/` folder and connect it over HTTPS. |
 | [DeepSeek Harness](https://www.npmjs.com/package/dsh-open-artifacts) | In Plugins, choose **Add plugin** and enter `dsh-open-artifacts` as the npm package. In the CLI, run `dsh plugin --profile web add dsh-open-artifacts` for the web profile (without dsh installed, `npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-open-artifacts`; pnpm is needed). |
@@ -248,7 +249,7 @@ JavaScript with type declarations), `@openartifactsai/cli` (the `open-artifacts`
    changelog entry for the tag. It publishes new package versions through npm trusted publishing, attaches
    `open-artifacts-plugins.zip` to the tag's GitHub release and uses the changelog entry as its release notes. It
    then commits each plugin's build to the repository its app installs it from (`open-artifacts-claude-code`,
-   `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy`, `-grok`, `-orca`) and the skill to
+   `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy`, `-grok`, `-workbuddy`, `-orca`) and the skill to
    `open-artifacts-skills`, tagged with the version, so installed plugins update with their app's own command. The
    website is maintained outside this repository and is deployed separately after a release.
 

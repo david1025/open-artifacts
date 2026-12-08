@@ -191,7 +191,7 @@ harness profile 是 daemon 在适配器开口之前（以及之外）对一个 A
 
 | 名字 | 使用者 |
 | --- | --- |
-| `claude-code` | Claude Code、Codex、ZCode、Devin |
+| `claude-code` | Claude Code、Codex、ZCode、Devin、WorkBuddy |
 | `cursor` | Cursor |
 | `copilot` | GitHub Copilot |
 | `antigravity` | Antigravity |
@@ -236,11 +236,14 @@ harness profile 是 daemon 在适配器开口之前（以及之外）对一个 A
 | `omp` | L3 | harness-api | live、inbox | — | — | `OMP_BASH_SESSION` |
 | `orca` | L1 | mcp | live、inbox | — | — | —（`--session-env ORCA_PANE_KEY`） |
 | `pi` | L3 | harness-api | live、inbox | — | — | `PI_SESSION_ID` |
+| `workbuddy` | L2 | mcp | inbox（`wakesIdle: false`） | `claude-code` | — | `CODEBUDDY_SESSION_ID` |
 | `zcode` | L2 | mcp | inbox（`wakesIdle: false`） | `claude-code` | — | — |
 
-除 `chatgpt` 和 `dsh` 外，每个随附的 profile 都写了 `"open": "browser"`。除 `pi`、`omp` 和 `hermes` 外，每个随附的 profile 都写了
+除 `chatgpt`、`dsh` 和 `workbuddy` 外，每个随附的 profile 都写了 `"open": "browser"`。除 `pi`、`omp` 和 `hermes` 外，每个随附的 profile 都写了
 `"policy": { "artifacts": "workspace" }`。
 
 `orca`（在 Orca 设置里添加的 MCP server，供没有自己 Open Artifacts 插件的 agent 使用；见 [Orca 插件](../../plugins/orca/README.zh-CN.md)）没有 `sessionEnv`：
 Orca 在每个终端里都设置 `ORCA_PANE_KEY`，包括人自己运行的命令，作为 `sessionEnv` 会把这些命令当成 agent 的。它改由 MCP 命令指明：
 `open-artifacts mcp --session-env ORCA_PANE_KEY`。
+
+`workbuddy` 没有 `open`：WorkBuddy 的 agent 会根据链接在 WorkBuddy 自己的预览面板里显示页面。WorkBuddy 不给 MCP 服务器会话变量，所以 `CODEBUDDY_SESSION_ID` 经 hook 传给 daemon；又因为每个 WorkBuddy 任务都跑在同一个应用进程里，桥的调用会对应到最近登记的那个 WorkBuddy 会话（见 [WorkBuddy 插件](../../plugins/workbuddy/README.zh-CN.md#发送给-agent)）。

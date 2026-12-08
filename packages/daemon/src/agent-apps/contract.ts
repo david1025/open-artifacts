@@ -230,6 +230,7 @@ export const AGENT_CODES = {
   'hermes-restart': 'Restart Hermes Agent (hermes gateway restart for the gateway), or start a new session.',
   'hermes-grant-model': 'To let pages ask for a model by name, run hermes plugins enable open-artifacts in a terminal and grant llm.model_override.',
   'devin-new-session': 'Start a new Devin session.',
+  'workbuddy-new-task': 'Start a new task in WorkBuddy to load the plugin.',
   'pi-reload': 'In Pi, run /reload or start a new session.',
   'omp-new-session': 'Start a new OMP session.',
   'dsh-restart': 'If DeepSeek Harness is open, quit it and open it again.',
@@ -262,6 +263,9 @@ export const AGENT_CODES = {
   'guide-zcode-add-marketplace': 'In ZCode, open Plugin Marketplace and add the folder {path} as a marketplace.',
   'guide-zcode-install': 'Install Open Artifacts from the marketplace listing.',
   'guide-zcode-grant': 'When ZCode asks to authorize sessions.write, allow it (declining keeps everything else working).',
+  'guide-workbuddy-add-marketplace': 'In WorkBuddy, add the folder {path} as a plugin marketplace.',
+  'guide-workbuddy-install': 'Install Open Artifacts from it, then start a new task.',
+  'guide-workbuddy-cli': 'Or run the command line inside WorkBuddy in a terminal:',
   // ---- step labels
   'step-assemble': 'Assemble the plugin folder.',
   'step-swap': 'Put the new plugin folder in place.',
@@ -305,6 +309,7 @@ export const AGENT_CODES = {
   invalid_argument: 'The arguments are not right: {message}.',
   sign_in_first: 'Sign in to {title} first ({command}), then run again.',
   app_not_running: '{title} is not running: open it, then run again.',
+  app_signed_out: '{title} is signed out: open it and sign in, then run again.',
   dsh_desktop_profile: 'Only {title}’s own command line changes its desktop profile, and it was not found.',
   needs_approval: '{title} asks you to approve what the plugin may do ({access}): run again with --approve {fingerprint}.',
 } as const;

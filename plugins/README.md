@@ -15,6 +15,7 @@ every type, with each type's own editor and comments inside. `/open-artifacts sl
 | [`grok/`](grok/README.md) | Grok Build (`grok` CLI and terminal UI) | MCP tools, skill, hooks | after each tool call, and at the end of a turn (the turn goes on); an idle session gets them on its next turn |
 | [`zcode/`](zcode/README.md) | ZCode | MCP tools, skill, hooks, extension | at session start, with the person's next message, at the end of a turn (the turn goes on), and while the session idles (the extension starts a turn the moment they are sent) |
 | [`devin/`](devin/README.md) | Devin (the `devin` CLI, Devin Desktop's local agent) | MCP tools, skill, hooks | at session start, with the person's next message, at the end of a turn (the turn goes on) |
+| [`workbuddy/`](workbuddy/README.md) | WorkBuddy (WorkBuddy AI desktop app) | MCP tools, skill (at the plugin's root), hooks | with the person's next message, at the start of a turn, and at the end of a turn (the turn goes on); an idle task gets them on its next turn |
 | [`orca/`](orca/README.md) | Orca (the agents in its terminals, on the computer its desktop runs on; a paired Orca server uses the Open Artifacts installed there, see [Remote Orca servers](orca/README.md#remote-orca-servers-ssh-and-wsl)) | pages as tabs in Orca's browser, a sidebar panel, a status bar item; for agents with no plugin of their own, an MCP server you add in Orca's settings | through each agent's own plugin; when the agent is done (idle), the plugin also types one fixed line into its terminal so the turn starts (a worker on `harness-kit` that answers `held`) |
 | [`dsh/`](dsh/README.md) | DeepSeek Harness | native tools, the Open Artifacts sidebar page, comment cards, `/open-artifacts`, a new session started from an artifact's page with the model and reasoning effort you pick | right away: a new turn when the session idles, added to the running turn otherwise (a full adapter, L3) |
 | [`pi/`](pi/README.md) | Pi (`pi` CLI) | native tools, skill, system prompt section, `/open-artifacts` | right away: the owner's words as a user message (a new turn when Pi is idle, steered into the running turn otherwise), anyone else's as a custom message the model reads (a full adapter, L3) |
@@ -77,7 +78,7 @@ person picks that app in the consent dialog. The daemon reaches each app by the 
 | Claude Code, GitHub Copilot CLI | its command line (`generate` in the shipped profile, run with no tools) | listed only when `claude` / `copilot` is found on this computer |
 | Codex, Cursor | its command line (`generate`, run read-only) | listed only when `codex` / `cursor-agent` is found; the dialog says the command line can still read files while it writes |
 | any MCP client that declares `sampling` | MCP sampling (`sampling/createMessage`) | the answer arrives in one piece; through `open-artifacts mcp` or HTTP MCP |
-| Antigravity, ZCode, Devin, Grok Build, ChatGPT | MCP sampling only, if their MCP client declares it | no adapter that declares `caps.sample` and no `generate` in their profiles |
+| Antigravity, ZCode, Devin, Grok Build, WorkBuddy, ChatGPT | MCP sampling only, if their MCP client declares it | no adapter that declares `caps.sample` and no `generate` in their profiles |
 
 How far each row was checked: the adapters' rows (Pi, OMP, DeepSeek Harness, Hermes Agent) are what their code and
 tests show, against the kit's fake daemon with the app's model call faked: the apps themselves were not run for
@@ -93,8 +94,8 @@ A page can also call tools of MCP servers (`use("mcp")`): the connectors set up 
 servers.
 
 Pages open where the person already is: in the app itself when its adapter can show them (DeepSeek Harness), else
-in the agent app's built-in browser (Codex, Cursor, Claude, Antigravity, VS Code), which the agent opens with the page's
-`view_url`. The daemon opens the computer's browser only when the agent asks it to (`Artifact {action: "open"}`), which
+in the agent app's built-in browser (Codex, Cursor, Claude, Antigravity, VS Code; WorkBuddy's preview panel), which the
+agent opens with the page's `view_url`. The daemon opens the computer's browser only when the agent asks it to (`Artifact {action: "open"}`), which
 it does when it has no browser of its own. When the person has turned on "Open agents' artifacts in this app" in Open
 Artifact Desktop (off by default), that browser step goes to the app instead (`opened_in: "desktop"`). Where the
 daemon cannot open a browser (no screen, as on a Remote Orca Server) and Orca's command line is there, the page becomes
@@ -143,11 +144,11 @@ terminal:
 ```bash
 open-artifacts agents list                  # each app found, its plugin's state and version, and what can be done
 open-artifacts agents install claude-code   # install: also codex, copilot, grok, cursor, antigravity, hermes,
-                                            # devin, pi, omp, dsh, orca
+                                            # devin, pi, omp, dsh, orca, workbuddy
 open-artifacts agents update --all          # update every app whose plugin is older than this one
 open-artifacts agents install orca --approve <fingerprint>   # Orca asks once what the plugin may do
 open-artifacts agents guide zcode           # the steps to do it by hand (for ZCode, the only way)
-open-artifacts agents prepare zcode         # the plugin folder those steps use (Hermes, Devin and ZCode only)
+open-artifacts agents prepare zcode         # the plugin folder those steps use (Hermes, Devin, ZCode and WorkBuddy)
 ```
 
 The plugin installed is the one this Open Artifacts carries (the same version as the command line or Desktop; nothing
@@ -161,6 +162,7 @@ and you run `update`.
 | Cursor, Antigravity | The plugin folder is copied into the app's own plugin folder (`~/.cursor/plugins/local/open-artifacts`, `~/.gemini/config/plugins/open-artifacts`) | Cursor: **Developer: Reload Window**. Antigravity: restart it; its first Open Artifacts tool call asks for permission once |
 | Hermes Agent | `~/.hermes/plugins/open-artifacts` becomes a link (a junction on Windows) to `<home>/agent-plugins/hermes`; the skill is rendered into `~/.hermes/skills/open-artifacts` by the runtime the plugin carries (`node …/open-artifacts.mjs skill install --harness hermes`); then `hermes plugins enable open-artifacts` and `hermes config set plugins.entries.open-artifacts.allow_gateway_injection true`. An update replaces the folder the link leads to and renders the skill again | Restart Hermes (`hermes gateway restart` for the gateway) or start a new session. To let pages ask for a model by name, run `hermes plugins enable open-artifacts` in a terminal and grant `llm.model_override` |
 | Devin | `devin plugins install --local -y <home>/agent-plugins/devin` (Devin reads the folder, so an update replaces it). Signed out, it stops with `sign_in_first`: run `devin auth login` first | A new session |
+| WorkBuddy (macOS) | The app's own command line, `WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy`, run with `CODEBUDDY_FORCE_LITE_WB_BUNDLE=1` and `CODEBUDDY_CONFIG_DIR=~/.workbuddy-ai`: `plugin marketplace add <home>/agent-plugins`, then `plugin install open-artifacts@open-artifacts --scope user`; an update runs `plugin update`. Only the command line inside the app is used: a `codebuddy` on PATH is CodeBuddy Code itself, with its own folder (`~/.codebuddy`). Signed out of WorkBuddy, it stops with `app_signed_out`: open the app and sign in first. On Windows and Linux, the steps by hand (`agents guide workbuddy`) | A new task |
 | Pi | `pi install npm:pi-open-artifacts@<this version>` (Pi fetches it from npm; pinned, so Pi's own `pi update` leaves it) | `/reload` or a new session |
 | OMP | `omp plugin install omp-open-artifacts@<this version>` (from npm) | A new session |
 | DeepSeek Harness | `dsh plugin --profile <profile> add dsh-open-artifacts@<this version>` (from npm). The app's own command line first (`DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, macOS, or a `dsh` on PATH linked to it): the `desktop` profile, the app open or not. Else npm's `dsh` on PATH, any system: the `web` profile, `pnpm` needed on PATH, never the `desktop` profile (`dsh_desktop_profile`) | If the app (or `dsh web`) is running, start it again |
@@ -172,7 +174,9 @@ ChatGPT on the web and GitHub Copilot in VS Code are not covered: use their guid
 For Devin and ZCode the installed plugin cannot be read from their files. Devin's is shown as `agents` installed it (its
 record in `installs.json`, with a note that says so); otherwise, and for ZCode always, the list shows no plugin version
 and no installed state, only whether the app is found, with a note to check in the app. Orca's plugins are read from
-`~/Library/Application Support/orca/plugins/plugins.lock.json` (macOS only). OMP is found by its configuration folder
+`~/Library/Application Support/orca/plugins/plugins.lock.json` (macOS only). WorkBuddy's are read the way Claude
+Code's are, from its own folder: `~/.workbuddy-ai/plugins/installed_plugins.json` and `known_marketplaces.json`, and
+`enabledPlugins` in `~/.workbuddy-ai/settings.json`. OMP is found by its configuration folder
 (`~/.omp`) and its plugin package file; that detection, and OMP's install commands, have not been confirmed against a
 real OMP install. Orca is set up only on macOS, through the command line inside its `.app`; DeepSeek Harness through the
 one inside its `.app` (macOS), else npm's `dsh` on PATH (its `web` profile, on any system).
@@ -203,10 +207,10 @@ States in the list:
 
 `remove-legacy` is also offered in every state but `legacy` and `dev` while the old name is installed beside the new
 one. Nothing is offered for an app that is not found, whose command line is not found, or whose folder holds a plugin
-that is not Open Artifacts. Hermes, Devin, Pi, OMP, DeepSeek Harness and Orca also offer `guide` (Desktop: **Steps**)
+that is not Open Artifacts. Hermes, Devin, Pi, OMP, DeepSeek Harness, Orca and WorkBuddy also offer `guide` (Desktop: **Steps**)
 after these, even when nothing else can be done (their command line not found), and their guide starts with the
 command that does it for you when there is one. ZCode offers only `guide`. `prepare` (Desktop: **Prepare the Folder**)
-is offered for Hermes, Devin and ZCode when the app is found, the plugin is not installed, and the prepared folder is
+is offered for Hermes, Devin, ZCode and WorkBuddy when the app is found, the plugin is not installed, and the prepared folder is
 missing, older than the plugin carried here, or broken.
 
 Things to know:
@@ -222,7 +226,7 @@ Things to know:
   replaces a plugin that came from elsewhere, and it skips ZCode.
 - `--approve <fingerprint>`: what you approve for an app that asks (Orca); the first install stops with
   `needs_approval`, which says what the plugin may do and the fingerprint, and changes nothing.
-- An app that has to be signed in (`sign_in_first`, Devin) or running (`app_not_running`, Orca) stops the command
+- An app that has to be signed in (`sign_in_first`, Devin; `app_signed_out`, WorkBuddy) or running (`app_not_running`, Orca) stops the command
   before anything changes; do that and run it again.
 - Each app's own files are changed only through its command line; only Cursor's and Antigravity's plugin folders,
   Hermes's link in `~/.hermes/plugins` (and the skill its runtime renders in `~/.hermes/skills`), and our own folder
@@ -248,6 +252,7 @@ command and upgrades it the same way, with nothing downloaded by hand:
 | Hermes Agent | [`open-artifacts-hermes`](https://github.com/openartifactsai/open-artifacts-hermes) | `git clone` as `~/.hermes/plugins/open-artifacts` | `git pull` there |
 | Antigravity | [`open-artifacts-agy`](https://github.com/openartifactsai/open-artifacts-agy) | `agy plugin install https://github.com/openartifactsai/open-artifacts-agy` | the same command |
 | Grok Build | [`open-artifacts-grok`](https://github.com/openartifactsai/open-artifacts-grok) | `grok plugin install openartifactsai/open-artifacts-grok --trust` | `grok plugin update open-artifacts` |
+| WorkBuddy | [`open-artifacts-workbuddy`](https://github.com/openartifactsai/open-artifacts-workbuddy) | in WorkBuddy, add `openartifactsai/open-artifacts-workbuddy` as a plugin marketplace, then install **Open Artifacts** | update the marketplace and the plugin in WorkBuddy |
 | Orca | [`open-artifacts-orca`](https://github.com/openartifactsai/open-artifacts-orca) | `orca plugin install https://github.com/openartifactsai/open-artifacts-orca` | the same command |
 
 Each release's Publish to npm run commits the build to every one of them and tags it `vX.Y.Z`
@@ -335,8 +340,12 @@ node scripts/build-plugins.mjs     # builds the skill, then dist/plugins/<name>/
 
 `dist/plugins/` is then a marketplace folder for Claude Code (`.claude-plugin/marketplace.json`), Codex
 (`.agents/plugins/marketplace.json`), Cursor (`.cursor-plugin/marketplace.json`) and the Copilot CLI
-(`.github/plugin/marketplace.json`), and for Grok Build (`.grok-plugin/marketplace.json`), with one installable folder per
-plugin. Each plugin carries the skill with the daemon vendored in `skills/open-artifacts/vendor/`. The skill folder, like
+(`.github/plugin/marketplace.json`), for Grok Build (`.grok-plugin/marketplace.json`), and for WorkBuddy
+(`.codebuddy-plugin/marketplace.json`, which WorkBuddy reads before `.claude-plugin/`, so it installs `workbuddy/`), with
+one installable folder per plugin. Each plugin carries the skill with the daemon vendored in `skills/open-artifacts/vendor/`,
+but WorkBuddy's, which carries it at its root (`SKILL.md`, `scripts/`, `vendor/` beside `.codebuddy-plugin/`): WorkBuddy
+loads every `SKILL.md` under a plugin's `skills/`, nested ones too, which would make the type skills in the skill's
+`vendor/artifact-types/` skills of the plugin, and at the root it loads `SKILL.md` alone. The skill folder, like
 every runtime folder built here, also has `scripts/open-artifact.mjs` and `vendor/open-artifact.mjs` (small files that
 run the new entry and bundle) and the `openArtifact.protocols` field beside `openArtifacts.protocols`: an
 `open-artifact` plugin of 0.22 still installed on the same computer finds and starts this runtime by those names.
@@ -362,10 +371,10 @@ Its panel tests run under Orca's own runner (`orca plugin test plugins/orca`), a
 
 Every agent plugin but the npm ones also goes to a repository of its own, whose root is the plugin folder
 (`openartifactsai/open-artifacts-claude-code`, `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy` for
-Antigravity and `-grok`): each release's Publish to npm run commits `dist/plugins/<name>` there and tags it, with
+Antigravity, `-grok` and `-workbuddy`): each release's Publish to npm run commits `dist/plugins/<name>` there and tags it, with
 `node scripts/publish-plugin-repo.mjs --all` (the table of repositories is in that script;
-`node scripts/publish-plugin-repo.mjs <name> --dry-run` shows what one would change). For Claude Code, Codex and the
-Copilot CLI, which install from a marketplace, the script also writes that app's catalog from `plugins/_marketplace/`
+`node scripts/publish-plugin-repo.mjs <name> --dry-run` shows what one would change). For Claude Code, Codex, the
+Copilot CLI and WorkBuddy, which install from a marketplace, the script also writes that app's catalog from `plugins/_marketplace/`
 at the root with the plugin's source set to `./`, so the repository is a marketplace of its one plugin. The Grok
 repository is also what is submitted to the Grok plugin marketplace.
 
@@ -401,6 +410,7 @@ already running keeps what it started with (`open-artifacts daemon stop`, and th
 | Antigravity | `preset.json`. No install-time setting in the plugin format, and whether the app passes its environment to a plugin's MCP server is not documented. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Antigravity's plugin and MCP docs read; not run. |
 | Devin | `preset.json`. The plugin has no install-time setting, and whether Devin passes its environment to a plugin's MCP server is not documented. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Devin's plugin and MCP docs read; not run. |
 | Grok Build | `OPEN_ARTIFACTS_REMOTE` in the environment `grok` starts in (the plugin's `.mcp.json` forwards the five variables with `${NAME:-}`, since Grok passes no other environment to MCP servers), or `preset.json`. No install-time setting in the plugin format. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Grok Build 2.0.9 with a probe in the installed `.mcp.json`: `${GROK_PLUGIN_ROOT}` and `${NAME:-}` expand (an unset variable arrives empty, which the daemon treats as unset), and no variable it does not name reaches the server. |
+| WorkBuddy | The plugin's `remote` setting (`userConfig.remote`, as in the Claude Code plugin; reaches the daemon as `OPEN_ARTIFACTS_PLUGIN_REMOTE`, used only when `OPEN_ARTIFACTS_REMOTE` is unset). WorkBuddy showed no place to set it: it is `pluginConfigs["open-artifacts@open-artifacts"].options.remote` in `~/.workbuddy-ai/settings.json`. Or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Where the setting is kept was read from WorkBuddy AI 5.12.3's files; a value set there reaching the daemon was not tried. |
 | DeepSeek Harness (`dsh/`) | `OPEN_ARTIFACTS_REMOTE` in the environment DeepSeek Harness runs in (the plugin starts the daemon with its whole environment), or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Read from the plugin's code (`daemonOptions` copies `process.env`). Not run. Its `cordis.patch.yml` config has no server setting: whether DeepSeek Harness shows a plugin's config to the person could not be confirmed. |
 | ChatGPT on the web | The environment of `open-artifacts chatgpt`, or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`. | Read from the code (the command starts the daemon with its own environment). Not run. |
 | Any agent using the skill | The environment the agent runs `open-artifacts` in, or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`. | Read from the code, as above. Not run. |
@@ -446,7 +456,7 @@ A call that names no folder leaves the choice to the daemon. With nothing set, i
 | Codex | `<workspace>/artifacts/<slug>` | `codex --add-dir ~/OpenArtifacts`, or `sandbox_workspace_write.writable_roots` in `config.toml` |
 | GitHub Copilot CLI | `<workspace>/artifacts/<slug>` | `copilot --add-dir ~/OpenArtifacts` |
 | Cursor | `<workspace>/artifacts/<slug>` | none found for `cursor-agent` short of `--force` |
-| Antigravity, ZCode, Devin, Grok Build, DeepSeek Harness, the `orca` MCP server | `<workspace>/artifacts/<slug>` | not measured |
+| Antigravity, ZCode, Devin, Grok Build, WorkBuddy, DeepSeek Harness, the `orca` MCP server | `<workspace>/artifacts/<slug>` | not measured |
 | ChatGPT on the web | `<workspace>/artifacts/<slug>` | keep the workspace: the connector knows its artifacts by that path |
 | Pi, the skill's command line, an app without a profile | `~/OpenArtifacts/<project>/<slug>` | nothing to set |
 
@@ -460,8 +470,9 @@ told it may write the Open Artifacts folder. The whole of it, with what was meas
 
 ## How a plugin reaches the daemon
 
-- **MCP server:** `node <plugin>/skills/open-artifacts/scripts/open-artifacts.mjs mcp --harness <name>`, a stdio
-  bridge to the daemon's `/mcp`, which it starts when none runs.
+- **MCP server:** `node <plugin>/skills/open-artifacts/scripts/open-artifacts.mjs mcp --harness <name>` (WorkBuddy's
+  skill is at the plugin's root: `<plugin>/scripts/open-artifacts.mjs`), a stdio bridge to the daemon's `/mcp`, which
+  it starts when none runs.
   The `--harness` it names wins over the session variables of other agent apps (`CLAUDECODE`, `CODEX_THREAD_ID`), which
   an app started from inside another agent's session inherits.
 - **Hooks:** `… open-artifacts.mjs hook <event> --harness <name>` registers the session (and its processes, so the MCP
@@ -470,7 +481,9 @@ told it may write the Open Artifacts folder. The whole of it, with what was meas
   `followup_message`; Copilot `additionalContext`, `userPromptTransformed` → `modifiedTransformedPrompt`, and
   `agentStop` `decision: "block"`; Antigravity `injectSteps` system messages and Stop `decision: "continue"`; Devin
   Claude Code's shape, with the folder from `DEVIN_PROJECT_DIR` (its hook input names none); Grok Build
-  `PostToolUse` `additionalContext` and Stop `decision: "block"` (its SessionStart only registers).
+  `PostToolUse` `additionalContext` and Stop `decision: "block"` (its SessionStart only registers); WorkBuddy Claude
+  Code's shape, with SessionStart's folder from `CODEBUDDY_PROJECT_DIR`, and each hook one shell command string, since
+  WorkBuddy runs `command` through the shell and ignores `args`.
 - **`--session-env <VAR>`:** `mcp --session-env ORCA_PANE_KEY` takes the session id from that variable, for an app
   that sets it in every terminal (Orca), so it cannot be a profile's `sessionEnv` without marking the person's own
   commands as an agent's.
@@ -499,4 +512,5 @@ call to the caller's workspace: folders, file paths in arguments and listings; s
 | Cursor CLI 2026.11.13 (`cursor-agent`) | Installed by copying `dist/plugins/cursor` to `~/.cursor/plugins/local/open-artifacts`; runs with `cursor-agent -p --force` (without it every tool call is refused). The MCP server loads as `plugin-open-artifacts-open-artifacts`, and a whiteboard was made in the run's folder (`artifacts/<slug>`), owned by the chat: `sessionStart` registered it. `cursor-agent -p` runs `sessionStart` (not on `--resume`), `beforeMCPExecution`, `postToolUse` and `sessionEnd`, never `stop`, and gives the MCP server no session variable (its folder is the workspace). With a page request waiting, a resumed chat asked only to run `ls` got it from `postToolUse` as added context and renamed the note. In the Cursor app (3.30.8), a deck was made and opened in its built-in browser; a comment sent to the agent while the chat was idle waited (Cursor has no way to start a turn in an idle chat from outside) and was handed over by the hooks on the person's next message: Cursor added the subtitle, but its auto-review (Smart Mode) blocked the reply as an outside write, and the model did not ask for approval, so the thread stayed waiting. The tools now carry `openWorldHint: false`, and their words say the threads are the person's own, kept in the artifact's folder. |
 | ChatGPT | The connector was driven over MCP (initialize, tools, the card resource, publish with files, read, ShowArtifact, comments in the next result, a wrong path, a foreign Origin); the card was rendered with a stand-in `window.openai`. Not tried in ChatGPT itself. |
 | ZCode 3.19.1 | Installed and updated through a local-folder marketplace (a built `dist/plugins/zcode`; the release ZIP's `zcode/` folder is the same layout). The first-use `sessions.write` grant dialog appears once. Sessions show present with their running/idle status, and a message sent to an idle session is delivered the moment it is sent. The queued paths (session start, the person's next message, the end of a turn) were verified before the wake delivery was reworked, and not re-run after. Not individually checked: several comments sent at once, delivery of what waited through a reconnect, and session removal (the app has no close-session control). On Windows the daemon ends with the app, so pages cannot send while ZCode is closed. |
+| WorkBuddy AI 5.12.3 (macOS, bundled CLI 2.181.0) | Installed from a marketplace (the published repository's layout, or a local folder); the command line inside the app (`plugin marketplace add`, `plugin install`, `plugin update`) works run with `CODEBUDDY_FORCE_LITE_WB_BUNDLE=1` and `CODEBUDDY_CONFIG_DIR=~/.workbuddy-ai`, and a plugin change applies to new tasks. With the skill at the plugin's root WorkBuddy loads one skill, and its slash menu lists only `open-artifacts`; asked for an artifact, the agent went through the daemon, and the artifact landed in the task folder's `artifacts/` (task folders are `~/WorkBuddy AI/<timestamp>/`), owned by `workbuddy:<session id>`. The three hooks run (`SessionStart` at every turn's start, the task's runtime being made again after WorkBuddy reclaims it 30 s after a turn) and register the session with the task folder from `CODEBUDDY_PROJECT_DIR`. The MCP tools load as deferred tools (`mcp__open-artifacts__Artifact`, …; the CLI alone names them `mcp__plugin_open_artifacts_open_artifacts__…`); the MCP server stops 30 s after each turn and starts with the next, the daemon keeps running. A page request reached the task with the next message, was marked done and its reply recorded; nothing reaches an idle task (the desktop app takes no plugin server for a channel). The agent showed the page in WorkBuddy's preview panel from the link. Limitation: every task runs in one app process and the MCP server's environment has no session id, so tool calls go to the most recently registered WorkBuddy session; with two tasks working at once an artifact may be recorded as the other's. The mainland-China build and Windows were not checked. |
 | Devin (documentation of CLI 3000.16) | Not run in Devin. The built `dist/plugins/devin` was driven as Devin's plugin docs describe: the MCP server started in the plugin's folder with `${PLUGIN_ROOT}` expanded and `PLUGIN_ROOT` set, the hook commands run through `sh` with Devin's stdin (`hook_event_name`, `session_id`) and `DEVIN_PROJECT_DIR`. The session was registered with the project's folder, a whiteboard made through the tools landed in `<project>/artifacts/`, owned by the session, and messages that waited came back as added context and as `Stop`'s reason. Not checked: Windows, and Devin Desktop's several sessions in one background process. |
