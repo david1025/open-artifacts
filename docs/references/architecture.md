@@ -879,8 +879,9 @@ at a file that exists in this repository.
   on Windows, built at a temporary path before renaming it into place) is left at the old one (`moved`; if the link
   cannot be made the rename is undone, and a failed rename uses the old one, `move-failed`). A user-created POSIX
   symlink is copied to the new path with exclusive creation, so a concurrent migration cannot replace it with a link
-  to itself. With neither home, it uses the new path. It checks the new folder before the old one and retries briefly
-  on contention before falling back. The result is cached per user home. The daemon logs the
+  to itself. With neither home, it uses the new path. It checks the new folder before the old one, treats two
+  observations of the same directory as one home, and retries briefly on contention before falling back. The result
+  is cached per user home. The daemon logs the
   choice's `note` to `daemon.log`, and the `home` doctor check warns with its `fix` for `both` and `move-failed`.
   Desktop's `profile.ts` resolves it only for an unguarded run (`findHome`), and a guarded one refuses either default.
   Also read: the project file `.agents/open-artifact/settings.json` when the new one is missing

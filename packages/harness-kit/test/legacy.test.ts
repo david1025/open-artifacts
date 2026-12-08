@@ -169,6 +169,24 @@ describe('resolveHome: the home before 0.23 moved once, or kept', () => {
     assert.equal(readFileSync(join(fresh, 'settings.json'), 'utf8'), 'new\n');
   });
 
+  it('seeing the same directory at both paths during a rename selects the new path', ({ mock }) => {
+    const { user, fresh, old } = userFolder();
+    library(old);
+    const directory = lstatSync(old, { bigint: true });
+    fs.renameSync(old, fresh);
+    const stat = fs.lstatSync;
+    const intercepted = mock.method(fs, 'lstatSync', (path: Parameters<typeof stat>[0]) =>
+      path === old ? directory : stat(path, { bigint: true }),
+    );
+    syncBuiltinESMExports();
+    try {
+      assert.equal(resolveHome({ userHome: user, env: {} }), fresh);
+    } finally {
+      intercepted.mock.restore();
+      syncBuiltinESMExports();
+    }
+  });
+
   it('the old home is a link to a folder elsewhere (the person put it there): moved too, and still leads there', () => {
     const { user, fresh, old } = userFolder();
     const elsewhere = join(user, 'Dropbox', 'oa');
@@ -192,7 +210,7 @@ describe('resolveHome: the home before 0.23 moved once, or kept', () => {
     symlinkSync(elsewhere, old, 'dir');
     const stat = fs.statSync;
     const intercepted = mock.method(fs, 'statSync', (path: Parameters<typeof stat>[0]) => {
-      const result = stat(path);
+      const result = stat(path, { bigint: true });
       if (path === old && !existsSync(fresh)) {
         // Another process completes its move just after the current one sees the old link.
         fs.renameSync(old, fresh);

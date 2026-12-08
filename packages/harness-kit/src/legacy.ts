@@ -11,7 +11,7 @@
  * once.
  */
 
-import { lstatSync, mkdtempSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, type BigIntStats } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -142,20 +142,24 @@ function samePath(a: string, b: string): boolean {
   return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 
-function lstatOrNull(path: string): ReturnType<typeof lstatSync> | null {
+function lstatOrNull(path: string): BigIntStats | null {
   try {
-    return lstatSync(path);
+    return lstatSync(path, { bigint: true });
+  } catch {
+    return null;
+  }
+}
+
+function statOrNull(path: string): BigIntStats | null {
+  try {
+    return statSync(path, { bigint: true });
   } catch {
     return null;
   }
 }
 
 function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
+  return statOrNull(path)?.isDirectory() ?? false;
 }
 
 function realOrNull(path: string): string | null {
@@ -250,15 +254,15 @@ function explicitHome(given: string | undefined, userHome: string): HomeResoluti
 function decide(userHome: string, migrate: boolean, retriesLeft = RENAME_RETRIES): HomeResolution {
   const base = defaults(userHome);
   const { defaultPath, legacyPath } = base;
-  // The new home first, then the old: a process that moves the old one between the two looks makes the new one appear
-  // before the old one goes, so the old one is never seen as a folder beside a new one that it has just become.
-  const defaultIsFolder = isDirectory(defaultPath);
+  const current = statOrNull(defaultPath);
   const old = lstatOrNull(legacyPath);
   const oldIsFolder = !!old && old.isDirectory() && !old.isSymbolicLink();
   // A link at the old place that leads to a folder (the person's own) also counts as the old home.
   const oldLeadsToFolder = !!old && old.isSymbolicLink() && isDirectory(legacyPath);
-  if (defaultIsFolder) {
+  if (current?.isDirectory()) {
     if (oldIsFolder) {
+      // During a concurrent rename, both lookups can briefly see the same directory under different names.
+      if (old.ino !== 0n && old.dev === current.dev && old.ino === current.ino) return { path: defaultPath, choice: 'new', ...base };
       const realDefault = realOrNull(defaultPath);
       if (realDefault && realDefault === realOrNull(legacyPath)) return { path: defaultPath, choice: 'new', ...base };
       return {
@@ -289,14 +293,14 @@ function decide(userHome: string, migrate: boolean, retriesLeft = RENAME_RETRIES
       note: `Moved the home ${legacyPath} to ${defaultPath}, but could not leave a link at ${legacyPath} (${failed.error}): versions before 0.23 use ${legacyPath}.`,
     };
   }
-  // Another process may have moved it meanwhile (the default is there now): look again, without moving.
-  if (isDirectory(defaultPath)) return decide(userHome, false);
   // Windows can refuse a competing rename before the destination becomes visible. Recheck both paths after a short
   // wait. If the old home stays locked, fall back as usual once the retry budget is spent.
   if (failed.stage === 'move' && retriesLeft > 0 && RENAME_CONTENTION_ERRORS.has(failed.error)) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_RETRY_DELAY_MS);
     return decide(userHome, true, retriesLeft - 1);
   }
+  // Another process may have moved it meanwhile (the default is there now): look again, without moving.
+  if (isDirectory(defaultPath)) return decide(userHome, false);
   return {
     path: legacyPath,
     choice: 'move-failed',
