@@ -831,8 +831,15 @@ export function normalizeReport(raw: unknown): ChromeReport {
             .slice(0, MAX_VARIANTS)
             .map((v) => {
               const vLabel = shortText(v.label, 80);
+              const vDescription = shortText(v.description, 160);
               const vReason = shortText(v.disabledReason, 160);
-              return { id: v.id as string, ...(vLabel ? { label: vLabel } : {}), ...(v.disabled === true ? { disabled: true } : {}), ...(vReason ? { disabledReason: vReason } : {}) };
+              return {
+                id: v.id as string,
+                ...(vLabel ? { label: vLabel } : {}),
+                ...(vDescription ? { description: vDescription } : {}),
+                ...(v.disabled === true ? { disabled: true } : {}),
+                ...(vReason ? { disabledReason: vReason } : {}),
+              };
             })
         : undefined;
       formats.push({
@@ -1047,11 +1054,13 @@ export function exportEntries(report: ChromeReport): ExportEntry[] {
         const off = !!f.disabled || !!v.disabled;
         // The variant's own reason when it alone is off, else the format's.
         const reason = off ? ((v.disabled && v.disabledReason) || f.disabledReason) : undefined;
+        // The variant's own line when it has one (pictures of slides are not editable slides), else the format's.
+        const description = v.description ?? f.description;
         out.push({
           ...base,
           key: `${f.format}:${v.id}`,
           label: `${name} · ${v.label ?? humanize(v.id)}`,
-          ...(f.description ? { description: f.description } : {}),
+          ...(description ? { description } : {}),
           variant: v.id,
           disabled: empty || off,
           ...(reason ? { disabledReason: reason } : {}),
