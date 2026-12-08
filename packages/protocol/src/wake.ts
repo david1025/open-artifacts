@@ -610,9 +610,10 @@ export type WakeStatus = 'delivered' | 'resumed' | 'inbox' | 'failed';
 
 /**
  * Which route took a wake. `link`: a cloud host stored it for the owner's linked daemon, which takes it when it
- * connects and routes it on (status `inbox`).
+ * connects and routes it on (status `inbox`). `events`: an MCP client of the owner session had an `events/stream` open
+ * (the MCP Events extension), which took it at once.
  */
-export type WakeVia = 'live' | 'wait' | 'inbox' | 'link' | 'dropped' | 'failed';
+export type WakeVia = 'live' | 'wait' | 'inbox' | 'events' | 'link' | 'dropped' | 'failed';
 
 /**
  * What an adapter answers to `wake.deliver`: put into the running turn (`delivered`), started a turn (`resumed`),

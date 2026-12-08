@@ -32,7 +32,7 @@
 | 层级 | 你要写什么 | 人看到什么 | 评论怎么回来 |
 | --- | --- | --- | --- |
 | 0. Skill + 命令行 | 复制 skill；Agent 在 shell 里运行 `open-artifacts …` | 聊天里的一个页面链接 | 在 Agent 下一次调用的结果里，或者它运行 `open-artifacts wait` 时 |
-| 1. MCP | 一条 MCP 服务器配置（应用有 hooks 的话再加 hooks） | 一个链接，或你应用里的浏览器 | 在下一次工具结果里；有 hooks 时在会话开始、下一条消息、回合结束时 |
+| 1. MCP | 一条 MCP 服务器配置（应用有 hooks 的话再加 hooks） | 一个链接，或你应用里的浏览器 | 在下一次工具结果里；有 hooks 时在会话开始、下一条消息、回合结束时；用 MCP 事件（Beta）时一发出就到 |
 | 2. kit | 一个适配器：会话、原生工具、`wake` 回调 | 一个链接 | 立刻送到拥有该作品的会话 |
 | 3. 页面放进你的界面 | `open` 回调和嵌入方式 | 聊天旁边的页面 | 同上，另外 **Ask** 会新建或打开你的会话 |
 | 4. 作品库 | 根据作品事件生成卡片或列表 | 消息下面的卡片，或你自己的作品列表 | 同上 |
@@ -75,6 +75,9 @@ node <plugin>/skills/open-artifacts/scripts/open-artifacts.mjs mcp --harness my-
 会话 id 来自 profile 的 `sessionEnv`。如果你的应用在它打开的每个终端里都设置这个变量，连人自己运行的命令也有（比如 Orca 的 `ORCA_PANE_KEY`），它就不能当 `sessionEnv`，因为 `sessionEnv` 会把命令标记为 agent 的；改在命令行上指明：`mcp --harness my-agent --session-env MY_PANE_ID`。
 
 只用 MCP 的 Agent 在下一次工具结果的 `messages` 里收到评论。如果应用有 hooks，在 hooks 里运行 `open-artifacts hook <event> --harness my-agent`，评论就会在会话开始、人发下一条消息、回合结束时送到。hook 从 stdin 读你应用的 hook 输入，并按你应用的格式回答；用哪种格式由 profile 的 `hookDialect` 决定（`claude-code`、`cursor`、`copilot`、`antigravity`、`grok`，或你自己的映射，见 [Profile 参考](spec/profile.zh-CN.md)）。
+
+没有 hooks 的 MCP 客户端，也可以让评论一发出就推给它（Beta）：桥加上 `--events`，用 MCP 修订版 `2026-07-28` 和 Events 扩展通信，
+评论就以 `artifact.feedback` 事件（`events/poll` 或 `events/stream`）送到，不再夹在工具结果里。详见 [MCP 事件](integrating/mcp-events.zh-CN.md)。
 
 用一个 profile 告诉 daemon 你的 harness 是什么。把它放在插件里，由人（或在人自己的终端里运行的安装程序）添加：
 
@@ -358,6 +361,7 @@ daemon 通过 profile 认识每个 harness：标题、Agent 名字、层级、�
 | --- | --- |
 | 三个工具、操作类别、会话权限、归属 | [integrating/tools.zh-CN.md](integrating/tools.zh-CN.md) |
 | 唤醒的路由、回答、恢复、新开会话、nudge | [integrating/wake.zh-CN.md](integrating/wake.zh-CN.md) |
+| 把反馈作为事件推给 MCP 客户端（轮询、流，站点上还有 webhook） | [integrating/mcp-events.zh-CN.md](integrating/mcp-events.zh-CN.md) |
 | 框架、顶层视图、源、缩略图、主题 | [integrating/embedding.zh-CN.md](integrating/embedding.zh-CN.md) |
 | 页面在另一台电脑上的类型 | [integrating/remote-types.zh-CN.md](integrating/remote-types.zh-CN.md) |
 | 哪个运行时会启动、更新、锁定版本 | [integrating/runtime.zh-CN.md](integrating/runtime.zh-CN.md) |

@@ -66,6 +66,7 @@ import type { HarnessHub } from './harness.ts';
 import { harnessProfile } from './harness-profiles.ts';
 import { commentRouteOf, harnessSkillOptions, runtimeCli } from './harness-skill.ts';
 import type { Inbox } from './inbox.ts';
+import { isFeedback } from './mcp-events.ts';
 import { HOME_HARNESS, type Ownership } from './ownership.ts';
 import { inside, openArtifactsHome, scriptRunner, shellWord } from './paths.ts';
 import { homeProjectDir, projectMatcher, projectOf } from './project.ts';
@@ -657,8 +658,11 @@ export class Tools {
     throw new OpenArtifactsError('not_granted', `${who} may not ${MAY_WORDS[need]} here (${what}).`, { fix: MAY_FIX[need] });
   }
 
-  /** Runs a tool. Failures come back as `{error}`; what waited in the caller's inbox comes along as `messages`. */
-  async call(name: string, args: Record<string, unknown>, caller: Partial<SessionRef> | null | undefined): Promise<ToolCallResult> {
+  /**
+   * Runs a tool. Failures come back as `{error}`; what waited in the caller's inbox comes along as `messages`, but for
+   * feedback from pages when `options.feedback` is `false` (an MCP client that takes it as events, `mcp-events.ts`).
+   */
+  async call(name: string, args: Record<string, unknown>, caller: Partial<SessionRef> | null | undefined, options: { feedback?: boolean } = {}): Promise<ToolCallResult> {
     const who: SessionRef = { harness: caller?.harness ?? 'unknown', session: caller?.session ?? null, workspace: caller?.workspace ?? null };
     const input = args && typeof args === 'object' ? args : {};
     let result: ToolCallResult;
@@ -679,7 +683,8 @@ export class Tools {
     // What waited for this session goes along, except to a wait, which returns it itself.
     if (!(name === 'ArtifactComments' && input.action === 'wait')) {
       const key = sessionKeyOf(who);
-      const pending = [...(key ? this.o.inbox.take(key).map((m) => m.text) : []), ...(this.o.link?.notices?.() ?? [])];
+      const waiting = !key ? [] : options.feedback === false ? this.o.inbox.takeMatching(key, (m) => !isFeedback(m)) : this.o.inbox.take(key);
+      const pending = [...waiting.map((m) => m.text), ...(this.o.link?.notices?.() ?? [])];
       if (pending.length) result = { ...result, messages: pending };
     }
     return result;

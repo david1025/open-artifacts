@@ -542,7 +542,8 @@ export type Delivery = 'delivered' | 'drafted' | 'inbox' | 'failed';
 export function deliveryOf(via: string | undefined, status?: string): Delivery {
   // The harness put it in the conversation for the person to send there: delivered, but not yet to the agent.
   if (via === 'live' && status === 'drafted') return 'drafted';
-  if (via === 'live' || via === 'wait') return 'delivered';
+  // `events`: an MCP client of the session had an event stream open, which took it at once.
+  if (via === 'live' || via === 'wait' || via === 'events') return 'delivered';
   // A cloud host whose owner's computer is connected: it has it now.
   if (via === 'link' && status === 'delivered') return 'delivered';
   // `link`: a cloud host keeps it until the owner's computer connects; like the inbox, the agent sees it later.

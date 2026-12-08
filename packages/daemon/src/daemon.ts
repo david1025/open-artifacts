@@ -28,6 +28,14 @@ import {
   currentArtifactsUrl,
   withLegacyMarker,
   LIBRARY_ROUTES,
+  MCP_MODERN_ERRORS,
+  MCP_PROTOCOL_VERSIONS,
+  McpEventsError,
+  eventsRequest,
+  mcpError,
+  modernHeaderMismatch,
+  modernHttpStatus,
+  requestEra,
   WEB_SHARE_ROUTES,
   SITES_ROUTES,
   SHARES_ROUTES,
@@ -134,7 +142,8 @@ import { LinkHub } from './link.ts';
 import { WebShareHub } from './web-share.ts';
 import { SiteRegistry } from './sites.ts';
 import { Shares } from './shares.ts';
-import { callerFromRequest, handleMcp, uiFromRequest, type McpMessage, type McpReply } from './mcp.ts';
+import { callerFromRequest, handleMcp, namesSession, uiFromRequest, type McpMessage, type McpReply } from './mcp.ts';
+import { McpEventsHub } from './mcp-events.ts';
 import { nudgeableSession, nudgeReady, nudgeSession } from './nudge.ts';
 import { startOf } from './harness-profiles.ts';
 import { profileSessionModels, profileStarterHarness, profileStarters, startProfileSession } from './session-starter.ts';
@@ -564,6 +573,8 @@ export interface DaemonOptions {
   openInOrca?: ((workspace: string, url: string) => Promise<boolean>) | null;
   /** How long a closed `sample` consent dialog keeps an artifact from asking again, ms (tests). Default 30 s. */
   sampleConsentCooldownMs?: number;
+  /** The bounds of an MCP event stream's heartbeat, ms (tests). Default `EVENT_HEARTBEAT` (`mcp-events.ts`). */
+  mcpEventsHeartbeat?: { minMs: number; maxMs: number; defaultMs: number };
   /** The agent apps' command lines that can answer pages' model calls (tests). Default: the profiles' `generate`. */
   harnessCli?: () => Promise<CliSource[]>;
   /** The agents of the apps that host several (Paseo, Orca) the daemon can start a session of (default: the real ones). */
@@ -626,6 +637,8 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
   /** The library's folders (`folders.json`): how the person organizes the library. */
   readonly folders: FolderStore;
   readonly inbox: Inbox;
+  /** MCP clients' event streams and polls, and the logs of what they took (`mcp-events.ts`). */
+  readonly mcpEvents: McpEventsHub;
   /** Where what pages sent to the agent stands, by request (`requests.ts`). */
   readonly requests: RequestLedger;
   /** The session keys whose harness runs a hook when the agent stops: the daemon hears those sessions' turns end. */
@@ -797,6 +810,12 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     });
     // What the ledger says waits and no inbox holds went nowhere while the daemon was down.
     this.requests.reconcile(this.inbox.all());
+    this.mcpEvents = new McpEventsHub({
+      inbox: this.inbox,
+      ownerOf: (id) => this.store.get(id)?.owner ?? null,
+      logLine: log,
+      ...(options.mcpEventsHeartbeat ? { heartbeat: options.mcpEventsHeartbeat } : {}),
+    });
     const orcaCli = options.orcaWake ?? {};
     this.orcaKind = new OrcaKindProbe({
       ...(orcaCli.program ? { program: orcaCli.program } : {}),
@@ -1377,10 +1396,10 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
         return refusal ? { code: refusal.code, message: refusal.message, ...(refusal.fix ? { fix: refusal.fix } : {}) } : null;
       },
     });
-    this.tools.call = async (name, args, caller) => {
+    this.tools.call = async (name, args, caller, options) => {
       this.toolCalls += 1;
       try {
-        return await guard.call(name, args, caller, call);
+        return await guard.call(name, args, caller, options ? (n, a, c) => call(n, a, c, options) : call);
       } finally {
         this.toolCalls -= 1;
       }
@@ -1500,6 +1519,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     for (const client of this.typeEventClients) client.res.end();
     this.harnesses.close();
     this.mcpSampling.close();
+    this.mcpEvents.closeAll();
     this.models.close();
     void this.pageMcp.close();
     for (const res of this.eventClients) res.end();
@@ -2903,7 +2923,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
         ];
         const result = (await Promise.all(waits)).at(-1)!;
         const status: WakeStatus =
-          result.via === 'live' ? (result.status === 'resumed' ? 'resumed' : result.status === 'failed' ? 'failed' : 'delivered') : result.via === 'wait' ? 'delivered' : result.via === 'inbox' ? 'inbox' : 'failed';
+          result.via === 'live' ? (result.status === 'resumed' ? 'resumed' : result.status === 'failed' ? 'failed' : 'delivered') : result.via === 'wait' || result.via === 'events' ? 'delivered' : result.via === 'inbox' ? 'inbox' : 'failed';
         // Drafted stays `delivered` for pages older than the field; `drafted` lets a newer one say so.
         const answer: TypeApiWakeResult = {
           status,
@@ -4510,6 +4530,8 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       return;
     }
     body = Array.isArray(body) ? messages : messages[0]!;
+    // Revision 2026-07-28: one request per POST, its headers checked against it, and no session.
+    if (!Array.isArray(body) && requestEra(body, MCP_PROTOCOL_VERSIONS).era === 'modern') return this.mcpModern(req, res, body, ui);
     let sampling: string | null = null;
     const one = (message: McpMessage): Promise<McpReply | null> => {
       const caller = callerFromRequest(req, this.harnesses, message?.params?._meta);
@@ -4526,6 +4548,72 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
     // A client that samples gets its own session, for its stream; the others share one.
     if (out) return sendJson(res, 200, out, { 'Mcp-Session-Id': sampling ?? (this.mcpSampling.knows(mcpSession) ? mcpSession! : 'open-artifacts') });
     res.writeHead(202).end();
+  }
+
+  /**
+   * A request of revision 2026-07-28 (it names it in `_meta`): its `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+   * headers must match its body (`400`, `-32020`); it gets no `Mcp-Session-Id`; an unknown method is `404`. An
+   * `events/stream` is answered with a stream of its own ({@link mcpEventStream}).
+   */
+  private async mcpModern(req: IncomingMessage, res: ServerResponse, message: McpMessage, ui: boolean): Promise<void> {
+    const header = (name: string): string | undefined => {
+      const value = req.headers[name];
+      return Array.isArray(value) ? value[0] : value;
+    };
+    const mismatch = modernHeaderMismatch(message, header);
+    if (mismatch) return sendJson(res, 400, mcpError(MCP_MODERN_ERRORS.headerMismatch, mismatch, message.id ?? null));
+    if (message.method === 'events/stream' && message.id !== undefined && message.id !== null) {
+      // An unsupported revision is answered by serveMcp (-32022), as for any other method.
+      const era = requestEra(message, MCP_PROTOCOL_VERSIONS);
+      if (era.era === 'modern' && era.supported) return this.mcpEventStream(req, res, message);
+    }
+    const caller = callerFromRequest(req, this.harnesses, message.params?._meta);
+    const out = await handleMcp(message, { tools: this.tools, caller, version: VERSION, workspaceOf: (ref) => this.harnesses.workspaceOf(ref), ui, origin: this.origin, events: this.mcpEvents });
+    if (!out) {
+      res.writeHead(202).end();
+      return;
+    }
+    sendJson(res, modernHttpStatus(out), out);
+  }
+
+  /**
+   * `events/stream`: a `text/event-stream` answer, one JSON-RPC message per `data:` frame, open until the client closes
+   * it (its cancellation) or the daemon stops (the final result is sent then). A request the hub refuses (an unknown
+   * event, arguments, no session) is answered with its error as JSON, and no stream.
+   */
+  private mcpEventStream(req: IncomingMessage, res: ServerResponse, message: McpMessage): void {
+    const meta = message.params?._meta ?? {};
+    const find = (): SessionRef => {
+      const ref = callerFromRequest(req, this.harnesses, meta);
+      if (!ref.workspace) ref.workspace = this.harnesses.workspaceOf(ref) ?? null;
+      return ref;
+    };
+    let started = false;
+    const sink = {
+      send: (frame: Record<string, unknown>): boolean => {
+        if (res.writableEnded || res.destroyed) return false;
+        if (!started) {
+          started = true;
+          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+        }
+        res.write(`data: ${JSON.stringify(frame)}\n\n`);
+        return true;
+      },
+      end: (): void => {
+        if (!res.writableEnded) res.end();
+      },
+    };
+    let close: (() => void) | null = null;
+    try {
+      const request = eventsRequest(message.params, this.mcpEvents.types(), 'push');
+      close = this.mcpEvents.stream({ ref: find(), ...(namesSession(req, meta) ? {} : { again: find }) }, message.id!, request, sink);
+    } catch (error) {
+      if (!(error instanceof McpEventsError)) throw error;
+      const refused = mcpError(error.code, error.message, message.id ?? null, error.data);
+      return sendJson(res, modernHttpStatus(refused), refused);
+    }
+    // The client closed it: its cancellation (Streamable HTTP has no other).
+    res.on('close', () => close?.());
   }
 
   // ---- upgrades ---------------------------------------------------------------------------------------------------
