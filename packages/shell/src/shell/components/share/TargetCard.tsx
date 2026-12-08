@@ -238,9 +238,9 @@ function SharingBlocks({ card, sync }: { card: ShareSiteView; sync: SyncMode | n
         </LinksBlock>
       ) : null}
       {blocks.reconnect ? (
-        <div data-share-reconnect={site} className="mt-3 flex items-start gap-2 text-xs text-fg-muted">
+        <div data-share-reconnect={site} className="mt-3 flex items-center gap-2 text-xs text-fg-muted">
           <span className="min-w-0 flex-1">{t('reconnectLine', { site: name })}</span>
-          <Button size="sm" variant="ghost" className={PILL} onClick={() => void signInSite(site, 'live')}>
+          <Button size="sm" variant="soft" className={PILL} onClick={() => void signInSite(site, 'live')}>
             {t('pubReconnect')}
           </Button>
         </div>
@@ -262,8 +262,8 @@ function StartBlock({ card, sync, choiceShown }: { card: ShareSiteView; sync: Sy
   const loading = confirm?.step === 'loading' || busy === `${site}:start`;
   const sentence = choiceShown ? t(sync === 'live' ? 'shareStartLive' : 'shareStartSnapshot') : t(sync === 'snapshot' ? 'wsIntro' : 'shareStartLive');
   return (
-    <div className={cn(ROW, 'items-start')}>
-      <div className="min-w-0 flex-1 pt-0.5 text-xs text-fg-muted" data-share-intro="">
+    <div className={ROW}>
+      <div className="min-w-0 flex-1 text-xs text-fg-muted" data-share-intro="">
         {sentence}
       </div>
       <Button
@@ -329,7 +329,7 @@ function LockedNotice({ card }: { card: ShareSiteView }) {
       </p>
       <div className="mt-2 flex flex-wrap justify-end gap-2">
         {locked.snapshot ? (
-          <Button size="sm" variant="ghost" className={PILL} disabled={!!busy} data-share-locked-back={site} onClick={() => void openShareConfirm(site, 'snapshot')}>
+          <Button size="sm" variant="soft" className={PILL} disabled={!!busy} data-share-locked-back={site} onClick={() => void openShareConfirm(site, 'snapshot')}>
             {t('lockedBack')}
           </Button>
         ) : null}
@@ -363,7 +363,7 @@ function CardError({ card }: { card: ShareSiteView }) {
         ) : null}
       </span>
       {action?.kind === 'reconnect' ? (
-        <Button size="sm" variant="ghost" className={PILL} data-share-signin-again={site} onClick={() => void signInSite(site, 'live')}>
+        <Button size="sm" variant="soft" className={PILL} data-share-signin-again={site} onClick={() => void signInSite(site, 'live')}>
           {t('shareSignInAgain')}
         </Button>
       ) : null}
@@ -466,7 +466,7 @@ export function TargetCard({ card, enabled, ended }: { card: ShareSiteView; enab
           </span>
         </button>
         {!open && canBegin ? (
-          <Button size="lg" variant="ghost" className={PILL} data-share-begin={site} disabled={!!busy} onClick={begin}>
+          <Button size="lg" variant="soft" className={PILL} data-share-begin={site} disabled={!!busy} onClick={begin}>
             {t('share')}
           </Button>
         ) : null}

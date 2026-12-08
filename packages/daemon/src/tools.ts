@@ -6,7 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,7 @@ import {
   FRAME_BACKED_CAPABILITIES,
   FRAME_STUBBED_CAPABILITIES,
   typeIdOf,
+  typeReferencePath,
   typeUrl,
   type ArtifactArgs,
   type ArtifactCommentsArgs,
@@ -572,6 +573,18 @@ function contentTitle(files: WorkspaceDirectory, titleFrom: string | null): stri
   }
 }
 
+/** The files of a type's `reference/` folder (`reference/<name>`, sorted, one level); empty when it has none. */
+export function typeReferenceFiles(dir: string): string[] {
+  try {
+    return readdirSync(join(dir, 'reference'), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
+      .map((entry) => `reference/${entry.name}`)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
 /** Whether `root` is `folder` itself or inside it (an artifact made at a workspace's top is the workspace's too). */
 export function inFolder(root: string, folder: string): boolean {
   const full = resolve(root);
@@ -1100,6 +1113,9 @@ export class Tools {
       restricted
         ? `${type.scope === 'installed' ? 'This type was installed from a package' : 'This type is in a project folder the person has not trusted yet'} (its folder is ${type.dir}). Do not run any of its files, its scripts included, with node or a shell: its page runs in the browser, and its actions run with Artifact call.`
         : `The instructions below were written for the type's own script. Its folder is ${type.dir}: "scripts/..." means ${join(type.dir, 'scripts')}/....`,
+      typeReferenceFiles(type.dir).length
+        ? `- The instructions below are the part every artifact needs. A reference/<file> they name is in ${join(type.dir, 'reference')}: read one when you reach the work it is for, with your file tool or Artifact {action: "read", type_url: "${typeUrl(type.id)}", path: "reference/<file>"}.`
+        : null,
       actions?.length ? "- The type's actions, run with Artifact call:" : null,
       ...(actions ?? []).map((a) => `  - ${a.name}: ${a.title} — Artifact {action: "call", url, name: "${a.name}"${argsShape(a.schema)}} (${a.effect ?? 'write'})`),
       !actions && declares
@@ -1479,7 +1495,7 @@ export class Tools {
 
   private async read(args: ArtifactArgs, caller: SessionRef): Promise<ToolCallResult> {
     if (!args.url) {
-      if (args.type_url) return this.readType(args.type_url, caller);
+      if (args.type_url) return args.path === undefined ? this.readType(args.type_url, caller) : this.readTypeFile(args.type_url, args.path, caller);
       throw new OpenArtifactsError('invalid_argument', 'read needs url (an artifact) or type_url (a type).');
     }
     const record = this.o.store.require(args.url);
@@ -1538,6 +1554,42 @@ export class Tools {
       instructions: skillBody(type) ?? `(The type ${type.id} has no SKILL.md: ${type.description})`,
       ...(actions ? { actions } : {}),
       next: `Create one with Artifact {action: "publish", type_url: "${typeUrl(type.id)}", title}; its result repeats these instructions with the artifact's root.`,
+    };
+  }
+
+  /**
+   * One file of a type's `reference/` folder (`read {type_url, path}`): what its instructions tell the agent to read
+   * for one kind of work. Only that folder is read, and only text: the type's scripts and page are not instructions.
+   */
+  private readTypeFile(url: string, path: unknown, caller: SessionRef): ToolCallResult {
+    const typeId = typeIdOf(url);
+    if (!typeId) throw new OpenArtifactsError('invalid_argument', 'type_url: open-artifacts://type/<id>.');
+    const type = this.o.types.get(typeId, caller.workspace);
+    if (!type) throw new OpenArtifactsError('type_missing', `No type ${typeId} is installed.`, { fix: 'Artifact {action: "quickstart", intent} lists the installed types.' });
+    const rel = typeReferencePath(path);
+    if (!rel) {
+      throw new OpenArtifactsError('invalid_argument', `read with type_url takes a path under the type's reference folder (reference/<file>), not ${JSON.stringify(path)}.`, {
+        fix: "Give the path as the type's instructions name it, such as reference/format.md.",
+      });
+    }
+    const file = inside(type.dir, rel);
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      const names = typeReferenceFiles(type.dir);
+      throw new OpenArtifactsError('not_found', `The type ${type.id} has no ${rel}.`, {
+        fix: names.length ? `Its reference files: ${names.join(', ')}.` : 'It has no reference files.',
+      });
+    }
+    // A link out of the type's folder (a package's, or an untrusted project's) is not its reference.
+    if (!inFolder(realpathSync(file), realpathSync(type.dir))) throw new OpenArtifactsError('bad_path', `${rel} leaves the type's folder.`);
+    const buffer = readFileSync(file);
+    if (buffer.subarray(0, 8000).includes(0)) throw new OpenArtifactsError('unsupported', `${rel} is a binary file: only a type's text references are read here.`);
+    const text = buffer.toString('utf8');
+    return {
+      type_url: typeUrl(type.id),
+      path: rel,
+      bytes: buffer.byteLength,
+      content: text.length > MAX_READ ? `${text.slice(0, MAX_READ)}\n...(cut at ${MAX_READ} characters)` : text,
+      ...this.noticeFields(type),
     };
   }
 
