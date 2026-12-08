@@ -1,8 +1,8 @@
 /**
  * The Share tab on this computer: one card per site, in the sites' fixed order (this network, the official site, then
- * the sites added here), from `GET shares`. A card that shares the artifact is open; with nothing shared, the default
- * site's and this network's; the others are one row each until opened (`openCards`). Under the cards, one line per
- * share left on a site turned off, then "Add a site…" and "Manage sites".
+ * the sites added here), from `GET shares`. Every card is one row until the person opens it (`sharing.open`): its state
+ * is in the row, so nothing is hidden behind a card. Under the cards, one line per share left on a site turned off,
+ * then "Add a site…" and "Manage sites".
  */
 
 import { LOCAL_SITE, type SiteCaps } from '@openartifactsai/protocol';

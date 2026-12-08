@@ -22,10 +22,10 @@ same daemon routes, so what you set in one shows in the other.
 ## From the Share panel
 
 On your own computer's daemon, the panel has one card per site, in the order of the [site list](#sites): this network,
-the official site, then the sites you added. A card that has the artifact shared is open; with nothing shared, only this
-network and the default site are open, and the others are one row each, with the site's state and **Share**. You open
-and close cards yourself; the panel keeps that while it is open. Each time it opens it reads every site again (its name,
-what it offers your account).
+the official site, then the sites you added. Every card starts closed, as one row: the site, where it stands (for
+example **3 links on**, **Not shared**, **Shared · live**) and, on one not shared yet, **Share**. Click a row to open its
+card; the panel keeps what you opened while it is open and forgets it when it closes. Each time it opens it reads every
+site again (its name, what it offers your account).
 
 1. **Sign in.** A card whose site needs this computer signed in shows **Sign in**: a code, and the site's approval page in
    your browser. Approve this computer there and the card goes on by itself. On a site with both ways, live is a second
@@ -33,8 +33,11 @@ what it offers your account).
 2. **Choose the way.** A site with both ways shows **The version I update** (you send a version, people see that
    version) and **Live** (people comment and edit together; the site's copy is the original). A way your plan does not
    have is greyed, with why and **Upgrade**; one the site has not opened yet says **Coming soon**. A card not shared
-   yet has one sentence, **Share…**, and one line for what it cannot have (for example **Edit: paid feature · Upgrade**).
-3. **Share.** The confirmation says what goes (for a snapshot: how many files, how much, what is left out, whether
+   yet has one line for what it cannot have (for example **Edit: paid feature · Upgrade**). Picking the other way
+   changes the confirmation below to that way's.
+3. **Share.** On a card not shared yet where this computer is signed in, opening the card (or **Share** on its row) goes
+   straight to the confirmation, and so does finishing the sign-in: there is no second **Share** to press first.
+   **Cancel** takes it away and leaves one sentence and **Share…** to bring it back. The confirmation says what goes (for a snapshot: how many files, how much, what is left out, whether
    viewers may copy it; for live: that the site keeps the original, and when only people signed in can open its links),
    with the site's terms and privacy policy. When the site cannot take it (too large, a type it does not show yet, out of
    quota) it says why and offers no Share button.
