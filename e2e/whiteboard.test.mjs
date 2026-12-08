@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { findChrome, launch } from './lib/browser.mjs';
 import { cli, run as runCli } from './lib/cli.mjs';
-import { checkFoldCard, clickOn } from './lib/editor.mjs';
+import { checkFoldCard, clickOn, safariPinch } from './lib/editor.mjs';
 import { png, until } from './lib/http.mjs';
 import { browserOff, fixtures, install, removeTmp, skipFor, tmpDir, typePath } from './lib/target.mjs';
 
@@ -1659,6 +1659,19 @@ describe('whiteboard', { skip: skipFor('whiteboard') }, () => {
       assert.ok(await p.waitFor(`${byId('cut')} && ${byId('other')}`, 10000));
       return p;
     };
+    /** A spot on the open board: not on the embed (its frame takes its own wheel) or on the chrome. */
+    const openSpot = async p => {
+      const spot = await p.evaluate(`(() => {
+        const surface = document.querySelector('[data-testid="board-surface"]'), r = surface.getBoundingClientRect();
+        for (let fy = 0.2; fy < 0.9; fy += 0.1) for (let fx = 0.2; fx < 0.9; fx += 0.1) {
+          const at = [r.x + r.width * fx, r.y + r.height * fy], hit = document.elementFromPoint(...at);
+          if (hit && surface.contains(hit) && !hit.closest('iframe, [data-wb-id], [data-wb-chrome]')) return at;
+        }
+        return null;
+      })()`);
+      assert.ok(spot, 'no open spot on the board');
+      return spot;
+    };
 
     before(async () => {
       board = tmpDir('whiteboard-text-keys');
@@ -1714,17 +1727,7 @@ describe('whiteboard', { skip: skipFor('whiteboard') }, () => {
         await p.press('Escape');
       };
       try {
-        // A spot on the open board: not on the embed (its frame takes its own wheel) or on the chrome.
-        const spot = await p.evaluate(`(() => {
-          const surface = document.querySelector('[data-testid="board-surface"]'), r = surface.getBoundingClientRect();
-          for (let fy = 0.2; fy < 0.9; fy += 0.1) for (let fx = 0.2; fx < 0.9; fx += 0.1) {
-            const at = [r.x + r.width * fx, r.y + r.height * fy], hit = document.elementFromPoint(...at);
-            if (hit && surface.contains(hit) && !hit.closest('iframe, [data-wb-id], [data-wb-chrome]')) return at;
-          }
-          return null;
-        })()`);
-        assert.ok(spot, 'no open spot on the board');
-        const [x, y] = spot;
+        const [x, y] = await openSpot(p);
         const wheel = deltaY => p.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
         const pans = async () => {
           const before = await camera();
@@ -1746,6 +1749,39 @@ describe('whiteboard', { skip: skipFor('whiteboard') }, () => {
         assert.deepEqual(p.problems, []);
       } finally {
         await p.evaluate(`localStorage.removeItem('open-artifacts-canvas-wheel-zoom')`).catch(() => {});
+        await p.close();
+      }
+    });
+
+    // 2026-12-08: Safari's trackpad pinch did not zoom the board (issue #138). On an iPad the same events come with
+    // the touches, which already pinch: they must not zoom it twice.
+    it("zooms the board by Safari's pinch, about the pinch, and once when fingers pinch too", async () => {
+      const p = await fresh();
+      const zoom = () => p.evaluate('window.__openArtifactsWhiteboard.state().camera.zoom');
+      const corner = () => p.evaluate(`(() => { const r = ${byId('other')}.getBoundingClientRect(); return [r.x, r.y]; })()`);
+      const from = async () => {
+        await p.evaluate('window.__openArtifactsWhiteboard.setCamera({ x: -100, y: -100, zoom: 0.5 })');
+        assert.ok(await p.waitFor(`window.__openArtifactsWhiteboard.state().camera.zoom === 0.5`, 5000));
+        await p.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+      };
+      try {
+        const [x, y] = await openSpot(p);
+        await from();
+        const before = await corner();
+        assert.ok(await safariPinch(p, x, y, { wheel: true }), 'a gesture event was left to the browser');
+        assert.ok(Math.abs((await zoom()) - 1) < 0.005, `a pinch to twice the width (Ctrl+wheel events with it) zoomed 0.5 to ${await zoom()}`);
+        await p.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+        const after = await corner();
+        // The board grows about the pinch: what was d from it is 2d from it.
+        assert.ok(Math.abs(after[0] - (x + (before[0] - x) * 2)) < 2 && Math.abs(after[1] - (y + (before[1] - y) * 2)) < 2,
+          `${JSON.stringify(before)} to ${JSON.stringify(after)} about ${[x, y]}`);
+        await p.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await from();
+        await safariPinch(p, x, y, { touches: true });
+        assert.ok(Math.abs((await zoom()) - 1) < 0.02, `fingers spread to twice their width zoomed 0.5 to ${await zoom()}`);
+        assert.deepEqual(p.problems, []);
+      } finally {
+        await p.cdp('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {});
         await p.close();
       }
     });
