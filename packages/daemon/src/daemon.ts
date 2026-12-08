@@ -984,6 +984,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       libraryFolder: (id) => this.folders.get(id) !== null,
       folderPathOf: (id) => this.folders.pathOf(this.store.get(id)?.folderId),
       created: (record) => this.folderShares.created(record),
+      snapshotLink: (record) => this.shares.snapshotLink(record),
       // The library page, or the home page when this build has none.
       homeUrl: () => `${this.origin}${existsSync(join(this.homeDir, 'library', 'index.html')) ? LIBRARY_PATH : '/'}`,
       openPage: (record) => this.openPage(record),
@@ -2269,7 +2270,10 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       shares: this.shares.summaries(record),
       open: this.pages.has(record.id),
       remote: record.remote ? { name: record.remote.name, host: record.remote.host, url: record.remote.url, syncedAt: record.remote.syncedAt } : null,
-      webShare: record.share ? { url: record.share.url, endpoint: record.share.endpoint, updated_at: record.share.updated_at, auto: record.share.auto, allow_copy: record.share.allow_copy } : null,
+      // Where a reader opens it: with no page of its own, its address inside a shared folder (its own link answers 404).
+      webShare: record.share
+        ? { url: this.shares.snapshotLink(record) ?? record.share.url, endpoint: record.share.endpoint, updated_at: record.share.updated_at, auto: record.share.auto, allow_copy: record.share.allow_copy }
+        : null,
       ...releaseView(record, type?.version ?? null),
       ...(this.requests.has(record.id) ? { requests: this.requests.of(record.id) } : {}),
     };
@@ -4206,10 +4210,12 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       case R.delete: {
         const body = await readJsonBody<{ id: string; url: string }>(req);
         const record = this.store.require(body.id ?? body.url);
+        // Where it is read, found while the record is still there (a shared folder's address is found through it).
+        const link = record.share ? (this.shares.snapshotLink(record) ?? record.share.url) : null;
         this.store.remove(record.id);
         // Deleting is undone by restoring the record: a share to the web stays live, and the answer says where it stops.
-        const shared = record.share ? { webShare: { url: record.share.url, manage: webShareAccountUrl(record.share.endpoint) } } : {};
-        if (record.share) this.log(`share: ${record.id} was deleted here; its share ${record.share.url} stays live until the person stops it`);
+        const shared = record.share && link ? { webShare: { url: link, manage: webShareAccountUrl(record.share.endpoint) } } : {};
+        if (record.share) this.log(`share: ${record.id} was deleted here; its share ${link} stays live until the person stops it`);
         return sendJson(res, 200, { deleted: record.id, folderKept: record.root, ...shared });
       }
       case R.ask: {

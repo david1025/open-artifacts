@@ -54,7 +54,9 @@ On the library event stream (the Shell and the home page; not adapters):
 | `{ type: "webshare/progress", id, progress }` | Each phase of an upload (`listing`, `uploading`, `committing`, `done`, `failed`) and as files are sent. |
 | `{ type: "webshare/account" }` | Signed in or out: read `webshare.account` again. |
 
-An artifact's view (`ArtifactView.webShare`) carries `{ url, updated_at, auto, allow_copy }` or `null`.
+An artifact's view (`ArtifactView.webShare`) carries `{ url, updated_at, auto, allow_copy }` or `null`. `url` is where a
+reader opens it: for a share with no page of its own (`visibility: "folder"`, whose own link answers 404), its address
+inside the first shared folder on this computer that takes it.
 
 ### What is kept
 
