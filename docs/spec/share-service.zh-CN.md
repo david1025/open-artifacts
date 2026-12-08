@@ -59,7 +59,7 @@
 
 | 调用 | 作用 |
 | --- | --- |
-| `GET /meta` | `protocol`、`viewers`（运行时版本）、`types`、`limits`（`share_bytes`、`file_bytes`、`files`）、`share_origin`、`terms_url`、`privacy_url`。 |
+| `GET /meta` | `protocol`、`viewers`（运行时版本）、`types`、`limits`（`share_bytes`、`file_bytes`、`files`）、`share_origin`、`terms_url`、`privacy_url`。一个修订用不低于它运行时版本的最低查看器显示，没有就用最新的；客户端只在 `viewers` 为空时拒绝，服务知道自己的查看器显示不了某个运行时时回答 `viewer_too_new`。 |
 | `POST /device/start` | 设备批准：`device_code`、`user_code`、`verification_uri(_complete)`、`expires_in`、`interval`。 |
 | `POST /device/token` | 轮询：`200` 带令牌，`428` 等待中，`410` 已过期，`403` 被拒绝。 |
 | `GET /me`、`POST /device/revoke` | 账号的限额和用量；让这台电脑退出登录。 |
