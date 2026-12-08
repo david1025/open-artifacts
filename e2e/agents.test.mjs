@@ -30,11 +30,17 @@
 //      with a `product.json` beside it naming its folder: signed out, the install is `app_signed_out`; then install from
 //      an older runtime (current for it), the list from the built one (outdated), update (the plugin it runs carries
 //      the skill at its root, no `skills/` folder), uninstall.
+//  (k) Doubao Work (macOS; elsewhere it is not looked for): found by its .app, `agents prepare doubao` writes
+//      <home>/agent-plugins/doubao/open-artifacts-doubao.zip alone (the built plugin zipped, small, no whole skill), the
+//      guide names it, and the skill Doubao copies from it (`.user_skills/open-artifacts/SKILL.md`) is the plugin,
+//      `current` at the built version (doctor reads the same), then `outdated`.
 //
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { doubaoZipBytes, doubaoZipProblems } from '../packages/daemon/src/doubao-package.ts';
+import { unpackEntrySync, zipEntries } from '../packages/server-sdk/src/zip.ts';
 import { run } from './lib/cli.mjs';
 import { removeTmp, repoRoot, tmpDir } from './lib/target.mjs';
 
@@ -120,7 +126,7 @@ describe('open-artifacts agents', { skip }, () => {
     assert.equal(result.code, 0, result.stderr);
     const report = result.json;
     assert.equal(report.version, version);
-    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode']);
+    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao']);
     for (const id of ['claude-code', 'codex', 'copilot', 'grok']) {
       const app = appOf(report, id);
       assert.equal(app.app.by, 'cli', id);
@@ -604,5 +610,71 @@ describe('open-artifacts agents', { skip }, () => {
     assert.equal(fs.existsSync(path.join(market(), 'workbuddy')), false);
     assert.equal(fs.existsSync(path.join(market(), '.codebuddy-plugin')), false);
     assert.equal(readJson(path.join(market(), 'installs.json')).apps.workbuddy, undefined);
+  });
+
+  it('(k) Doubao Work: the ZIP to upload, the guide, and the skill Doubao copies from it', T, async () => {
+    const zip = path.join(market(), 'doubao', 'open-artifacts-doubao.zip');
+    if (process.platform !== 'darwin') {
+      // Where Doubao Work keeps its files elsewhere is not known: it is not looked for, and nothing is made.
+      const app = appOf((await agents(['list', '--json'])).json, 'doubao');
+      assert.deepEqual([app.app.found, app.method, app.actions], [false, 'guide', ['guide']]);
+      assert.ok(app.notes.some(n => n.code === 'detection-other-system'));
+      assert.equal((await agents(['prepare', 'doubao', '--json'])).json.error.code, 'not_available');
+      assert.equal(fs.existsSync(zip), false);
+      return;
+    }
+    clearCalls();
+    const apps = path.join(root, 'Applications-doubao');
+    fs.mkdirSync(path.join(apps, 'DoubaoWork.app', 'Contents'), { recursive: true });
+    const withApp = { OPEN_ARTIFACTS_AGENTS_APP_DIRS: apps };
+    const listed = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
+    assert.deepEqual([listed.app.by, listed.app.bundle, listed.plugin.state, listed.actions], ['bundle', path.join(apps, 'DoubaoWork.app'), 'absent', ['guide', 'prepare']]);
+    const guide = (await agents(['guide', 'doubao', '--json'], withApp)).json;
+    assert.deepEqual(guide.steps.map(s => s.code), ['guide-prepare-zip', 'guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
+    assert.deepEqual([guide.steps[0].command, guide.steps[0].path, guide.steps[1].path], ['open-artifacts agents prepare doubao', zip, zip]);
+    assert.match((await agents(['guide', 'doubao'], withApp)).stdout, /^2\. In Doubao Work, open 插件 · 技能 \(Plugins · Skills\) in the sidebar, .* and choose \S+open-artifacts-doubao\.zip\.$/m);
+
+    const refused = await agents(['prepare', 'doubao'], { ...withApp, CLAUDECODE: '1' });
+    assert.equal(refused.code, 1);
+    assert.match(refused.stderr, /open-artifacts agents prepare doubao/);
+    assert.equal(fs.existsSync(path.join(market(), 'doubao')), false);
+
+    const result = await agents(['prepare', 'doubao', '--json'], withApp);
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    assert.deepEqual(result.json.steps.map(step => step.label), ['step-zip']);
+    assert.deepEqual(result.json.next, [{ code: 'prepared-zip-follow-guide', args: { path: zip, command: 'open-artifacts agents guide doubao' } }]);
+    assert.deepEqual(fs.readdirSync(path.join(market(), 'doubao')), ['open-artifacts-doubao.zip'], 'the ZIP alone');
+    const bytes = fs.readFileSync(zip);
+    assert.deepEqual(doubaoZipProblems(bytes), []);
+    assert.ok(bytes.equals(await doubaoZipBytes(path.join(SKILL, 'vendor', 'agent-plugins', 'doubao'))), 'the plugin the skill carries, zipped as it is');
+    const names = zipEntries(bytes).entries.map(entry => entry.name);
+    assert.ok(names.includes('skills/open-artifacts/scripts/open-artifacts.mjs'));
+    assert.ok(!names.some(name => name.startsWith('skills/open-artifacts/vendor/')), 'no whole skill in it');
+    assert.ok(bytes.length < 1_000_000, `${bytes.length} bytes`);
+    assert.equal(readJson(path.join(market(), 'installs.json')).apps.doubao.path, zip);
+    assert.deepEqual(callLines(), [], 'no command line runs');
+    const prepared = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
+    assert.deepEqual([prepared.plugin.state, prepared.actions], ['absent', ['guide']], 'a ZIP is not an install');
+    assert.equal((await agents(['prepare', 'doubao', '--json'], withApp)).json.error.code, 'not_available');
+
+    // Uploaded: Doubao copies the plugin's skill into its profile folder, and that is what is read.
+    const skillDir = path.join(home, 'Library', 'Application Support', 'DoubaoWork', 'Default', '.doubaowork', 'agent_mode', 'workspace', '.user_skills', 'open-artifacts');
+    fs.mkdirSync(skillDir, { recursive: true });
+    const skillEntry = zipEntries(bytes).entries.find(entry => entry.name === 'skills/open-artifacts/SKILL.md');
+    const skillText = unpackEntrySync(bytes, skillEntry, 1_000_000).toString('utf8');
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), skillText);
+    const installed = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
+    assert.deepEqual([installed.plugin.state, installed.plugin.version, installed.plugin.path, installed.actions], ['current', version, skillDir, ['guide']]);
+    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withApp)).json.steps.map(s => s.code), ['guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
+    const doctor = await run(CLI, ['doctor', '--harness', 'doubao', '--json'], { cwd: root, env: { ...env, ...withApp }, timeout: 120000 });
+    const finding = (doctor.json.findings ?? doctor.json.checks ?? []).find(f => f.id === 'harness-plugin');
+    assert.equal(finding?.status, 'ok', doctor.stdout.slice(0, 600) + doctor.stderr);
+    assert.match(finding.message, new RegExp(`Doubao Work's Open Artifacts plugin ${version.replace(/\./g, '\\.')}`));
+
+    // An older one: the same ZIP, uploaded again, updates it.
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), skillText.replace(/generated-by: open-artifacts \S+/, 'generated-by: open-artifacts 0.1.0'));
+    const older = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
+    assert.deepEqual([older.plugin.state, older.plugin.version, older.actions], ['outdated', '0.1.0', ['guide']]);
+    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withApp)).json.steps.map(s => s.code), ['guide-doubao-update', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
   });
 });

@@ -97,6 +97,7 @@ test('each shipped profile names its hook dialect', () => {
   // No hooks: the format the command line always had.
   assert.equal(profile('dsh').hookDialect, undefined);
   assert.equal(profile('chatgpt').hookDialect, undefined);
+  assert.equal(profile('doubao').hookDialect, undefined, 'Doubao Work takes no hooks from a personal plugin');
 });
 
 test('every shipped harness prints exactly what it printed before, for every event its plugin installs', () => {

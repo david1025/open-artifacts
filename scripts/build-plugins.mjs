@@ -18,13 +18,17 @@
  * written by scripts/plugin-wrappers.mjs, which the skill build uses too for the copies the skill carries in
  * `vendor/agent-plugins/` (so a plugin the `agents` command assembles is the same as the one here). A plugin in
  * `NO_SKILL` gets no copy of the skill: plugins/orca is an Orca app plugin (a worker and a panel, not an agent plugin),
- * whose `src/` is bundled into `dist/main.mjs`.
+ * whose `src/` is bundled into `dist/main.mjs`. A plugin in `LIGHT_SKILL` carries a light skill of its own instead
+ * (plugins/doubao, for Doubao Work, whose personal plugins hold only skills): its wrapper is the whole plugin, also
+ * written as `dist/plugins/open-artifacts-doubao.zip`, the file a person uploads in Doubao Work. The build fails when
+ * that ZIP breaks one of Doubao Work's rules (packages/daemon/src/doubao-package.ts).
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NO_SKILL, pluginNames, skillPathOf, writeWrapper } from './plugin-wrappers.mjs';
+import { DOUBAO_ZIP_NAME, writeDoubaoZip } from '../packages/daemon/src/doubao-package.ts';
+import { LIGHT_SKILL, NO_SKILL, pluginNames, skillPathOf, writeWrapper } from './plugin-wrappers.mjs';
 import { assertSkillVendorComplete } from './vendor-types.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,7 +56,7 @@ for (const name of pluginNames(repo)) {
   if (only && only !== name) continue;
   const target = join(out, name);
   writeWrapper({ repo, name, target });
-  if (!NO_SKILL.has(name)) {
+  if (!NO_SKILL.has(name) && !LIGHT_SKILL[name]) {
     const to = join(target, skillPathOf(name));
     // At the plugin's root the skill goes beside the plugin's own files: it must replace none of them.
     const taken = readdirSync(skill).filter((entry) => entry !== '.DS_Store' && existsSync(join(to, entry)));
@@ -60,6 +64,10 @@ for (const name of pluginNames(repo)) {
     cpSync(skill, to, { recursive: true });
   }
   log(`dist/plugins/${name}`);
+  if (name === 'doubao') {
+    const zip = await writeDoubaoZip(target, join(out, DOUBAO_ZIP_NAME));
+    log(`dist/plugins/${DOUBAO_ZIP_NAME} (${zip.files} files, ${zip.bytes} bytes)`);
+  }
 }
 const marketplace = join(source, '_marketplace');
 if (existsSync(marketplace) && !only) {

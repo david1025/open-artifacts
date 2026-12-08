@@ -143,7 +143,8 @@ export async function inspect(ctx: AgentsContext, driver: AgentDriver, options: 
   if (current && !current.foreign && current.problem) notes.push(current.problem);
   if (current?.disabled) notes.push({ code: 'disabled' });
   if (state === 'newer' && current?.version) notes.push({ code: 'newer-than-here', args: { version: current.version, here: ctx.version } });
-  if (fromElsewhere(driver, current)) {
+  // A `guide` app's plugin is never installed here, so nothing here replaces it.
+  if (fromElsewhere(driver, current) && driver.method !== 'guide') {
     notes.push({ code: 'replaces-other-source', args: { path: current.path ?? '', source: current.source } });
   } else if (detection.conflict && driver.method !== 'guide') {
     notes.push({ code: 'replaces-other-source', args: { path: detection.conflict.path, source: detection.conflict.source } });
@@ -166,9 +167,10 @@ export async function inspect(ctx: AgentsContext, driver: AgentDriver, options: 
   if (driver.method === 'guide') {
     actions = ['guide'];
     notes.push({ code: 'guide-only' });
-    // The folder it is given: offered while it is not there at the version carried here (a link to a folder elsewhere
-    // does not use it).
-    if (prepared && app.found && state !== 'dev' && prepared.state !== 'current' && prepared.state !== 'newer') {
+    // The folder (or ZIP) it is given: offered while it is not there at the version carried here, unless the app has the
+    // plugin at that version or a newer one already (or a link to a folder elsewhere, which does not use it).
+    const installed = state === 'current' || state === 'newer' || state === 'dev';
+    if (prepared && app.found && !installed && prepared.state !== 'current' && prepared.state !== 'newer') {
       if (payload) notes.push({ code: 'runtime-incomplete', args: { path: payload } });
       else actions.push('prepare');
     }
@@ -413,7 +415,7 @@ export async function runAgentAction(ctx: AgentsContext, id: string, action: Age
 
   const next: AgentMessage[] = [];
   if (ok && action === 'prepare' && after.prepared) {
-    next.push({ code: 'prepared-follow-guide', args: { path: after.prepared.path, command: `open-artifacts agents guide ${id}` } });
+    next.push({ code: after.prepared.zip ? 'prepared-zip-follow-guide' : 'prepared-follow-guide', args: { path: after.prepared.path, command: `open-artifacts agents guide ${id}` } });
   } else if (ok) {
     const key: AgentAction = INSTALLING.includes(action) ? 'install' : action;
     for (const code of driver.next?.[key] ?? []) next.push({ code });
@@ -462,11 +464,23 @@ async function fileStep<T>(steps: AgentStep[], label: AgentCode, work: () => Pro
   }
 }
 
-/** Assembles the app's plugin in the managed folder, and writes its marketplace files. */
+/**
+ * Assembles the app's plugin in the managed folder (or, for an app given a ZIP, writes the folder with only that ZIP,
+ * from the wrapper as it is), and writes its marketplace files.
+ */
 async function prepareManaged(ctx: AgentsContext, driver: AgentDriver, steps: AgentStep[], swaps: FolderSwap[]): Promise<void> {
   const wrapper = driver.wrapper!;
   const root = managedRoot(ctx);
-  swaps.push(await fileStep(steps, 'step-assemble', () => replaceFolder(ctx, join(root, wrapper), (dest) => assemblePlugin(ctx, wrapper, dest, driver.skillAt)), 'copy_failed'));
+  const zip = driver.prepare?.zip;
+  if (zip) {
+    const write = async (dest: string): Promise<void> => {
+      mkdirSync(dest, { recursive: true });
+      await zip.write(join(wrappersOf(ctx)!, wrapper), join(dest, zip.name));
+    };
+    swaps.push(await fileStep(steps, 'step-zip', () => replaceFolder(ctx, join(root, wrapper), write)));
+  } else {
+    swaps.push(await fileStep(steps, 'step-assemble', () => replaceFolder(ctx, join(root, wrapper), (dest) => assemblePlugin(ctx, wrapper, dest, driver.skillAt)), 'copy_failed'));
+  }
   for (const file of driver.marketplaceFiles ?? []) {
     const from = join(wrappersOf(ctx)!, 'marketplace', file);
     swaps.push(

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AgentsContext, DaemonControl, ExecResult } from '../src/agent-apps/context.ts';
+import { doubaoSkillFile } from '../src/doubao-package.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(here, '..', '..', '..');
@@ -49,7 +50,37 @@ export function manifestAt(dir: string, manifest: string, name: string, version:
   writeJsonAt(join(dir, manifest), { name, version });
 }
 
-/** A runtime (skill) folder carrying plugin version `version`, with every wrapper and marketplace file. */
+/** A PNG header of `side`×`side` (all the Doubao package check reads of an icon). */
+function pngHeader(side: number): Buffer {
+  const out = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(out, 0);
+  out.writeUInt32BE(13, 8);
+  out.write('IHDR', 12, 'latin1');
+  out.writeUInt32BE(side, 16);
+  out.writeUInt32BE(side, 20);
+  return out;
+}
+
+/**
+ * Doubao Work's plugin at `version`, whole as the skill build writes it (`vendor/agent-plugins/doubao/`): `plugin.json`
+ * with its icon, and a light skill of its own (SKILL.md and the launcher), which the Doubao package check accepts.
+ */
+export function fakeDoubaoPlugin(dir: string, version: string): void {
+  writeJsonAt(join(dir, 'plugin.json'), {
+    name: 'open-artifacts',
+    version,
+    description: '在本机做幻灯片。Slides on this computer.',
+    extensions: { 'com.doubao': { displayName: { zh: 'Open Artifacts', en: 'Open Artifacts' }, icon: './com.doubao/assets/plugin-icon.png' } },
+  });
+  mkdirSync(join(dir, 'com.doubao', 'assets'), { recursive: true });
+  writeFileSync(join(dir, 'com.doubao', 'assets', 'plugin-icon.png'), pngHeader(512));
+  const skill = join(dir, 'skills', 'open-artifacts');
+  mkdirSync(join(skill, 'scripts'), { recursive: true });
+  writeFileSync(join(skill, 'SKILL.md'), doubaoSkillFile({ body: '# Make an artifact\n\nThe light skill.\n', version }));
+  writeFileSync(join(skill, 'scripts', 'open-artifacts.mjs'), '// the launcher\n');
+}
+
+/** A runtime (skill) folder carrying plugin version `version`, with every wrapper (Doubao Work's too) and marketplace file. */
 export function fakeRuntime(dir: string, version: string): string {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'SKILL.md'), '---\nname: open-artifacts\n---\n\nThe skill.\n');
@@ -65,6 +96,7 @@ export function fakeRuntime(dir: string, version: string): string {
     } else manifestAt(join(plugins, wrapper), manifest, 'open-artifacts', version);
     writeFileSync(join(plugins, wrapper, 'README.md'), `${wrapper}\n`);
   }
+  fakeDoubaoPlugin(join(plugins, 'doubao'), version);
   for (const [file, make] of Object.entries(MARKETPLACES)) writeJsonAt(join(plugins, 'marketplace', file), make(file));
   return dir;
 }

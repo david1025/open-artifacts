@@ -252,11 +252,12 @@ page shows and does is the carried command line's `open-artifacts agents … --j
   update), the engine's notes, one main button
   (the first action offered: Install, Update, Migrate, Repair, Steps…; never one that removes; Update and Migrate in
   the orange of their badge, so they are told from Install's blue) and a ⋯ menu with the
-  rest and Show in Finder. Hermes, Devin, Pi, OMP, DeepSeek Harness and Orca install with one click like the others;
-  their ⋯ menu also has Steps… (the main button only when their command line is not found), and ZCode, which installs
-  its plugin only in its own store, has Steps… alone: a dialog with the numbered steps, their commands to copy and
-  folders to show; for Hermes, Devin and ZCode it also has Prepare the Folder, which puts the plugin folder in Open
-  Artifacts' managed folder (the result and its next step show in the dialog, and the steps are read again). When Orca
+  rest and Show in Finder. Hermes, Devin, WorkBuddy, Pi, OMP, DeepSeek Harness and Orca install with one click like the others;
+  their ⋯ menu also has Steps… (the main button only when their command line is not found), and ZCode and Doubao
+  Work, which install their plugin only in the app (Doubao Work by uploading a ZIP), have Steps… alone: a dialog with
+  the numbered steps, their commands to copy and folders to show; for Hermes, Devin, WorkBuddy, ZCode and Doubao Work it also has
+  Prepare the Folder, which puts the plugin folder (for Doubao Work, Prepare the ZIP: the ZIP to upload) in Open Artifacts' managed
+  folder (the result and its next step show in the dialog, and the steps are read again). When Orca
   asks to approve what the plugin may do, the page asks you with what it may do and the fingerprint, and Approve runs
   it again with `--approve`; an app that must be signed in or running first says so under its row. The apps not found are folded under "Not detected",
   each with a link to its setup page. Re-detect reads the list again; so does opening the page, the window coming

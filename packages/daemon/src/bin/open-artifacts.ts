@@ -141,9 +141,10 @@ open-artifacts agents install | update | uninstall | migrate | repair | remove-l
                                                      asked you to approve (Orca prints the fingerprint)
 open-artifacts agents prepare <app> [--restart-daemon] [--json]
                                                      make the plugin folder that hermes, devin or zcode is given to
-                                                     install by hand (see agents guide <app>)
+                                                     install by hand, or the ZIP doubao is given to upload (see agents
+                                                     guide <app>)
 open-artifacts agents update --all [--restart-daemon] [--json]   update every outdated plugin
-open-artifacts agents guide <app> [--json]            the steps to do it by hand (for zcode, the only way)
+open-artifacts agents guide <app> [--json]            the steps to do it by hand (for zcode and doubao, the only way)
 open-artifacts agents skill list [--json]             the copies of the skill, the folders it can go to, an MCP server entry
 open-artifacts agents skill install (--global [--dir <dir>] | --project <dir> [--subdir <dir>] [--link <dir>]... [--light]) [--json]
                                                      a whole copy, global or in a project; --light: in a project only a
@@ -237,18 +238,21 @@ function sessionFromEnv(harness: string): string | undefined {
   return process.env.OPEN_ARTIFACTS_SESSION ?? (variable ? process.env[variable] : undefined);
 }
 
-/** Who this command runs for: `--session`, `OPEN_ARTIFACTS_SESSION`, or the harness's own variable. */
+/**
+ * Who this command runs for: `--session`, `OPEN_ARTIFACTS_SESSION`, or the harness's own variable; its workspace is
+ * `--workspace`, else this process's folder unless that is a plugin's own ({@link ownWorkspace}).
+ */
 function caller(): SessionRef {
   const harness = flag('harness') ?? process.env.OPEN_ARTIFACTS_HARNESS ?? 'cli';
   const session = flag('session') ?? sessionFromEnv(harness) ?? null;
-  return { harness, session, workspace: flag('workspace') ?? process.cwd() };
+  return { harness, session, workspace: flag('workspace') ?? ownWorkspace() };
 }
 
-/** This process's ancestors' pids (a hook's parent may be a shell the harness started). */
 /**
  * This process's folder as the caller's workspace, unless it is a plugin's own folder: agent apps (Codex, Antigravity)
- * start a plugin's MCP server and hooks there, and what is made must not land in the plugin. The skill's launcher
- * names its plugin (`OPEN_ARTIFACTS_PLUGIN_DIR`); the apps name theirs too.
+ * start a plugin's MCP server and hooks there, an agent may run the command line from a skill's folder (Doubao Work's
+ * plugin is only a skill), and what is made must not land in the plugin. The skill's launcher names its plugin
+ * (`OPEN_ARTIFACTS_PLUGIN_DIR`; Doubao's launcher, its skill folder); the apps name theirs too.
  */
 function ownWorkspace(): string | null {
   const real = (dir: string): string => {
@@ -269,6 +273,7 @@ function ownWorkspace(): string | null {
     : process.cwd();
 }
 
+/** This process's ancestors' pids (a hook's parent may be a shell the harness started). */
 function ancestors(start = process.ppid, depth = 4): number[] {
   const pids: number[] = [];
   let pid = start;

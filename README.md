@@ -89,7 +89,9 @@ open-artifacts agents install claude-code
 
 Orca asks once what the plugin may do: Desktop asks you, and the command line says to run it again with
 `--approve <fingerprint>`. ZCode installs its plugin only in its own plugin store: `open-artifacts agents guide zcode`
-prints the steps, and `open-artifacts agents prepare zcode` prepares the folder they use. The table below is the other way, from each plugin's
+prints the steps, and `open-artifacts agents prepare zcode` prepares the folder they use. Doubao Work takes only a ZIP
+uploaded in the app: `open-artifacts agents guide doubao` prints the steps, and `open-artifacts agents prepare doubao`
+writes the ZIP. The table below is the other way, from each plugin's
 own repository with the app's own commands. Keep to one way per computer;
 [Install and upgrade](plugins/README.md#install-and-upgrade) has the details, including what happens when you switch.
 
@@ -105,6 +107,7 @@ own repository with the app's own commands. Keep to one way per computer;
 | [ZCode](plugins/zcode/README.md) | Clone `https://github.com/openartifactsai/open-artifacts-zcode` to a permanent location, add that folder as a plugin marketplace in Plugin Marketplace, then install **Open Artifacts** from the listing. |
 | [Devin](plugins/devin/README.md) (CLI, Devin Desktop) | Run `devin plugins install openartifactsai/open-artifacts-devin`, then start a new session. |
 | [WorkBuddy](plugins/workbuddy/README.md) (WorkBuddy AI desktop app) | In WorkBuddy, add `openartifactsai/open-artifacts-workbuddy` as a plugin marketplace (or the extracted `open-artifacts-plugins` folder), install **Open Artifacts** from it, then start a new task. |
+| [Doubao Work](plugins/doubao/README.md) (豆包工作) | Download `open-artifacts-doubao.zip` from a release's **Assets**. In Doubao Work open 「插件 · 技能」 (Plugins · Skills), the 「插件」 tab, 「+ 添加」 (Add), 「上传插件」 (Upload plugin), and choose it. In a 「本地电脑」 (Local computer) task, ask for it by name (「用 Open Artifacts 做……」) or pick it under 「技能」 (Skills); a plain request goes to Doubao's own skills. The first use downloads the runtime (about 26 MB). |
 | [Orca](plugins/orca/README.md) (1.4.276+) | Alongside your agents' own plugins: run `orca plugin install https://github.com/openartifactsai/open-artifacts-orca`, then run it again with the `--approve <fingerprint>` it prints to approve the access it lists. |
 | [ChatGPT on the web](plugins/chatgpt/README.md) | Run the prebuilt connector from the extracted `chatgpt/` folder and connect it over HTTPS. |
 | [DeepSeek Harness](https://www.npmjs.com/package/dsh-open-artifacts) | In Plugins, choose **Add plugin** and enter `dsh-open-artifacts` as the npm package. In the CLI, run `dsh plugin --profile web add dsh-open-artifacts` for the web profile (without dsh installed, `npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-open-artifacts`; pnpm is needed). |
@@ -116,7 +119,8 @@ To upgrade, run your app's update command from the linked guide (`claude plugin 
 upgrade`, `copilot plugin update`, `devin plugins update`, `git pull` in a cloned folder): each release updates these
 repositories. If you installed with `open-artifacts agents install`, run `open-artifacts agents update --all` after
 updating Open Artifacts instead. If you installed from the ZIP or a source checkout, the guide's Upgrade section says
-how to switch to the repository, or how to replace the extracted folder with the new ZIP's.
+how to switch to the repository, or how to replace the extracted folder with the new ZIP's. In Doubao Work, upload the
+new release's `open-artifacts-doubao.zip`.
 
 Coming from Open Artifact (0.22 and earlier), whose plugins were named `open-artifact`: the old plugin keeps
 working, and its runtime keeps updating, until you switch. To switch, run `open-artifacts agents migrate <app>`, or
@@ -140,7 +144,8 @@ In a new session, try one of these prompts.
 ```
 
 The plugin adds the `Artifact`, `ArtifactData` and `ArtifactComments` MCP tools, the skill, and hooks that bring
-page comments back into the session. How each app gets comments back, and what was tested in each, is in
+page comments back into the session. Doubao Work's plugin is the skill alone: its agent runs the command line, and
+after you send comments you tell it to check them. How each app gets comments back, and what was tested in each, is in
 [plugins/README.md](plugins/README.md).
 
 In an app that shows [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps), the agent also gets a
@@ -247,7 +252,8 @@ JavaScript with type declarations), `@openartifactsai/cli` (the `open-artifacts`
    compare link at the bottom.
 3. Commit, then push a tag (`v0.9.0`). The [Publish to npm](.github/workflows/publish-npm.yml) workflow requires a
    changelog entry for the tag. It publishes new package versions through npm trusted publishing, attaches
-   `open-artifacts-plugins.zip` to the tag's GitHub release and uses the changelog entry as its release notes. It
+   `open-artifacts-plugins.zip` and the Doubao Work plugin, `open-artifacts-doubao.zip`, to the tag's GitHub release
+   and uses the changelog entry as its release notes. It
    then commits each plugin's build to the repository its app installs it from (`open-artifacts-claude-code`,
    `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy`, `-grok`, `-workbuddy`, `-orca`) and the skill to
    `open-artifacts-skills`, tagged with the version, so installed plugins update with their app's own command. The

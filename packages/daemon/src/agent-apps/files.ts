@@ -262,11 +262,14 @@ export function wrappersOf(ctx: AgentsContext): string | null {
  * Assembles a whole plugin at `dest` (which must not exist): the app's wrapper, then the runtime folder's skill
  * entries at `skillAt` (`skills/open-artifacts/`, or `.`: beside the wrapper's files, none of which they may replace).
  * The same, byte for byte, as `dist/plugins/<wrapper>/` of the build it came from.
+ * A wrapper that carries a skill of its own (`skills/open-artifacts/SKILL.md`: Doubao Work's light skill) is whole
+ * already: the skill is not added.
  */
 export async function assemblePlugin(ctx: AgentsContext, wrapper: string, dest: string, skillAt: string = PLUGIN_SKILL): Promise<void> {
   const wrappers = wrappersOf(ctx);
   if (!wrappers || !ctx.runtimeDir || !existsSync(join(wrappers, wrapper))) throw new Error(`no plugin files for ${wrapper} in ${wrappers ?? ctx.runtimeDir ?? 'this runtime'}`);
   await ctx.copyTree(join(wrappers, wrapper), dest);
+  if (existsSync(join(wrappers, wrapper, 'skills', PLUGIN_NAME, 'SKILL.md'))) return;
   const taken = SKILL_ENTRIES.find((entry) => present(join(dest, skillAt, entry)));
   if (taken) throw new Error(`the plugin files for ${wrapper} already have ${join(skillAt, taken)}, where the skill goes`);
   await copySkill(ctx, join(dest, skillAt));

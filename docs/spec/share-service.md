@@ -54,7 +54,9 @@ On the library event stream (the Shell and the home page; not adapters):
 | `{ type: "webshare/progress", id, progress }` | Each phase of an upload (`listing`, `uploading`, `committing`, `done`, `failed`) and as files are sent. |
 | `{ type: "webshare/account" }` | Signed in or out: read `webshare.account` again. |
 
-An artifact's view (`ArtifactView.webShare`) carries `{ url, updated_at, auto, allow_copy }` or `null`.
+An artifact's view (`ArtifactView.webShare`) carries `{ url, updated_at, auto, allow_copy }` or `null`. `url` is where a
+reader opens it: for a share with no page of its own (`visibility: "folder"`, whose own link answers 404), its address
+inside the first shared folder on this computer that takes it.
 
 ### What is kept
 
@@ -74,7 +76,7 @@ person's page for their shares, `<endpoint>/account` (**Manage all shares**).
 
 | Call | What |
 | --- | --- |
-| `GET /meta` | `protocol`, `viewers` (runtime versions), `types`, `limits` (`share_bytes`, `file_bytes`, `files`), `share_origin`, `terms_url`, `privacy_url`. |
+| `GET /meta` | `protocol`, `viewers` (runtime versions), `types`, `limits` (`share_bytes`, `file_bytes`, `files`), `share_origin`, `terms_url`, `privacy_url`. A revision is shown with the lowest viewer at least its runtime, else the newest; the client refuses only when `viewers` is empty, and the service answers `viewer_too_new` for a runtime it knows its viewers cannot show. |
 | `POST /device/start` | Device approval: `device_code`, `user_code`, `verification_uri(_complete)`, `expires_in`, `interval`. |
 | `POST /device/token` | Polled: `200` with the token, `428` pending, `410` expired, `403` denied. |
 | `GET /me`, `POST /device/revoke` | The account's limits and usage; sign this computer out. |

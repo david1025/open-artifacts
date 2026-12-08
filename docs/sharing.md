@@ -328,8 +328,8 @@ The first time, the command says what will be sent and what is left out, then as
 - **Left out:** the version history, the comments, the agent's channel (`_agent/`), every dot file (`.artifact.json`,
   `.gitignore`, …), and names the web cannot serve (a reserved folder such as `_share/`, two files that would have one
   address). The command counts and names them.
-- The size, against the service's limits; a type the service does not take, or a runtime newer than its viewers, is
-  refused before anything is sent.
+- The size, against the service's limits; a type the service does not take is refused before anything is sent. A
+  release newer than every viewer the service has is shown with its newest viewer, so a new release shares at once.
 
 `--yes` answers for you (the only way to share where there is no terminal to ask at). The upload shows its progress,
 and the command ends with the link.
@@ -388,7 +388,9 @@ own would end at the service if the folder were sent without it.
 
 An artifact that is in a library folder shared to a site is shared there with the folder. Its Share panel and
 `share <id> --status --site <site>` name the folders. Uploaded with its folder, it has **no page of its own**: its
-address is the one inside the first shared folder, and its own link answers 404.
+address is the one inside the first shared folder, and its own link answers 404. The library (deleting it warns that
+this address keeps working) and an agent's `delete` answer give that address too; `share list` prints
+`(in shared folders only)` in place of a link.
 
 On that site's card in the Share panel:
 

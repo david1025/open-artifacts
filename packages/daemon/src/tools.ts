@@ -406,6 +406,11 @@ export interface ToolsOptions {
   folderPathOf?: (id: string) => { id: string; path: string } | null;
   /** A new artifact was made (folders that follow its source file it or suggest it, `folder-shares.ts`). */
   created?: (record: ArtifactRecord) => void;
+  /**
+   * Where a reader opens the artifact's snapshot (`Shares.snapshotLink`): with no page of its own, its address inside a
+   * shared folder. Not given, or `null`: the share's own link.
+   */
+  snapshotLink?: (record: ArtifactRecord) => string | null;
   /** The daemon's library (home) page address, shown when `ShowArtifact` is launched with no `url` (e.g. sidebar entrypoint). */
   homeUrl?: () => string;
   /** Opens (resolves) the artifact's page, starting its type server when needed. */
@@ -721,12 +726,14 @@ export class Tools {
       case 'delete': {
         const record = this.o.store.require(args.url);
         this.allow(caller, 'remove', 'Artifact delete');
+        // Where it is read, found while the record is still there (a shared folder's address is found through it).
+        const link = record.share ? (this.o.snapshotLink?.(record) ?? record.share.url) : null;
         this.o.store.remove(record.id);
         // A share to the web is the person's: an agent's delete never stops it, and says that it stays live.
         const shared = record.share
-          ? ` It is still shared to the web at ${record.share.url}: anyone with that link can still open it. Tell the person; only they can stop it (on the share service's page for their shares, ${webShareAccountUrl(record.share.endpoint)}).`
+          ? ` It is still shared to the web at ${link}: anyone with that link can still open it. Tell the person; only they can stop it (on the share service's page for their shares, ${webShareAccountUrl(record.share.endpoint)}).`
           : '';
-        return { deleted: artifactUrl(record.id), note: `The record is gone; the folder ${record.root} stays.${shared}`, ...(record.share ? { web_share: record.share.url } : {}) };
+        return { deleted: artifactUrl(record.id), note: `The record is gone; the folder ${record.root} stays.${shared}`, ...(link ? { web_share: link } : {}) };
       }
       default:
         throw new OpenArtifactsError('invalid_argument', `Unknown action ${String(action)}.`);

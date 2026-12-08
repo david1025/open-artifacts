@@ -6,7 +6,7 @@
  *
  *   agents list --json                      AgentsReport
  *   agents install|update|… <app> --json    AgentsActionResult
- *   agents prepare <app> --json             AgentsActionResult (the plugin folder a guide app is given, in the managed folder)
+ *   agents prepare <app> --json             AgentsActionResult (the plugin folder, or ZIP, a guide app is given, in the managed folder)
  *   agents update --all --json              AgentsBatchResult
  *   agents guide <app> --json               AgentGuide
  *   agents skill list --json                AgentSkillsReport
@@ -218,6 +218,7 @@ export const AGENT_CODES = {
   'runtime-incomplete': 'This Open Artifacts has no plugin files to install from ({path}).',
   'detection-unknown': 'Whether {title} has the plugin cannot be read from its files: check in the app.',
   'detection-recorded': 'Shown as Open Artifacts installed it: whether {title} still has the plugin cannot be read from its files.',
+  'detection-other-system': 'Where {title} keeps its files on this system is not known, so it is not looked for here: check in the app whether it has the plugin.',
   // ---- next steps
   'claude-reload': 'In Claude Code, run /reload-plugins or start a new session.',
   'codex-restart': 'Restart Codex.',
@@ -240,6 +241,7 @@ export const AGENT_CODES = {
   'daemon-restarted': 'The Open Artifacts daemon was restarted; connected apps reconnect.',
   'install-global-first': 'The project copy runs the global copy at {path}.',
   'prepared-follow-guide': 'The plugin folder is ready at {path}: follow the steps ({command}).',
+  'prepared-zip-follow-guide': 'The plugin ZIP is ready at {path}: follow the steps ({command}).',
   // ---- guide steps
   'guide-use-install': 'Or let Open Artifacts do it: {command}',
   'guide-run': 'Run: {command}',
@@ -253,6 +255,7 @@ export const AGENT_CODES = {
   'guide-dev-link': 'This is a development link to {path}: build and update it there.',
   'guide-restart-app': 'Restart {title}.',
   'guide-prepare': 'Prepare the plugin folder: {command}',
+  'guide-prepare-zip': 'Make the plugin ZIP: {command}',
   'guide-devin-login': 'If Devin asks you to sign in, run: {command}',
   'guide-devin-trust': 'Devin lists what the plugin adds and asks you to trust it: confirm.',
   'guide-orca-add-plugin': 'In Orca, open Settings, then Plugins, add {source} and approve it.',
@@ -266,8 +269,15 @@ export const AGENT_CODES = {
   'guide-workbuddy-add-marketplace': 'In WorkBuddy, add the folder {path} as a plugin marketplace.',
   'guide-workbuddy-install': 'Install Open Artifacts from it, then start a new task.',
   'guide-workbuddy-cli': 'Or run the command line inside WorkBuddy in a terminal:',
+  'guide-doubao-upload': 'In Doubao Work, open 插件 · 技能 (Plugins · Skills) in the sidebar, the 插件 tab, then + 添加 (Add) at the top right → 上传插件 (Upload plugin), and choose {path}.',
+  'guide-doubao-update': 'To update it, upload {path} the same way: 插件 · 技能 (Plugins · Skills), the 插件 tab, + 添加 (Add) → 上传插件 (Upload plugin).',
+  'guide-doubao-use': 'Use it in a 本地电脑 (Local computer) task and name it, as in 「用 Open Artifacts 做一份幻灯片」 (make a deck with Open Artifacts), or pick Open Artifacts under 技能 (Skills) or after typing /: asked for a deck without its name, Doubao Work uses its own skills.',
+  'guide-doubao-runtime': 'The first use downloads the Open Artifacts runtime (about 26 MB), unless this computer has one already (Open Artifacts Desktop or another plugin brought it).',
+  'guide-doubao-comments': 'Comments sent from a page are read when you say 「看评论」 (read the comments) in that task: Open Artifacts cannot wake Doubao Work for them.',
+  'guide-doubao-remove': 'To remove it: in 插件 · 技能 (Plugins · Skills), the 插件 tab, open 管理 (Manage) and remove Open Artifacts.',
   // ---- step labels
   'step-assemble': 'Assemble the plugin folder.',
+  'step-zip': 'Zip the plugin.',
   'step-swap': 'Put the new plugin folder in place.',
   'step-marketplace-file': 'Write the marketplace file.',
   'step-marketplace-add': 'Register the marketplace with the app.',
