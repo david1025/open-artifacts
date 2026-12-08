@@ -31,9 +31,15 @@ import type { Log } from './types.ts';
  *   it was opened, and not while an action runs), and after every action (a read already under way is followed by
  *   another, so the list shows what the action did).
  * - What the page is sent is picked field by field from the command line's JSON.
+ * - An app given a ZIP to upload (Doubao Work): Download the ZIP runs `prepare` when it is offered, then copies the ZIP
+ *   into the downloads folder as `<name>-<version>.zip` (replacing one of that name) and shows it in the Finder; Copy
+ *   the prompt copies, in this app's words (`prompt`), the message its guide gives to paste into the app, which has the
+ *   app's own agent install the plugin. A sign-in its install asks for (`doubao_sign_in`) is opened from the result,
+ *   here, and only when its page is Doubao's (`https://open.doubao.com/…`).
  */
 import { randomUUID } from 'node:crypto';
-import { join, sep } from 'node:path';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { basename, join, sep } from 'node:path';
 import { AGENT_CODES, DEFAULT_PROJECT_DIR, errorArgs, MAX_PROJECT_LINKS, MCP_FORMATS, mcpText, projectDirOf, type McpFormat } from './agent-contract.ts';
 import { errorLine, jsonOf, runCli } from './service.ts';
 
@@ -80,6 +86,8 @@ export interface AgentAppView {
   /** The actions offered, the first the main one (`guide`: the Steps dialog). */
   actions: string[];
   notes: AgentNote[];
+  /** What `prepare` makes for it (a folder, or a ZIP to upload), as it is now; null: nothing. */
+  prepared: { path: string; state: 'missing' | 'current' | 'outdated' | 'newer' | 'broken'; version: string | null; zip: boolean } | null;
 }
 export interface SkillView {
   path: string;
@@ -193,6 +201,8 @@ export interface AgentsView {
   queue: AgentsQueue | null;
   /** The last queue's results, by id (in `results` while each is its folder's last). */
   batch: { kind: AgentsQueue['kind']; results: number[] } | null;
+  /** The ZIP each app was last given to upload, as saved in the downloads folder (Download the ZIP), by app id. */
+  zips: Record<string, string>;
 }
 /** What the page asks. */
 export type AgentsRequest =
@@ -207,17 +217,27 @@ export type AgentsRequest =
   | { act: 'reveal'; what: 'app'; id: string }
   | { act: 'reveal'; what: 'skill'; index: number; generation: number }
   | { act: 'reveal'; what: 'guide'; id: string; index: number }
+  /** The ZIP last saved for the app (Download the ZIP). */
+  | { act: 'reveal'; what: 'zip'; id: string }
+  /** Download the ZIP: `prepare` when it is offered, then the ZIP copied to the downloads folder and shown. */
+  | { act: 'zip'; id: string }
   /** `node`: the entry names Node by its full path (the one the list found). */
   | { act: 'copy'; what: 'mcp'; format?: McpFormat; node?: boolean }
   | { act: 'copy'; what: 'guide'; id: string; index: number }
   | { act: 'copy'; what: 'step'; result: number; index: number }
+  /** The message to paste into the app, which has its own agent install the plugin, in this app's words. */
+  | { act: 'copy'; what: 'prompt'; id: string }
   | { act: 'link'; to: 'node' }
-  | { act: 'link'; to: 'app'; id: string };
+  | { act: 'link'; to: 'app'; id: string }
+  /** The sign-in page the app's last result asks the person to open (`doubao_sign_in`). */
+  | { act: 'link'; to: 'sign-in'; id: string };
 export type AgentsAnswer =
   | { kind: 'done'; result: AgentResultView }
   | { kind: 'confirm'; confirm: AgentsConfirm }
   | { kind: 'guide'; guide: AgentGuideView }
   | { kind: 'batch'; results: AgentResultView[] }
+  /** The ZIP saved (`path`), and how `prepare` went when it ran first. */
+  | { kind: 'saved'; id: string; path: string; result: AgentResultView | null }
   | { kind: 'cancelled' }
   | { kind: 'ok' };
 
@@ -234,6 +254,10 @@ export interface AgentAppsOptions {
   reveal?: (path: string) => boolean;
   copy?: (text: string) => boolean;
   openExternal?: (url: string) => boolean;
+  /** The folder Download the ZIP saves into (the system's downloads folder; a test's own in test mode). */
+  downloads?: () => string;
+  /** The prompt of app `id`'s guide in this app's words, running `command` (null: the guide's English). */
+  prompt?: (id: string, command: string) => string | null;
   onChange?: (view: AgentsView) => void;
   log?: Log;
   now?: () => number;
@@ -265,6 +289,26 @@ export function noteOf(value: unknown): AgentNote | null {
   return code && CODE.test(code) ? { code, args: argsOf(note.args) } : null;
 }
 const notesOf = (value: unknown) => (Array.isArray(value) ? value.slice(0, 40).map(noteOf).filter((note): note is AgentNote => note !== null) : []);
+const PREPARED_STATES = ['missing', 'current', 'outdated', 'newer', 'broken'] as const;
+
+/** The only pages a sign-in an action asks for may open. */
+const SIGN_IN_HOST = 'open.doubao.com';
+
+/**
+ * The sign-in page a `doubao_sign_in` error names, read back from its English, when it is an `https://open.doubao.com/`
+ * page (nothing else is opened); and the code the page shows.
+ */
+export function signInOf(message: string): { url: string; code: string } | null {
+  const args = errorArgs(AGENT_CODES.doubao_sign_in, message);
+  if (!args?.url || !args.code || !/^[A-Za-z0-9-]{1,40}$/.test(args.code)) return null;
+  try {
+    const url = new URL(args.url);
+    if (url.protocol !== 'https:' || url.hostname !== SIGN_IN_HOST || url.port || url.username || url.password) return null;
+    return { url: url.href, code: args.code };
+  } catch {
+    return null;
+  }
+}
 
 export function appOf(value: unknown): AgentAppView | null {
   const app = objectOf(value);
@@ -292,7 +336,16 @@ export function appOf(value: unknown): AgentAppView | null {
     },
     actions: (Array.isArray(app.actions) ? app.actions : []).filter((a): a is string => typeof a === 'string' && ACTION.test(a)).slice(0, 12),
     notes: notesOf(app.notes),
+    prepared: preparedOf(app.prepared),
   };
+}
+
+function preparedOf(value: unknown): AgentAppView['prepared'] {
+  if (!value || typeof value !== 'object') return null;
+  const prepared = objectOf(value);
+  const path = str(prepared.path);
+  const state = pick(prepared.state, PREPARED_STATES);
+  return path && state ? { path, state, version: str(prepared.version, 64), zip: prepared.zip === true } : null;
 }
 
 export function skillOf(value: unknown): SkillView | null {
@@ -433,6 +486,8 @@ export class AgentApps {
   reveal: NonNullable<AgentAppsOptions['reveal']>;
   copy: NonNullable<AgentAppsOptions['copy']>;
   openExternal: NonNullable<AgentAppsOptions['openExternal']>;
+  downloads: NonNullable<AgentAppsOptions['downloads']>;
+  prompt: NonNullable<AgentAppsOptions['prompt']>;
   onChange: NonNullable<AgentAppsOptions['onChange']>;
   log: Log;
   now: () => number;
@@ -448,6 +503,8 @@ export class AgentApps {
   lastResult: number | null = null;
   resultCount = 0;
   guides = new Map<string, AgentGuideView>();
+  /** The ZIP last saved for each app (Download the ZIP). */
+  zips = new Map<string, string>();
   /** The questions asked, waiting for the person's yes, by ticket (the newest last). */
   pending = new Map<string, { job: Job; flags: Flags; reasons: AgentsConfirm['reasons'] }>();
   /** A read asked for while one was under way: it runs once that one is done. */
@@ -456,7 +513,22 @@ export class AgentApps {
   opened = false;
   closed = false;
   abort = new AbortController();
-  constructor({ runtimeDir, profile, env = process.env, cli = runCli, pick: pickFolder = async () => null, pickMany, reveal = () => false, copy = () => false, openExternal = () => false, onChange = () => {}, log = () => {}, now = Date.now }: AgentAppsOptions) {
+  constructor({
+    runtimeDir,
+    profile,
+    env = process.env,
+    cli = runCli,
+    pick: pickFolder = async () => null,
+    pickMany,
+    reveal = () => false,
+    copy = () => false,
+    openExternal = () => false,
+    downloads = () => join(env.HOME ?? '', 'Downloads'),
+    prompt = () => null,
+    onChange = () => {},
+    log = () => {},
+    now = Date.now,
+  }: AgentAppsOptions) {
     this.runtimeDir = runtimeDir;
     this.profile = profile;
     this.env = env;
@@ -466,6 +538,8 @@ export class AgentApps {
     this.reveal = reveal;
     this.copy = copy;
     this.openExternal = openExternal;
+    this.downloads = downloads;
+    this.prompt = prompt;
     this.onChange = onChange;
     this.log = log;
     this.now = now;
@@ -484,6 +558,7 @@ export class AgentApps {
       skillUpdates: skillUpdates(this.report),
       queue: this.queue,
       batch: this.batch,
+      zips: Object.fromEntries(this.zips),
     };
   }
 
@@ -816,6 +891,47 @@ export class AgentApps {
     return { kind: 'guide', guide };
   }
 
+  /**
+   * Download the ZIP: `prepare` first when it is offered (a ZIP missing, older or broken), then the ZIP copied into the
+   * downloads folder as `<name>-<version>.zip`, replacing one of that name, and shown in the Finder.
+   */
+  async zip(app: AgentAppView): Promise<AgentsAnswer> {
+    if (!app.app.found || !app.prepared?.zip) throw new AgentsRefusal('not-offered', `${app.title} is given no ZIP here`);
+    let result: AgentResultView | null = null;
+    if (app.actions.includes('prepare')) {
+      const answer = await this.start({ kind: 'app', app, action: 'prepare' }, NO_FLAGS);
+      if (answer.kind !== 'done' || !answer.result.ok) return answer;
+      result = answer.result;
+      // The person asked for the ZIP, not the folder: "Saved to …" says it, and the prepare's own note (the ZIP in the
+      // home, "follow the steps") would only add a second path, in the row and in the steps they are reading.
+      if (this.results.get(`app:${app.id}`)?.id === result.id) this.results.delete(`app:${app.id}`);
+    }
+    const prepared = this.report?.apps.find((a) => a.id === app.id)?.prepared ?? null;
+    const version = prepared?.version ?? '';
+    if (!prepared?.zip || prepared.state !== 'current' || !/^[\w.+-]{1,64}$/.test(version)) throw new AgentsRefusal('no-path', 'the ZIP is not there');
+    const folder = this.downloads();
+    const saved = join(folder, `${basename(prepared.path).replace(/\.zip$/i, '')}-${version}.zip`);
+    mkdirSync(folder, { recursive: true });
+    copyFileSync(prepared.path, saved);
+    this.zips.set(app.id, saved);
+    this.log(`agents: ${app.id}: the ZIP is saved to ${saved}`);
+    this.reveal(saved);
+    this.changed();
+    return { kind: 'saved', id: app.id, path: saved, result };
+  }
+
+  /** The prompt of an app's guide (its step `guide-<id>-prompt`), in this app's words when it has them. */
+  async promptOf(app: AgentAppView): Promise<string | null> {
+    let guide = this.guides.get(app.id);
+    if (!guide) {
+      const answer = await this.guide(app);
+      guide = answer.kind === 'guide' ? answer.guide : undefined;
+    }
+    const step = guide?.steps.find((s) => s.code === `guide-${app.id}-prompt`);
+    if (!step) return null;
+    return (step.args.command ? this.prompt(app.id, step.args.command) : null) ?? step.command;
+  }
+
   guideStep(id: unknown, index: unknown) {
     const step = typeof id === 'string' && Number.isInteger(index) ? this.guides.get(id)?.steps[index as number] : undefined;
     if (!step) throw new AgentsRefusal('unknown', 'no such step');
@@ -838,6 +954,8 @@ export class AgentApps {
         if (!app.actions.includes('guide')) throw new AgentsRefusal('not-offered', `${app.title} has no steps`);
         return this.guide(app);
       }
+      case 'zip':
+        return this.zip(this.app(request.id));
       case 'confirm': {
         const pending = typeof request.ticket === 'string' ? this.pending.get(request.ticket) : undefined;
         if (!pending) throw new AgentsRefusal('no-ticket', 'nothing is waiting for that answer');
@@ -903,7 +1021,9 @@ export class AgentApps {
               ? this.skill(request.index, request.generation).path
               : request.what === 'guide'
                 ? this.guideStep(request.id, request.index).path
-                : null;
+                : request.what === 'zip'
+                  ? (this.zips.get(this.app(request.id).id) ?? null)
+                  : null;
         if (!path) throw new AgentsRefusal('no-path', 'nothing to show');
         this.reveal(path);
         return { kind: 'ok' };
@@ -918,6 +1038,7 @@ export class AgentApps {
           text = mcp ? (format === 'json' && !node ? mcp.json : mcpText(format, node || mcp.command, mcp.args, process.platform === 'win32')) : null;
         }
         else if (request.what === 'guide') text = this.guideStep(request.id, request.index).command;
+        else if (request.what === 'prompt') text = await this.promptOf(this.app(request.id));
         else if (request.what === 'step') {
           const result = [...this.results.values()].find((r) => r.id === request.result);
           text = Number.isInteger(request.index) ? (result?.steps[request.index as number]?.command ?? null) : null;
@@ -929,7 +1050,12 @@ export class AgentApps {
       case 'link': {
         if (request.to === 'node') this.openExternal(NODE_DOWNLOAD);
         else if (request.to === 'app') this.openExternal(`${DOCS}/${this.app(request.id).id}`);
-        else throw new AgentsRefusal('unknown', 'not a link');
+        else if (request.to === 'sign-in') {
+          const error = this.results.get(`app:${this.app(request.id).id}`)?.error;
+          const signIn = error?.code === 'doubao_sign_in' ? signInOf(error.message) : null;
+          if (!signIn) throw new AgentsRefusal('no-path', 'no sign-in page to open');
+          this.openExternal(signIn.url);
+        } else throw new AgentsRefusal('unknown', 'not a link');
         return { kind: 'ok' };
       }
       default:

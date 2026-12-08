@@ -673,13 +673,17 @@ function doubaoSkill(w: World, profile: string, version: string | null): string 
 test('doubao: found by DoubaoWork.app or its folder on macOS; the plugin is the skill Doubao copied, at its generated-by version', async () => {
   const w = world();
   const absent = await statusOf(w, 'doubao', onMac(w));
-  assert.deepEqual([absent.app.found, absent.method, absent.plugin.state], [false, 'guide', 'absent']);
+  assert.deepEqual([absent.app.found, absent.method, absent.plugin.state], [false, 'cli', 'absent']);
   assert.deepEqual(absent.actions, ['guide'], 'not here: only its steps');
-  assert.deepEqual(codes(absent), ['guide-only']);
+  assert.deepEqual(codes(absent), ['app-not-found']);
 
+  // Found, but no dbx (nor npx) here: the steps by hand and the ZIP.
   const bundle = await statusOf(w, 'doubao', onMac(w, true));
-  assert.deepEqual([bundle.app.by, bundle.app.bundle], ['bundle', '/Applications/DoubaoWork.app']);
+  assert.deepEqual([bundle.app.by, bundle.app.bundle, bundle.app.cli], ['bundle', '/Applications/DoubaoWork.app', null]);
   assert.deepEqual(bundle.actions, ['guide', 'prepare']);
+  assert.deepEqual(codes(bundle), ['cli-not-found']);
+  assert.deepEqual(bundle.notes[0]!.args, { program: 'dbx' });
+  assert.deepEqual(bundle.prepared, { path: join(w.market, 'doubao', DOUBAO_ZIP), state: 'missing', version: null, zip: true });
   mkdirSync(doubaoConfig(w), { recursive: true });
   // Doubao's other folders are not the plugin: a skill of another name, sessions, a file at the top.
   mkdirSync(join(doubaoConfig(w), 'Default', '.doubaowork', 'agent_mode', 'workspace', '.user_skills', 'oa-probe'), { recursive: true });
@@ -690,8 +694,8 @@ test('doubao: found by DoubaoWork.app or its folder on macOS; the plugin is the 
   const skill = doubaoSkill(w, 'Default', '0.25.0');
   const current = await statusOf(w, 'doubao', onMac(w));
   assert.deepEqual(current.plugin, { state: 'current', version: '0.25.0', path: skill, source: 'copy', legacy: null });
-  assert.deepEqual(codes(current), ['guide-only'], 'nothing here replaces it: no note says so');
-  assert.deepEqual(current.actions, ['guide'], 'installed at this version: no ZIP to make');
+  assert.deepEqual(codes(current), ['cli-not-found'], 'nothing here replaces it: no note says so');
+  assert.deepEqual(current.actions, ['guide', 'prepare'], 'installed at this version, and still a ZIP to make: it is only something to upload');
 
   const newer = onMac(w, false, w.withVersion('0.26.0'));
   const outdated = await statusOf(w, 'doubao', newer);
@@ -715,8 +719,8 @@ test('doubao: found by DoubaoWork.app or its folder on macOS; the plugin is the 
   // Elsewhere, where Doubao Work keeps its files is not known: it is not looked for, and the note says so.
   for (const platform of ['win32', 'linux'] as const) {
     const there = await statusOf(w, 'doubao', { ...w.ctx, platform });
-    assert.deepEqual([there.app.found, there.plugin.state], [false, 'absent'], platform);
-    assert.deepEqual(codes(there), ['detection-other-system', 'guide-only'], platform);
+    assert.deepEqual([there.app.found, there.plugin.state, there.actions], [false, 'absent', ['guide']], platform);
+    assert.deepEqual(codes(there), ['detection-other-system'], platform);
     assert.match(agentText(there.notes[0]!), /^Where Doubao Work keeps its files on this system is not known/);
   }
 });
@@ -773,27 +777,29 @@ test('doubao: a plugin Doubao would refuse is not zipped, and nothing is left', 
   assert.equal(readLedger(ctx).apps.doubao, undefined);
 });
 
-test('doubao: the guide: make the ZIP and upload it, then use it; once installed, update and remove', async () => {
+test('doubao: the guide: a prompt for its agent, make the ZIP and upload it, then use it; once installed, update and remove', async () => {
   const w = world();
   const ctx = onMac(w, true);
   const zip = join(w.market, 'doubao', DOUBAO_ZIP);
   const first = await guideFor(ctx, 'doubao');
-  assert.deepEqual(stepCodes(first), ['guide-prepare-zip', 'guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
-  assert.deepEqual(first.steps[0], { code: 'guide-prepare-zip', args: { command: 'open-artifacts agents prepare doubao' }, command: 'open-artifacts agents prepare doubao', path: zip });
-  assert.deepEqual(first.steps[1], { code: 'guide-doubao-upload', args: { path: zip }, path: zip });
-  assert.equal(agentText(first.steps[1]!), `In Doubao Work, open 插件 · 技能 (Plugins · Skills) in the sidebar, the 插件 tab, then + 添加 (Add) at the top right → 上传插件 (Upload plugin), and choose ${zip}.`);
-  assert.match(agentText(first.steps[3]!), /about 26 MB/);
-  assert.match(agentText(first.steps[4]!), /「看评论」/);
+  assert.deepEqual(stepCodes(first), ['guide-doubao-prompt', 'guide-prepare-zip', 'guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
+  assert.deepEqual(first.steps[1], { code: 'guide-prepare-zip', args: { command: 'open-artifacts agents prepare doubao' }, command: 'open-artifacts agents prepare doubao', path: zip });
+  assert.deepEqual(first.steps[2], { code: 'guide-doubao-upload', args: { path: zip }, path: zip });
+  assert.equal(agentText(first.steps[2]!), `In Doubao Work, open 插件 · 技能 (Plugins · Skills) in the sidebar, the 插件 tab, then + 添加 (Add) at the top right → 上传插件 (Upload plugin), and choose ${zip}.`);
+  assert.match(agentText(first.steps[4]!), /about 26 MB/);
+  assert.match(agentText(first.steps[5]!), /「看评论」/);
 
   await runAgentAction(ctx, 'doubao', 'prepare');
-  assert.deepEqual(stepCodes(await guideFor(ctx, 'doubao')), ['guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
+  assert.deepEqual(stepCodes(await guideFor(ctx, 'doubao')), ['guide-doubao-prompt', 'guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
 
   doubaoSkill(w, 'Default', '0.25.0');
-  assert.deepEqual(stepCodes(await guideFor(ctx, 'doubao')), ['guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
+  assert.deepEqual(stepCodes(await guideFor(ctx, 'doubao')), ['guide-doubao-prompt', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
   const newer = onMac(w, true, w.withVersion('0.26.0'));
   const update = await guideFor(newer, 'doubao');
-  assert.deepEqual(stepCodes(update), ['guide-prepare-zip', 'guide-doubao-update', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
-  assert.equal(update.steps[1]!.path, zip);
+  assert.deepEqual(stepCodes(update), ['guide-doubao-prompt', 'guide-prepare-zip', 'guide-doubao-update', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
+  assert.equal(update.steps[2]!.path, zip);
+  // Elsewhere, only the steps by hand (Doubao Work is looked for on macOS only).
+  assert.ok(!stepCodes(await guideFor({ ...w.ctx, platform: 'linux' }, 'doubao')).includes('guide-doubao-prompt'));
 });
 
 // ---- the list
@@ -816,7 +822,7 @@ test('the list carries all fourteen apps in order and reads only; the steps by h
     ['dsh', 'cli'],
     ['orca', 'cli'],
     ['zcode', 'guide'],
-    ['doubao', 'guide'],
+    ['doubao', 'cli'],
   ]);
   const actions = Object.fromEntries(report.apps.map((app) => [app.id, app.actions]));
   assert.deepEqual(actions.hermes, ['install', 'guide', 'prepare'], 'the main action is the install');
@@ -826,5 +832,5 @@ test('the list carries all fourteen apps in order and reads only; the steps by h
   assert.deepEqual(report.apps.filter((app) => app.actions.includes('prepare')).map((app) => app.id), ['hermes', 'devin']);
   assert.equal(existsSync(w.home), false, 'the Open Artifacts home is not made');
   assert.deepEqual(w.calls, []);
-  assert.deepEqual(report.apps.filter((app) => codes(app).includes('guide-only')).map((app) => app.id), ['zcode', 'doubao'], 'only ZCode and Doubao Work are set up by hand alone');
+  assert.deepEqual(report.apps.filter((app) => codes(app).includes('guide-only')).map((app) => app.id), ['zcode'], 'only ZCode is set up by hand alone');
 });

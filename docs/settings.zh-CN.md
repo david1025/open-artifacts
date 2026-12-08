@@ -121,7 +121,8 @@ daemon 往它的终端输入固定的一行，它的这一轮就开始了：
 
 主目录里还有 `agent-plugins/`，它不是设置：`open-artifacts agents install` 为各个 agent 应用组装的插件文件夹（按 marketplace
 的样子摆放，应用自己的命令从这里安装；Hermes 和 Devin 是交给应用的文件夹，由 `agents install` 生成、`agents update`
-替换；ZCode 是 `agents prepare` 准备的文件夹；豆包工作是它写出的 ZIP，`agent-plugins/doubao/open-artifacts-doubao.zip`），以及 `agent-plugins/installs.json`，里面只记这条命令装过或准备过什么，
+替换；ZCode 是 `agents prepare` 准备的文件夹；豆包工作是它写出的 ZIP，`agent-plugins/doubao/open-artifacts-doubao.zip`，
+以及两次运行 `agents install doubao` 之间最多保留 10 分钟、只有你能读的 `agent-plugins/.doubao-sign-in.json`，用来完成豆包的登录），以及 `agent-plugins/installs.json`，里面只记这条命令装过或准备过什么，
 某个操作写它时会加锁（`installs.json.lock`）。别手动改，交给这条命令：见
 [安装与升级](../plugins/README.md#install-and-upgrade)。
 
@@ -226,8 +227,11 @@ open-artifacts config unset artifactsLocation [--local | --project]
 
 **Agent 插件**不是设置里的分区，而是单独的一页：点侧边栏作品库下面的那一行（有可更新的内容时带一个圆点），或者菜单里的
 **Agent 插件…**（macOS 在应用菜单里，Windows 在**文件**菜单里）就能打开。它列出这台电脑上找到的 agent 应用，以及每个应用里 Open Artifacts 插件的版本，点一下就能安装、
-更新或移除（应用有自己的命令行时用它的命令行）；ZCode 和豆包工作的插件只能在应用里面装，所以给的是手动步骤
-（与 [`open-artifacts agents`](../plugins/README.md#install-and-upgrade) 相同）。Orca 请你批准插件可以做的事时，页面会列出
+更新或移除（应用有自己的命令行时用它的命令行）；ZCode 的插件只能在应用里面装，所以给的是手动步骤
+（与 [`open-artifacts agents`](../plugins/README.md#install-and-upgrade) 相同）。豆包工作的插件在找得到豆包的开发者命令行（`dbx`）时用它上传：
+第一次会在那一行显示验证码和 **打开登录页**，在那里同意授权后再点一次 **安装**（或 **升级**）。它的 **查看步骤** 里有 **下载 ZIP 包**，
+把插件 ZIP 存到「下载」文件夹，文件名是 `open-artifacts-doubao-<版本>.zip`，并显示出来；还有 **复制提示词**，按这个应用的语言给出一段话，
+贴进「本地电脑」任务，让豆包的 agent 自己安装。Orca 请你批准插件可以做的事时，页面会列出
 这些事来问你，点**批准**才继续。**给其他 Agent 的 Skill** 下面列出每个全局
 Skill 文件夹（装没装都列）和每个装了 Skill 的项目，各自显示版本，可以安装、升级或卸载；**添加项目…** 一次给多个项目各装一份完整的 Skill
 （默认装在 `.agents/skills`，再从 `.claude/skills` 以及你勾选或添加的其他文件夹放一个指向它的链接），**全部升级** 把所有

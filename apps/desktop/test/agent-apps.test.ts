@@ -6,16 +6,18 @@ import type { CliOptions, CliResult } from '../src/service.ts';
  * again, results kept per app, the notice's count, the test-mode environment; the skill's places and copies, several
  * projects and Update All as a queue (a failure does not stop it; a copy the daemon runs from is asked about once); a
  * project's skills folder and the folders linked to it, checked; the row each result is said under; the MCP entry in
- * each format.
+ * each format; Doubao Work's ZIP downloaded (made first when needed) into the downloads folder and shown, its prompt
+ * copied in this app's words, and the sign-in page its install asks for opened only when it is Doubao's.
  * Then the words: every code of the engine's has this app's words in both languages, with the same arguments.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { describe, it } from 'node:test';
-import { AGENT_CODES, errorArgs, mcpText, projectDirOf } from '../src/agent-contract.ts';
-import { AgentApps, agentsEnv, noticeDue, reportOf, skillUpdates, updatable, type AgentsAnswer, type AgentsReportView } from '../src/agent-apps.ts';
-import { APP_WORDS } from '../renderer/src/words.ts';
+import { AGENT_CODES, DOUBAO_PROMPT, errorArgs, mcpText, projectDirOf } from '../src/agent-contract.ts';
+import { AgentApps, agentsEnv, noticeDue, reportOf, signInOf, skillUpdates, updatable, type AgentAppsOptions, type AgentsAnswer, type AgentsReportView } from '../src/agent-apps.ts';
+import { APP_WORDS, wordsFor } from '../renderer/src/words.ts';
 import { APP } from './lib/env.ts';
 
 const HOME = '/test-home';
@@ -68,7 +70,7 @@ const LIST = {
 const ok = (value: unknown): CliResult => ({ code: 0, stdout: JSON.stringify(value), stderr: '' });
 
 /** An AgentApps over a fake command line: `answer(args)` answers each run but the list's. */
-function fake(answer: (args: string[]) => CliResult | Promise<CliResult> = () => ok({ ok: true, steps: [] }), list: unknown = LIST) {
+function fake(answer: (args: string[]) => CliResult | Promise<CliResult> = () => ok({ ok: true, steps: [] }), list: unknown = LIST, options: Partial<AgentAppsOptions> = {}) {
   const calls: CliOptions[] = [];
   const shown: { reveal: string[]; copy: string[]; links: string[]; picks: string[] } = { reveal: [], copy: [], links: [], picks: [] };
   let folder: string | null = '/projects/ferry';
@@ -89,6 +91,7 @@ function fake(answer: (args: string[]) => CliResult | Promise<CliResult> = () =>
     copy: (text) => !!shown.copy.push(text),
     openExternal: (url) => !!shown.links.push(url),
     now: () => now,
+    ...options,
   });
   return {
     agents,
@@ -686,6 +689,163 @@ describe('Agent plugins, as the main process keeps them', () => {
     assert.deepEqual(errorArgs(AGENT_CODES.needs_replace, `${AGENT_CODES.needs_replace.replace('{path}', '/a b/c.d')} Fix: something`), { path: '/a b/c.d' });
     assert.equal(errorArgs(AGENT_CODES.needs_replace, 'Something else'), null);
     assert.deepEqual(errorArgs('No {thing} here.', 'No [x](y) here.'), { thing: '[x](y)' });
+    // A sentence that ends with an argument gives it the rest.
+    assert.deepEqual(errorArgs(AGENT_CODES.doubao_refused, 'Doubao did not take the plugin: 保存个人插件 个人插件包未通过平台检查。 - a: b.'), { detail: '保存个人插件 个人插件包未通过平台检查。 - a: b.' });
+  });
+});
+
+describe('Agent plugins: Doubao Work’s ZIP, prompt and sign-in', () => {
+  const ZIP_NAME = 'open-artifacts-doubao.zip';
+  const PAGE = 'https://open.doubao.com/apps-plugin/oauth/device?user_code=ABCD-EFGH';
+  const signInMessage = (url: string, code = 'ABCD-EFGH') => AGENT_CODES.doubao_sign_in.replace('{url}', url).replace('{code}', code);
+  const PROMPT_COMMAND = 'node "/runtime/scripts/open-artifacts.mjs" agents install doubao';
+  const GUIDE = {
+    steps: [
+      { code: 'guide-use-install', args: { command: 'open-artifacts agents install doubao' }, command: 'open-artifacts agents install doubao' },
+      { code: 'guide-doubao-prompt', args: { command: PROMPT_COMMAND }, command: DOUBAO_PROMPT.replace('{command}', PROMPT_COMMAND) },
+      { code: 'guide-doubao-use', args: {} },
+    ],
+  };
+  /** A world with Doubao Work found, its ZIP at `<market>/doubao/` (`state`), and a downloads folder of its own. */
+  function doubaoWorld(state: 'missing' | 'current' | 'outdated', options: { prepare?: 'ok' | 'fails'; prompt?: AgentAppsOptions['prompt'] } = {}) {
+    const root = mkdtempSync(join(tmpdir(), 'oa-desktop-doubao-'));
+    const market = join(root, 'agent-plugins', 'doubao');
+    const zip = join(market, ZIP_NAME);
+    const downloads = join(root, 'Downloads');
+    mkdirSync(market, { recursive: true });
+    if (state !== 'missing') writeFileSync(zip, `zip ${state === 'current' ? '0.26.0' : '0.25.0'}`);
+    const doubao: ReturnType<typeof app> & { prepared: { path: string; state: string; version: string | null; zip: boolean } } = {
+      ...app('doubao', 'Doubao Work', 'absent', state === 'current' ? ['install', 'guide'] : ['install', 'guide', 'prepare'], [], { method: 'cli' }),
+      prepared: { path: zip, state, version: state === 'missing' ? null : state === 'current' ? '0.26.0' : '0.25.0', zip: true },
+    };
+    const list = { ...LIST, version: '0.26.0', apps: [doubao, app('cursor', 'Cursor', 'absent', ['install'])] };
+    const world = fake(
+      (args) => {
+        if (args[1] === 'guide') return ok(GUIDE);
+        if (args[1] === 'prepare') {
+          if (options.prepare === 'fails') return { code: 1, stdout: JSON.stringify({ ok: false, error: { code: 'step_failed', message: 'A step failed: Zip the plugin. (x).' }, steps: [{ label: 'step-zip', command: null, code: null, tail: 'x' }] }), stderr: '' };
+          writeFileSync(zip, 'zip 0.26.0');
+          doubao.actions = ['install', 'guide'];
+          doubao.prepared = { path: zip, state: 'current', version: '0.26.0', zip: true };
+          return ok({ ok: true, steps: [{ label: 'step-zip', command: null, code: 0, tail: '' }], next: [], app: doubao });
+        }
+        if (args[1] === 'install') return { code: 1, stdout: JSON.stringify({ ok: false, error: { code: 'doubao_sign_in', message: signInMessage(PAGE) }, steps: [], app: doubao }), stderr: '' };
+        return ok({ ok: true, steps: [] });
+      },
+      list,
+      { downloads: () => downloads, ...(options.prompt ? { prompt: options.prompt } : {}) },
+    );
+    return { ...world, root, zip, downloads, done: () => rmSync(root, { recursive: true, force: true }) };
+  }
+
+  it('Download the ZIP makes it first when it is not there, saves it into the downloads folder by its version, and shows it', async () => {
+    const w = doubaoWorld('missing');
+    try {
+      const view = await w.agents.open();
+      assert.deepEqual(view.report?.apps[0]?.prepared, { path: w.zip, state: 'missing', version: null, zip: true });
+      const answer = await w.agents.do({ act: 'zip', id: 'doubao' });
+      assert.equal(answer.kind, 'saved', JSON.stringify(answer));
+      if (answer.kind !== 'saved') return;
+      const saved = join(w.downloads, 'open-artifacts-doubao-0.26.0.zip');
+      assert.equal(answer.path, saved);
+      assert.equal(answer.result?.action, 'prepare');
+      assert.equal(readFileSync(saved, 'utf8'), 'zip 0.26.0');
+      assert.deepEqual(w.actions(), ['agents prepare doubao --json']);
+      assert.deepEqual(w.shown.reveal, [saved]);
+      assert.deepEqual(w.agents.view().zips, { doubao: saved });
+      // "Saved to …" is the answer: the prepare's own note is not left on the row or in the steps.
+      assert.deepEqual(w.agents.view().results.filter((r) => r.subject === 'doubao' || r.action === 'prepare'), []);
+      // Again: the ZIP is there at this version, so it is only copied, over the one of that name.
+      writeFileSync(saved, 'older');
+      assert.equal((await w.agents.do({ act: 'zip', id: 'doubao' })).kind, 'saved');
+      assert.equal(readFileSync(saved, 'utf8'), 'zip 0.26.0');
+      assert.deepEqual(w.actions(), ['agents prepare doubao --json']);
+      await w.agents.do({ act: 'reveal', what: 'zip', id: 'doubao' });
+      assert.deepEqual(w.shown.reveal, [saved, saved, saved]);
+      // An app given no ZIP has none to download, nor to show.
+      await assert.rejects(w.agents.do({ act: 'zip', id: 'cursor' }), { code: 'agents_not-offered' });
+      await assert.rejects(w.agents.do({ act: 'reveal', what: 'zip', id: 'cursor' }), { code: 'agents_no-path' });
+    } finally {
+      w.done();
+    }
+  });
+
+  it('Download the ZIP: an older one is made again first; a failed prepare saves nothing', async () => {
+    const older = doubaoWorld('outdated');
+    try {
+      await older.agents.open();
+      assert.equal((await older.agents.do({ act: 'zip', id: 'doubao' })).kind, 'saved');
+      assert.deepEqual(older.actions(), ['agents prepare doubao --json']);
+      assert.equal(readFileSync(join(older.downloads, 'open-artifacts-doubao-0.26.0.zip'), 'utf8'), 'zip 0.26.0');
+    } finally {
+      older.done();
+    }
+    const failing = doubaoWorld('missing', { prepare: 'fails' });
+    try {
+      await failing.agents.open();
+      const answer = await failing.agents.do({ act: 'zip', id: 'doubao' });
+      assert.equal(resultOf(answer).ok, false);
+      assert.deepEqual(failing.shown.reveal, []);
+      assert.deepEqual(failing.agents.view().zips, {});
+    } finally {
+      failing.done();
+    }
+  });
+
+  it('Copy the prompt copies the guide’s prompt in this app’s words, running the command it names', async () => {
+    for (const locale of ['zh', 'en'] as const) {
+      const t = wordsFor(locale);
+      const w = doubaoWorld('current', {
+        prompt: (id, command) => {
+          const key = `agents.prompt.${id}`;
+          const text = t(key, { command });
+          return text !== key ? text : null;
+        },
+      });
+      try {
+        await w.agents.open();
+        assert.equal((await w.agents.do({ act: 'copy', what: 'prompt', id: 'doubao' })).kind, 'ok');
+        assert.deepEqual(w.actions(), ['agents guide doubao --json'], 'the guide is read for it');
+        const [copied] = w.shown.copy;
+        assert.ok(copied?.includes(`\n\n${PROMPT_COMMAND}\n\n`), copied);
+        if (locale === 'zh') assert.match(copied!, /^请在这台电脑上安装或升级豆包工作的 Open Artifacts 插件。/);
+        else assert.equal(copied, DOUBAO_PROMPT.replace('{command}', PROMPT_COMMAND));
+      } finally {
+        w.done();
+      }
+    }
+    // With no words of this app's, the guide's English.
+    const plain = doubaoWorld('current');
+    try {
+      await plain.agents.open();
+      await plain.agents.do({ act: 'copy', what: 'prompt', id: 'doubao' });
+      assert.deepEqual(plain.shown.copy, [DOUBAO_PROMPT.replace('{command}', PROMPT_COMMAND)]);
+      await assert.rejects(plain.agents.do({ act: 'copy', what: 'prompt', id: 'cursor' }), { code: 'agents_no-path' });
+    } finally {
+      plain.done();
+    }
+    // This app's English is the engine's.
+    assert.equal((APP_WORDS.en as Record<string, string>)['agents.prompt.doubao'], DOUBAO_PROMPT);
+  });
+
+  it('the sign-in page an install asks for is opened from its result, and only when it is Doubao’s', async () => {
+    const w = doubaoWorld('current');
+    try {
+      await w.agents.open();
+      await assert.rejects(w.agents.do({ act: 'link', to: 'sign-in', id: 'doubao' }), { code: 'agents_no-path' }, 'no sign-in asked for yet');
+      const result = resultOf(await w.agents.do({ act: 'run', id: 'doubao', action: 'install' }));
+      assert.equal(result.error?.code, 'doubao_sign_in');
+      await w.agents.do({ act: 'link', to: 'sign-in', id: 'doubao' });
+      assert.deepEqual(w.shown.links, [PAGE]);
+    } finally {
+      w.done();
+    }
+    assert.deepEqual(signInOf(signInMessage(PAGE)), { url: PAGE, code: 'ABCD-EFGH' });
+    for (const url of ['http://open.doubao.com/device', 'https://open.doubao.com.example.net/device', 'https://example.com/?x=open.doubao.com', 'https://user@open.doubao.com/', 'https://open.doubao.com:8443/', 'javascript:alert(1)']) {
+      assert.equal(signInOf(signInMessage(url)), null, url);
+    }
+    assert.equal(signInOf(signInMessage(PAGE, 'not a code')), null);
+    assert.equal(signInOf('Something else'), null);
   });
 });
 

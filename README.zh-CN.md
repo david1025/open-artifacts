@@ -78,8 +78,8 @@ open-artifacts agents install claude-code
 
 Orca 第一次装会请你批准插件可以做的事：Desktop 会问你，命令行则提示你加上 `--approve <指纹>` 再运行一次。ZCode
 只能在它自己的插件市场里装：`open-artifacts agents guide zcode` 打印步骤，`open-artifacts agents prepare zcode`
-准备好步骤里要用的文件夹。豆包工作只收在应用里上传的 ZIP：`open-artifacts agents guide doubao` 打印步骤，
-`open-artifacts agents prepare doubao` 生成这个 ZIP。下表是另一种装法：从各插件自己的仓库安装，用应用自带的命令。一台电脑上请只用其中一种；
+准备好步骤里要用的文件夹。豆包工作用 `open-artifacts agents install doubao`：它通过豆包的开发者命令行上传插件，第一次要在豆包的页面上登录；
+`open-artifacts agents guide doubao` 还给出一段可以贴进豆包任务的提示词，以及手动上传 ZIP 的步骤。下表是另一种装法：从各插件自己的仓库安装，用应用自带的命令。一台电脑上请只用其中一种；
 换用另一种时会怎样，见[安装与升级](plugins/README.md#install-and-upgrade)。
 
 | Agent 应用 | 安装方法 |
@@ -94,7 +94,7 @@ Orca 第一次装会请你批准插件可以做的事：Desktop 会问你，命�
 | [ZCode](plugins/zcode/README.md) | 把 `https://github.com/openartifactsai/open-artifacts-zcode` 克隆到一个长期保留的位置，在插件市场里把这个文件夹添加为插件市场，再从列表安装 **Open Artifacts**。 |
 | [Devin](plugins/devin/README.md)（CLI、Devin Desktop） | 运行 `devin plugins install openartifactsai/open-artifacts-devin`，再开一个新会话。 |
 | [WorkBuddy](plugins/workbuddy/README.zh-CN.md)（WorkBuddy AI 桌面应用） | 在 WorkBuddy 里把 `openartifactsai/open-artifacts-workbuddy`（或解压出的 `open-artifacts-plugins` 文件夹）添加为插件市场，从中安装 **Open Artifacts**，再新建一个任务。 |
-| [豆包工作](plugins/doubao/README.zh-CN.md)（Doubao Work） | 从 Release 的 **Assets** 下载 `open-artifacts-doubao.zip`。在豆包工作里打开「插件 · 技能」，切到「插件」标签，点「+ 添加」→「上传插件」，选这个 ZIP。在「本地电脑」任务里点名使用（「用 Open Artifacts 做……」），或在「技能」里选它；不点名的话豆包会用自带的技能。第一次使用会下载运行时（约 26 MB）。 |
+| [豆包工作](plugins/doubao/README.zh-CN.md)（Doubao Work，macOS） | 运行 `npx -y @openartifactsai/cli@latest agents install doubao`（或在 Open Artifacts Desktop 的 **Agent 插件** 里点 **安装**；npm 镜像还没同步时，在 `-y` 后面加上 `--registry=https://registry.npmjs.org`）。第一次会打印登录链接：打开它，核对验证码并同意授权，再运行一次。然后新建一个「本地电脑」任务，点名使用（「用 Open Artifacts 做……」），或在「技能」里选它；不点名的话豆包会用自带的技能。手动安装：从 Release 的 **Assets** 下载 `open-artifacts-doubao.zip`，在「插件 · 技能」的「插件」标签点「+ 添加」→「上传插件」。第一次使用会下载运行时（约 26 MB）。 |
 | [Orca](plugins/orca/README.zh-CN.md)（1.4.276+） | 与各 agent 自己的插件一起用：运行 `orca plugin install https://github.com/openartifactsai/open-artifacts-orca`，核对它列出的权限后，带上它打印的 `--approve <fingerprint>` 再运行一次。 |
 | [网页版 ChatGPT](plugins/chatgpt/README.md) | 从解压出的 `chatgpt/` 运行预构建连接器，再通过 HTTPS 接入。 |
 | [DeepSeek Harness](https://www.npmjs.com/package/dsh-open-artifacts) | 在插件页面选择「添加插件」，输入 npm 包名 `dsh-open-artifacts`。CLI 的 web profile 可用 `dsh plugin --profile web add dsh-open-artifacts`（没装 dsh 的话用 `npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-open-artifacts`，需要 pnpm）。 |
@@ -105,7 +105,7 @@ Orca 第一次装会请你批准插件可以做的事：Desktop 会问你，命�
 升级时运行对应指南里的更新命令（`claude plugin update`、`codex plugin marketplace upgrade`、`copilot plugin update`、
 `devin plugins update`，克隆出的文件夹用 `git pull`）：每次发版都会更新这些仓库。如果是用 `open-artifacts agents install`
 装的，更新 Open Artifacts 之后运行 `open-artifacts agents update --all` 即可。原来从 ZIP 或源码仓库安装的，
-指南的升级一节写了怎么切换到仓库，或者怎么用新版 ZIP 替换解压目录。豆包工作里，上传新版本的 `open-artifacts-doubao.zip` 即可。
+指南的升级一节写了怎么切换到仓库，或者怎么用新版 ZIP 替换解压目录。豆包工作运行 `open-artifacts agents update doubao`（或再运行一次安装命令），或者上传新版本的 `open-artifacts-doubao.zip`。
 
 从 Open Artifact（0.22 及以前，插件名是 `open-artifact`）升级过来：换装之前，旧插件照常能用，它的运行时也照常自动更新。
 换装就是运行 `open-artifacts agents migrate <应用>`，或者卸载旧插件，再按上表安装 `open-artifacts`；细节见 [Switching from the `open-artifact` plugin](plugins/README.md#switching-from-the-open-artifact-plugin)，

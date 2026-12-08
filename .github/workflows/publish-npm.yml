@@ -4,8 +4,10 @@
 #
 # On a tag, CHANGELOG.md must have that version's entry (written from `node scripts/changelog.mjs`): the run stops
 # before publishing without one. The GitHub release gets those notes, a prebuilt plugin bundle and the Doubao Work
-# plugin's ZIP (open-artifacts-doubao.zip, uploaded after npm publish: its launcher downloads that version). The run then
-# commits each plugin's build to the repository its app installs it from, and the skill to the skills repository.
+# plugin's ZIP (open-artifacts-doubao.zip, uploaded after npm publish: its launcher downloads that version). After
+# Publish, npmmirror is asked to copy each package now (best effort: `node scripts/publish-npm.mjs --sync-mirror`), so
+# `npx` on its registry finds the new version sooner. The run then commits each plugin's build to the repository its app
+# installs it from, and the skill to the skills repository.
 #
 # npm signs in by trusted publishing (OIDC): each package names this repository and this file as its trusted
 # publisher on npmjs.com (`npm trust github <package> --file publish-npm.yml --repo openartifactsai/open-artifacts --allow-publish`).
@@ -82,6 +84,14 @@ jobs:
         env:
           npm_config_loglevel: ${{ inputs.dry-run && 'verbose' || 'notice' }}
         run: node scripts/publish-npm.mjs ${{ inputs.dry-run && '--dry-run' || '' }}
+
+      # npmmirror (registry.npmmirror.com) copies npm on a schedule; asking now gets the new version to people who
+      # install from it sooner. Best effort: the script never fails, and the step may not either.
+      - name: Sync npmmirror
+        if: ${{ !inputs.dry-run }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/publish-npm.mjs --sync-mirror
 
       - name: GitHub release
         if: github.ref_type == 'tag' && !inputs.dry-run

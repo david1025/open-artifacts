@@ -32,8 +32,15 @@
 //      the skill at its root, no `skills/` folder), uninstall.
 //  (k) Doubao Work (macOS; elsewhere it is not looked for): found by its .app, `agents prepare doubao` writes
 //      <home>/agent-plugins/doubao/open-artifacts-doubao.zip alone (the built plugin zipped, small, no whole skill), the
-//      guide names it, and the skill Doubao copies from it (`.user_skills/open-artifacts/SKILL.md`) is the plugin,
-//      `current` at the built version (doctor reads the same), then `outdated`.
+//      guide names it and gives the prompt for Doubao's agent (the built entry, quoted), and the skill Doubao copies from
+//      it (`.user_skills/open-artifacts/SKILL.md`) is the plugin, `current` at the built version (doctor reads the same),
+//      then `outdated`. Then with a fake Doubao Dev CLI named by OPEN_ARTIFACTS_DBX_BIN (every other run of the suite
+//      names one that is not there, so no real npx runs dbx): install signed out begins a sign-in (the page and its code;
+//      the device code never printed), and once approved the next run completes it and uploads a new personal plugin
+//      (pending until Doubao's copy shows it); then from a ledger that knows nothing, inside a Doubao Work session
+//      (DOUBAO_OFFICE_AGENT_NAME, MCP_VM_CONVERSATION_ID), `update doubao` runs (the guard's one exception), finds the
+//      plugin by its display name and uploads its next version, while `install claude-code` and `prepare doubao` are
+//      refused there.
 //
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,6 +49,7 @@ import { after, before, describe, it } from 'node:test';
 import { doubaoZipBytes, doubaoZipProblems } from '../packages/daemon/src/doubao-package.ts';
 import { unpackEntrySync, zipEntries } from '../packages/server-sdk/src/zip.ts';
 import { run } from './lib/cli.mjs';
+import { approveDbxSignIn, readDbxState } from './lib/fake-agent-apps.mjs';
 import { removeTmp, repoRoot, tmpDir } from './lib/target.mjs';
 
 const T = { timeout: 180000 };
@@ -116,6 +124,8 @@ describe('open-artifacts agents', { skip }, () => {
       OPEN_ARTIFACTS_AGENTS_APP_DIRS: '',
       OPEN_ARTIFACTS_AGENTS_BIN_DIRS: '',
       OPEN_ARTIFACTS_RUNTIME_UPDATE: 'bundled',
+      // No dbx: the npx beside this node would run the real one (case k names a fake).
+      OPEN_ARTIFACTS_DBX_BIN: path.join(root, 'no-dbx'),
       FAKE_AGENT_LOG: log,
     };
   });
@@ -617,8 +627,8 @@ describe('open-artifacts agents', { skip }, () => {
     if (process.platform !== 'darwin') {
       // Where Doubao Work keeps its files elsewhere is not known: it is not looked for, and nothing is made.
       const app = appOf((await agents(['list', '--json'])).json, 'doubao');
-      assert.deepEqual([app.app.found, app.method, app.actions], [false, 'guide', ['guide']]);
-      assert.ok(app.notes.some(n => n.code === 'detection-other-system'));
+      assert.deepEqual([app.app.found, app.method, app.actions], [false, 'cli', ['guide']]);
+      assert.deepEqual(app.notes.map(n => n.code), ['detection-other-system']);
       assert.equal((await agents(['prepare', 'doubao', '--json'])).json.error.code, 'not_available');
       assert.equal(fs.existsSync(zip), false);
       return;
@@ -629,10 +639,17 @@ describe('open-artifacts agents', { skip }, () => {
     const withApp = { OPEN_ARTIFACTS_AGENTS_APP_DIRS: apps };
     const listed = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
     assert.deepEqual([listed.app.by, listed.app.bundle, listed.plugin.state, listed.actions], ['bundle', path.join(apps, 'DoubaoWork.app'), 'absent', ['guide', 'prepare']]);
+    assert.deepEqual(listed.notes.map(n => n.code), ['cli-not-found'], 'no dbx here');
     const guide = (await agents(['guide', 'doubao', '--json'], withApp)).json;
-    assert.deepEqual(guide.steps.map(s => s.code), ['guide-prepare-zip', 'guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
-    assert.deepEqual([guide.steps[0].command, guide.steps[0].path, guide.steps[1].path], ['open-artifacts agents prepare doubao', zip, zip]);
-    assert.match((await agents(['guide', 'doubao'], withApp)).stdout, /^2\. In Doubao Work, open 插件 · 技能 \(Plugins · Skills\) in the sidebar, .* and choose \S+open-artifacts-doubao\.zip\.$/m);
+    assert.deepEqual(guide.steps.map(s => s.code), ['guide-doubao-prompt', 'guide-prepare-zip', 'guide-doubao-upload', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments']);
+    assert.deepEqual([guide.steps[1].command, guide.steps[1].path, guide.steps[2].path], ['open-artifacts agents prepare doubao', zip, zip]);
+    // The prompt for Doubao's agent runs the built entry with the node of its task.
+    const entryCommand = `node "${CLI.replace(/(["$`\\])/g, '\\$1')}" agents install doubao`;
+    assert.deepEqual(guide.steps[0].args, { command: entryCommand });
+    assert.ok(guide.steps[0].command.includes(`\n\n${entryCommand}\n\n`), guide.steps[0].command);
+    const guideText = (await agents(['guide', 'doubao'], withApp)).stdout;
+    assert.match(guideText, /^3\. In Doubao Work, open 插件 · 技能 \(Plugins · Skills\) in the sidebar, .* and choose \S+open-artifacts-doubao\.zip\.$/m);
+    assert.ok(guideText.includes(`   ${entryCommand}`), 'the text prints the prompt under its sentence');
 
     const refused = await agents(['prepare', 'doubao'], { ...withApp, CLAUDECODE: '1' });
     assert.equal(refused.code, 1);
@@ -665,7 +682,7 @@ describe('open-artifacts agents', { skip }, () => {
     fs.writeFileSync(path.join(skillDir, 'SKILL.md'), skillText);
     const installed = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
     assert.deepEqual([installed.plugin.state, installed.plugin.version, installed.plugin.path, installed.actions], ['current', version, skillDir, ['guide']]);
-    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withApp)).json.steps.map(s => s.code), ['guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
+    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withApp)).json.steps.map(s => s.code), ['guide-doubao-prompt', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
     const doctor = await run(CLI, ['doctor', '--harness', 'doubao', '--json'], { cwd: root, env: { ...env, ...withApp }, timeout: 120000 });
     const finding = (doctor.json.findings ?? doctor.json.checks ?? []).find(f => f.id === 'harness-plugin');
     assert.equal(finding?.status, 'ok', doctor.stdout.slice(0, 600) + doctor.stderr);
@@ -675,6 +692,71 @@ describe('open-artifacts agents', { skip }, () => {
     fs.writeFileSync(path.join(skillDir, 'SKILL.md'), skillText.replace(/generated-by: open-artifacts \S+/, 'generated-by: open-artifacts 0.1.0'));
     const older = appOf((await agents(['list', '--json'], withApp)).json, 'doubao');
     assert.deepEqual([older.plugin.state, older.plugin.version, older.actions], ['outdated', '0.1.0', ['guide']]);
-    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withApp)).json.steps.map(s => s.code), ['guide-doubao-update', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
+    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withApp)).json.steps.map(s => s.code), ['guide-doubao-prompt', 'guide-doubao-update', 'guide-doubao-use', 'guide-doubao-runtime', 'guide-doubao-comments', 'guide-doubao-remove']);
+
+    // With Doubao's Dev CLI (a fake one): install and update upload the plugin as the person's own in Doubao.
+    fs.rmSync(skillDir, { recursive: true, force: true });
+    const dbxFile = path.join(root, 'dbx-bin', 'dbx');
+    fs.mkdirSync(path.dirname(dbxFile), { recursive: true });
+    fs.writeFileSync(dbxFile, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)} dbx "$@"\n`);
+    fs.chmodSync(dbxFile, 0o755);
+    const withDbx = { ...withApp, OPEN_ARTIFACTS_DBX_BIN: dbxFile };
+    const ready = appOf((await agents(['list', '--json'], withDbx)).json, 'doubao');
+    assert.deepEqual([ready.app.cli, ready.plugin.state, ready.actions], [dbxFile, 'absent', ['install', 'guide']]);
+    assert.deepEqual((await agents(['guide', 'doubao', '--json'], withDbx)).json.steps.slice(0, 2).map(s => s.code), ['guide-use-install', 'guide-doubao-prompt']);
+
+    // Signed out: a sign-in begins; the page and its code come back, the device code is saved, never printed.
+    clearCalls();
+    const begun = await agents(['install', 'doubao', '--json'], withDbx);
+    assert.equal(begun.code, 1);
+    assert.equal(begun.json.error.code, 'doubao_sign_in');
+    const device = readDbxState(home).device;
+    assert.match(begun.json.error.message, new RegExp(`open https://open\\.doubao\\.com/apps-plugin/oauth/device\\?user_code=${device.user}, check that it shows ${device.user} and approve`));
+    assert.ok(!begun.stdout.includes(device.code) && !begun.stderr.includes(device.code), 'the device code is not printed');
+    const saved = path.join(market(), '.doubao-sign-in.json');
+    assert.equal(fs.statSync(saved).mode & 0o777, 0o600);
+    assert.equal(readJson(path.join(market(), 'installs.json')).apps.doubao.method, 'guide', 'the ZIP’s record, unchanged');
+
+    // Approved on Doubao's page: the next run completes it with the saved code and uploads a new plugin.
+    approveDbxSignIn(home);
+    const done = await agents(['install', 'doubao'], withDbx);
+    assert.equal(done.code, 0, done.stdout + done.stderr);
+    assert.ok(!done.stdout.includes(device.code) && !done.stderr.includes(device.code));
+    assert.match(done.stdout, /Start a new 本地电脑 \(Local computer\) task in Doubao Work/);
+    assert.equal(fs.existsSync(saved), false);
+    assert.ok(callLines().includes(`dbx auth login --complete ${device.code}`));
+    const [id, made] = Object.entries(readDbxState(home).resources)[0];
+    assert.deepEqual([made.display_name, made.version], ['Open Artifacts', '1.0.0']);
+    assert.equal(JSON.parse(Buffer.from(made.files['plugin.json'], 'base64').toString('utf8')).version, version);
+    const record = readJson(path.join(market(), 'installs.json')).apps.doubao;
+    assert.deepEqual([record.version, record.method, record.path, record.resource], [version, 'cli', skillDir, { id, version: '1.0.0' }]);
+    const uploaded = appOf((await agents(['list', '--json'], withDbx)).json, 'doubao');
+    assert.deepEqual([uploaded.plugin.state, uploaded.plugin.version], ['current', version]);
+    assert.ok(uploaded.notes.some(n => n.code === 'doubao-upload-pending'), 'Doubao takes it in when a task starts');
+    assert.deepEqual(fs.readdirSync(market()).filter(name => name.startsWith('.doubao-upload-')), []);
+
+    // Another computer (a ledger that knows nothing), Doubao's copy older, inside a Doubao Work task: its agent runs
+    // the prompt's command, which updates the plugin found by its display name. Anything else there is refused.
+    const ledger = readJson(path.join(market(), 'installs.json'));
+    delete ledger.apps.doubao;
+    writeJson(path.join(market(), 'installs.json'), ledger);
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), skillText.replace(/generated-by: open-artifacts \S+/, 'generated-by: open-artifacts 0.1.0'));
+    const inDoubao = { ...withDbx, DOUBAO_OFFICE_AGENT_NAME: 'office', MCP_VM_CONVERSATION_ID: 'conv-1' };
+    const other = await agents(['install', 'claude-code'], inDoubao);
+    assert.equal(other.code, 1);
+    assert.match(other.stderr, /runs inside an agent session \(doubao: DOUBAO_OFFICE_AGENT_NAME is set\)/);
+    assert.equal((await agents(['prepare', 'doubao'], inDoubao)).code, 1);
+    assert.equal((await agents(['update', '--all'], inDoubao)).code, 1);
+    clearCalls();
+    const updated = await agents(['update', 'doubao', '--json'], inDoubao);
+    assert.equal(updated.code, 0, updated.stdout + updated.stderr);
+    assert.ok(callLines().some(line => line.startsWith(`dbx pull --id ${id} --source personal --cwd `)), callLines().join('\n'));
+    assert.equal(readDbxState(home).resources[id].version, '1.0.1');
+    assert.equal(Object.keys(readDbxState(home).resources).length, 1, 'no new plugin');
+    assert.deepEqual(readJson(path.join(market(), 'installs.json')).apps.doubao.resource, { id, version: '1.0.1' });
+    assert.deepEqual([updated.json.app.plugin.state, updated.json.app.plugin.version], ['current', version]);
+    // In another agent's session, the same command is refused, as before.
+    assert.equal((await agents(['update', 'doubao'], { ...withDbx, CLAUDECODE: '1' })).code, 1);
   });
 });

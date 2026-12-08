@@ -15,6 +15,7 @@ import type { AgentAction, AgentAppStatus, AgentCode, AgentGuide, AgentMessage, 
 import type { AgentsContext, ExecResult } from './context.ts';
 import type { AgentsError } from './errors.ts';
 import type { FolderSwap, PluginFolder } from './files.ts';
+import type { LedgerApp } from './ledger.ts';
 
 /** One install of the plugin, as the app's files show it. */
 export interface FoundPlugin {
@@ -34,6 +35,11 @@ export interface FoundPlugin {
   dangling?: boolean;
   /** The folder holds another plugin (its manifest names it): never changed. */
   foreign?: { path: string; name: string };
+  /**
+   * Only the ledger says it: an upload the app takes in later (Doubao Work, when a task starts). An install may run
+   * again (the person may have removed it in the app since).
+   */
+  pending?: boolean;
 }
 
 /** What a driver found. */
@@ -60,6 +66,11 @@ export interface RunOptions {
    * not running, …), or `null`.
    */
   check?(run: ExecResult, command: string, label: AgentCode): AgentsError | null;
+  /**
+   * Takes what must never be shown out of the command line and what it printed, before either is kept in the step or
+   * an error (a secret it was given or printed: Doubao's device code).
+   */
+  redact?(text: string): string;
 }
 
 /** What a step of a `cli` driver is given. */
@@ -89,6 +100,14 @@ export interface StepIo {
   next(message: AgentMessage): void;
   /** Runs another program (absolute path) the same way (`node`, to render a skill). */
   runProgram(label: AgentCode, file: string, args: string[], options?: RunOptions): Promise<ExecResult>;
+  /** Does `work` as a step labelled `label` of the engine's own (no command): its error stops the action. */
+  step<T>(label: AgentCode, work: () => T | Promise<T>): Promise<T>;
+  /**
+   * Says what the ledger keeps of this install, for an app whose own files show it only later (Doubao Work copies an
+   * upload when its next task starts): written before the app is found again, which reads it, and put back when the
+   * action does not work.
+   */
+  record(entry: Pick<LedgerApp, 'path'> & Partial<Pick<LedgerApp, 'resource'>>): void;
   /**
    * Does one of the engine's own file operations (`linkFolder`, `removeFolder`, …) as a step labelled `label` (`null`:
    * not shown): what it changed is put back when the action does not work, and kept when it does.
@@ -102,10 +121,14 @@ export interface CliSteps {
   install(io: StepIo): Promise<void>;
   /** Brings the installed plugin to the managed folder's version (the managed folder has just been replaced). */
   update(io: StepIo): Promise<void>;
-  /** Uninstalls the plugin and removes the managed marketplace (every step tolerated: detection decides). */
-  uninstall(io: StepIo): Promise<void>;
-  /** Uninstalls the plugin under its old name and its old marketplace (tolerated: best effort). */
-  removeLegacy(io: StepIo): Promise<void>;
+  /**
+   * Uninstalls the plugin and removes the managed marketplace (every step tolerated: detection decides). Left out when
+   * the app's command line cannot (Doubao's cannot remove a personal plugin): `uninstall` is not offered, nor `repair`
+   * without its own steps.
+   */
+  uninstall?(io: StepIo): Promise<void>;
+  /** Uninstalls the plugin under its old name and its old marketplace (tolerated: best effort); left out: not offered. */
+  removeLegacy?(io: StepIo): Promise<void>;
   /** Puts the plugin back as carried here (default: `uninstall`, then `install`). */
   repair?(io: StepIo): Promise<void>;
   /** Moves from the old name (default: `removeLegacy`, best effort, then `install`). */
@@ -159,6 +182,18 @@ export interface AgentDriver {
    * shows starts with them, so that it runs the same when copied.
    */
   programEnv?(ctx: AgentsContext): Record<string, string>;
+  /**
+   * A command line that changes its plugin but is not the app's own, so finding it does not find the app (Doubao Work's:
+   * Doubao's Dev CLI, `dbx`, or `npx` running it). `name` is what the notes call it, `fix` how to get one, and `find`
+   * says where it is and the words every run starts with (`null`: none here). Its steps run it as the app's command line.
+   */
+  tool?: { name: string; fix: string; find(ctx: AgentsContext): Promise<{ file: string; args: string[] } | null> };
+  /**
+   * `install` also brings an older plugin to this version and puts a broken one right (the same steps): asked for while
+   * `update` is offered, it runs as `update`, so one command does either; and it is offered for a broken plugin, and,
+   * after the steps by hand, for a `pending` one (Doubao Work's).
+   */
+  installUpdates?: boolean;
   /** Its `.app` names (macOS). */
   bundles?: string[];
   /** Its own configuration folder: there, the app is (or was) used here (`null`: not known on this platform). */
@@ -190,7 +225,10 @@ export interface AgentDriver {
    * own install, and an action is checked by its commands (the ledger is written before the app is found again).
    */
   recorded?: boolean;
-  /** It can also be set up by hand: `guide` is offered after the actions (and `prepare`, with a `prepare` target, while nothing is installed). */
+  /**
+   * It can also be set up by hand: `guide` is offered after the actions, and `prepare` with a `prepare` target: while
+   * nothing is installed, or, for an app given a ZIP to upload, whenever the ZIP is not there at this version.
+   */
   byHand?: boolean;
   cli?: CliSteps;
   copy?: CopyTarget;

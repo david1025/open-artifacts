@@ -91,9 +91,13 @@ plugins** page (its sidebar's row, the app menu's Agent Plugins…) is a UI over
   step), finds the app again (that, not exit codes, decides `ok`; a `recorded` app, whose files do not say, is found
   through the ledger record the action writes), and rolls the folders (and that record) back when it did not work. A
   step's own check turns what the app said into the engine's error (`sign_in_first`, `app_signed_out`, `app_not_running`,
-  `needs_approval` with the fingerprint, which `--approve` passes back: `ActionOptions.approve`). Every changing
-  subcommand is the person's: it is refused inside an agent session (`PersonAct` `agent-plugin`, `agent-skill`;
-  `prepare` and `--approve` included); `list`, `guide` and `skill list` are allowed.
+  `needs_approval` with the fingerprint, which `--approve` passes back: `ActionOptions.approve`; `doubao_sign_in`,
+  `doubao_refused`). A step's `RunOptions.redact` takes a secret out of its command and output before they are shown
+  or kept. Every changing subcommand is the person's: it is refused inside an agent session (`PersonAct` `agent-plugin`,
+  `agent-skill`; `prepare` and `--approve` included); `list`, `guide` and `skill list` are allowed. The one exception
+  (`agentMayChangePlugin` in `agent-session.ts`, the `PluginAct` the command passes to `personOnlyRefusal`): a session
+  of harness `doubao` may run a plain `agents install doubao` or `agents update doubao` (no `--replace`,
+  `--restart-daemon` or `--approve`; not `update --all`), which the guide's prompt asks Doubao's agent to run.
 - **Drivers** (`drivers/`): `cli` apps run the app's own command line. Claude Code, Codex, Copilot CLI, Grok Build and
   WorkBuddy run their plugin commands against a marketplace-shaped folder, `<home>/agent-plugins/` (assembled by `files.ts`, recorded
   in `installs.json`, `ledger.ts`, which changes it only under `installs.json.lock`, an exclusive file that holds the
@@ -111,16 +115,38 @@ plugins** page (its sidebar's row, the app menu's Agent Plugins…) is a UI over
   `plugin install openartifactsai/open-artifacts-orca@v<version>`, only while it runs, approval by fingerprint) install from
   npm or the repository, pinned to the carried version (`AgentDriver.installs` is the source that counts as theirs). These
   also offer `guide` after their actions (`byHand`). `copy` apps (Cursor, Antigravity) get the plugin folder copied into
-  their own plugin folder with `.open-artifacts-install.json`. ZCode and Doubao Work are the `guide` apps, given steps
-  only (neither has a command line for plugins): ZCode is detected, never reported; Doubao Work (`drivers/doubao.ts`,
-  macOS only, `detection-other-system` elsewhere) is reported from the skill it copies out of the plugin,
+  their own plugin folder with `.open-artifacts-install.json`. ZCode is the `guide` app, given steps only (it has no
+  command line for plugins), detected and never reported. Doubao Work (`drivers/doubao.ts`, macOS only,
+  `detection-other-system` elsewhere) is a `cli` app whose command line is not the app's own: `AgentDriver.tool` (`dbx`,
+  Doubao's developer command line) is looked for only once the app is found, as `dbx` (`OPEN_ARTIFACTS_DBX_BIN`; one
+  named and missing turns npx off too), else the `npx` beside a `node` of 22.13.0 or later (`node --version`, once per
+  context; on Windows `node node_modules/npm/bin/npx-cli.js`, else `npx.cmd`) run as `npx -y @doubao-dev/cli@1`, the
+  prefix in `Inspection.cliArgs`. Its `install` and `update` are one flow (`installUpdates`: install is offered for a
+  broken plugin, and after an upload no task has loaded yet; there is no `uninstall`, `repair` or `remove-legacy`,
+  `CliSteps` leaving them out): `dbx auth status`; signed out, `dbx auth login --complete <device code>` with the code
+  an earlier run saved (`<home>/agent-plugins/.doubao-sign-in.json`, mode 0600, at most 600 s old, deleted whatever
+  happens), else `dbx auth login --begin`, the code saved and `doubao_sign_in {url, code}` thrown (the URL must be
+  `https://open.doubao.com/…`; the device code is redacted from every step and never printed); `dbx list --source
+  personal --type plugin --json`, keeping display name `Open Artifacts`; in a temporary folder
+  (`<home>/agent-plugins/.doubao-upload-*`, always removed) each one is pulled and its `plugin.json` must name
+  `open-artifacts`, then only `project.json`, `.dbx` and `.gitignore` are kept and the carried
+  `vendor/agent-plugins/doubao/` copied in (a new `project.json`, `PERSONAL` plugin, when none was found); `dbx upload`
+  (`资源 ID：<id>，版本：<version>`; a non-zero exit is `doubao_refused` with what dbx printed) and `dbx status --json`,
+  which must be bound, not dirty and at that version. `StepIo.record` gives the ledger record (`LedgerApp.resource
+  {id, version}`, the path the first profile's `.user_skills/open-artifacts`). The plugin is reported from the skill
+  Doubao Work copies out of it,
   `~/Library/Application Support/DoubaoWork/<profile>/.doubaowork/agent_mode/workspace/.user_skills/open-artifacts/SKILL.md`
-  (`metadata.generated-by`), the only file read in its folders. Hermes, Devin, ZCode, WorkBuddy and Doubao Work are also
-  given `agents prepare <app>`, which assembles the folder the steps by hand use in `<home>/agent-plugins/<app>/`; for
-  Doubao Work (`prepare.zip`) that folder holds only the ZIP to upload, `open-artifacts-doubao.zip`, written by
-  `writeDoubaoZip` from the carried wrapper. It is offered while the app is found, the plugin is not installed (a
-  `guide` app: not at this version or a newer one) and what was prepared is missing, older or broken. A link to a
-  folder elsewhere (`dev`) is never changed, and no app's permission settings are.
+  (`metadata.generated-by`), the only file read in its folders; a record newer than that skill counts as `current`
+  with `FoundPlugin.pending` and the note `doubao-upload-pending` until a task loads it. Its guide starts with
+  `guide-use-install` (when dbx is found) and `guide-doubao-prompt`, whose `command` is the message to paste into a
+  Doubao task and whose `args.command` the command in it (this runtime's `node "<runtime>/scripts/open-artifacts.mjs"
+  agents install doubao`), so Desktop can word it in its own language (`DOUBAO_PROMPT` is the English). Hermes, Devin,
+  ZCode, WorkBuddy and Doubao Work are also given `agents prepare <app>`, which assembles the folder the steps by hand
+  use in `<home>/agent-plugins/<app>/`; for Doubao Work (`prepare.zip`) that folder holds only the ZIP to upload,
+  `open-artifacts-doubao.zip`, written by `writeDoubaoZip` from the carried wrapper. It is offered while the app is
+  found, the plugin is not installed and what was prepared is missing, older or broken; for a ZIP app whatever the
+  plugin's state (`AgentAppStatus.prepared` says where it is and its state). A link to a folder elsewhere (`dev`) is
+  never changed, and no app's permission settings are.
 - **Plugin files**: the engine installs the plugin the runtime carries, with no download. The skill (and so the npm package
   `@openartifactsai/cli`, Desktop's runtime and every plugin's copy of the skill) carries `vendor/agent-plugins/<name>/`
   (each plugin's own files without the skill) and `vendor/agent-plugins/marketplace/`, written by `scripts/plugin-wrappers.mjs`,
@@ -237,7 +263,12 @@ It is a Harness API host like the examples, built on `@openartifactsai/harness-k
   Agent plugins page is the app's own (`renderer/src/AgentApps.tsx`): the home tab shows it in place of that page, with
   the page's look, while the sidebar's Agent plugins row (or the app menu's Agent Plugins…) has it open; a result names
   the row it was asked from (`AgentResultView.row`, `section`), so the page shows it under that row, and `busy` names
-  the row under way. It talks to the main process only through the preload bridge
+  the row under way. For Doubao Work, a `doubao_sign_in` result shows the code and a button that opens the sign-in page
+  (`link` `to: 'sign-in'`: the main process reads the URL back from that result's error, `signInOf`, and opens only
+  `https://open.doubao.com`); the Steps dialog of a ZIP app has **Download the ZIP** (`zip`: `prepare` first when
+  offered, then the ZIP copied into the downloads folder as `<name>-<version>.zip`, replacing one of that name, and
+  shown; `AgentsView.zips`) and **Copy the Prompt** (the guide's prompt step in the app's own words,
+  `agents.prompt.<id>`, else the engine's English). It talks to the main process only through the preload bridge
   (`window.desktop`); every `ipcMain` handler checks the sender is the window's own page. The page's `PageApi` calls
   go to the main process, which calls the Library API with the daemon's token (`apps/desktop/src/library.ts`, which
   checks ids, the fields of an update, and type ids) and forwards the kit's library events. A new artifact of a

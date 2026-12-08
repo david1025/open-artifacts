@@ -6,14 +6,45 @@
 
 ## 安装
 
-`open-artifacts agents list` 会显示这台电脑上有没有豆包工作、它装的插件是哪个版本（Desktop：侧边栏的 **Agent 插件**）。版本从豆包工作在任务开始时从插件里复制过去的 skill 里读：`…/DoubaoWork/<profile>/.doubaowork/agent_mode/workspace/.user_skills/open-artifacts/SKILL.md`（macOS 上在 `~/Library/Application Support/` 下面）。豆包工作没有管理插件的命令行，Open Artifacts 不替你装，只给出步骤（`open-artifacts agents guide doubao`，Desktop：**查看步骤**）。
+`open-artifacts agents list` 会显示这台电脑上有没有豆包工作、它装的插件是哪个版本（Desktop：侧边栏的 **Agent 插件**）。版本从豆包工作在任务开始时从插件里复制过去的 skill 里读：`…/DoubaoWork/<profile>/.doubaowork/agent_mode/workspace/.user_skills/open-artifacts/SKILL.md`（macOS 上在 `~/Library/Application Support/` 下面）。`agents list` 只在 macOS 上找豆包工作：在别的系统上它把文件放在哪里还不知道。
 
-1. 拿到插件 `open-artifacts-doubao.zip`：从 [GitHub Release](https://github.com/openartifactsai/open-artifacts/releases) 的 **Assets** 下载；或者运行 `open-artifacts agents prepare doubao`（Desktop：**准备 ZIP 包**），它把这个 Open Artifacts 自带的插件写到 `<主目录>/agent-plugins/doubao/open-artifacts-doubao.zip`，不下载任何东西。在源码检出里，`node scripts/build-plugins.mjs` 会生成 `dist/plugins/open-artifacts-doubao.zip`。
+### 一条命令
+
+```bash
+open-artifacts agents install doubao
+```
+
+或者在 Open Artifacts Desktop 里（侧边栏的 **Agent 插件**）点豆包工作那一行的 **安装**。电脑上没有 Open Artifacts 的话，用 npx 运行：
+
+```bash
+npx -y @openartifactsai/cli@latest agents install doubao
+```
+
+如果你的 npm 用的是镜像（比如 npmmirror），而镜像还没同步到最新版本，加上 `--registry=https://registry.npmjs.org`：`npx -y --registry=https://registry.npmjs.org @openartifactsai/cli@latest agents install doubao`。
+
+它通过豆包的开发者命令行 `dbx`（`@doubao-dev/cli`）把插件上传成个人插件：用 `PATH` 里的 `dbx`；没有的话，用 Node.js 22.13.0 或更高版本运行 `npx -y @doubao-dev/cli@1`（`OPEN_ARTIFACTS_DBX_BIN` 可以指定别的 dbx）。两样都没有时，`agents list` 会说找不到这个命令行，并给出手动的步骤。
+
+1. **登录。** 第一次运行时，命令会停下来，给出豆包登录页的链接（`https://open.doubao.com/…`）和一串验证码。打开链接，确认页面上显示的是同一串验证码，同意授权，然后在 10 分钟内再运行一次这条命令（Desktop：那一行会显示验证码和 **打开登录页**，同意后再点一次 **安装**）。完成登录要用的东西存在一个只有你能读的文件里，`<主目录>/agent-plugins/.doubao-sign-in.json`，下一次运行时不管成不成功都会删掉，也从不打印出来。dbx 自己的登录信息放在 `~/.dbx/`，Open Artifacts 从不读它。
+2. **找到插件。** 它列出你的个人插件（`dbx list --source personal --type plugin`），留下名字是 **Open Artifacts** 的，逐个拉下来，检查 `plugin.json` 里的名字是不是 `open-artifacts`，这样上传会替换掉这个插件，而不是再多加一个。同名但不是这个插件的，不去动它。
+3. **上传。** 它在一个临时文件夹里上传这个 Open Artifacts 自带的插件（`dbx upload`），用完就删，然后用 `dbx status` 确认豆包那边已经是刚上传的版本。豆包不收这个插件时，命令会转述豆包打印的原因。
+4. **新建一个「本地电脑」任务。** 豆包工作在任务开始时才加载插件。在那之前，`agents list` 显示的是已上传的版本，并注明下一个任务开始时才会加载。
+
+上传会记在 `<主目录>/agent-plugins/installs.json` 里（豆包给它的资源 ID 和版本）。
+
+这是个人插件，只有你自己看得到。它显示在 设置 →「插件·技能·连接器」→「插件」→ 个人 下面，名字是 **Open Artifacts**，已启用。豆包工作会给个人上传的插件另编一个版本号（1.0.0，然后 1.0.1……），不显示 ZIP 里的版本；真正的版本 `agents list` 会从 skill 里读出来。
+
+Open Artifacts 不替你移除它：在「插件 · 技能」的「插件」里打开「管理」。
+
+### 让豆包工作自己装
+
+`open-artifacts agents guide doubao`（Desktop：**查看步骤**，再点 **复制提示词**）会给出一段提示词，贴进一个「本地电脑」任务。豆包的 agent 会用这台电脑上的 Open Artifacts 运行安装命令，要登录时把链接和验证码发给你，装好后提醒你新建一个任务（插件已是最新、没有要上传的，就告诉你一声）。在豆包工作的任务里，它的 agent 能运行的 `agents` 命令只有 `agents install doubao` 和 `agents update doubao`。
+
+### 手动安装
+
+1. 拿到插件 `open-artifacts-doubao.zip`：从 [GitHub Release](https://github.com/openartifactsai/open-artifacts/releases) 的 **Assets** 下载；或者运行 `open-artifacts agents prepare doubao`，它把这个 Open Artifacts 自带的插件写到 `<主目录>/agent-plugins/doubao/open-artifacts-doubao.zip`，不下载任何东西。在 Desktop 里，**查看步骤** 对话框里的 **下载 ZIP 包** 会在需要时先生成它，再存到「下载」文件夹，文件名是 `open-artifacts-doubao-<版本>.zip`，并在访达里显示出来。在源码检出里，`node scripts/build-plugins.mjs` 会生成 `dist/plugins/open-artifacts-doubao.zip`。
 2. 在豆包工作里打开侧边栏的「插件 · 技能」，切到「插件」标签，点右上角的「+ 添加」，选「上传插件」，再选这个 ZIP。
 
-这是个人插件，只有你自己看得到。它显示在 设置 →「插件·技能·连接器」→「插件」→ 个人 下面，名字是 **Open Artifacts**，已启用。豆包工作会给个人上传的插件另编一个版本号（1.0.0），不显示 ZIP 里的版本；真正的版本 `agents list` 会从 skill 里读出来。下一个任务开始时，豆包会把 skill 复制到它的 `.user_skills/` 文件夹。
-
-`agents list` 只在 macOS 上找豆包工作：在别的系统上它把文件放在哪里还不知道。要移除插件，在「插件 · 技能」的「插件」里打开「管理」。
+下一个任务开始时，豆包会把 skill 复制到它的 `.user_skills/` 文件夹。
 
 ## 怎么用
 
@@ -23,7 +54,7 @@
 
 ## 升级
 
-照同样的步骤上传新的 ZIP：从新版本 Release 的 Assets 下载，或者更新 Open Artifacts 之后再运行一次 `open-artifacts agents prepare doubao`。新插件第一次运行时会下载它自己的版本，除非电脑上已经有不低于这个版本的运行时。
+更新 Open Artifacts 之后，运行 `open-artifacts agents update doubao`（或者再运行一次 `install`；Desktop：**升级**）：它把新插件上传到同一个插件上，dbx 要求时先重新登录。提示词在豆包任务里做的也是这件事。手动的话，照同样的步骤上传新的 ZIP。新插件第一次运行时会下载它自己的版本，除非电脑上已经有不低于这个版本的运行时。
 
 ## 插件里有什么
 
@@ -93,4 +124,6 @@ skill 自己的文件夹永远不会被当成工作区：从那里运行的命�
 
 ZIP 的各条规则、启动器（选运行时、registry 的顺序、sha512 对不上、两个下载同时进行、机器策略、运行时拿到的环境）和 profile 都有单元测试（`plugins/doubao/test/`、`packages/daemon/test/doubao-package.test.ts`）。端到端测试 `doubao` 把构建出的 ZIP 解到豆包工作放 skill 的位置，像豆包那样在任务文件夹里运行它，用一个假的 npm registry：第一次调用下载并装好运行时，作品落在任务文件夹里，归 `doubao:<MCP_VM_CONVERSATION_ID>` 所有。
 
-还没验证：Windows，以及网速慢时下载能不能在豆包的一条命令里跑完。
+一条命令安装（`agents install doubao`）用一个假的 `dbx` 测过，它记着登录状态、个人插件列表和各自的版本：单元测试（`packages/daemon/test/agent-apps-doubao.test.ts`），以及端到端测试 `agents` 里豆包那一项，那一项还在豆包的会话里运行它，那里只允许 `install doubao` 和 `update doubao`。
+
+还没验证：Windows，网速慢时下载能不能在豆包的一条命令里跑完，以及一条命令安装对真实的豆包开放平台跑一遍。

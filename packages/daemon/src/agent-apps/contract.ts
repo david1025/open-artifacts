@@ -100,6 +100,11 @@ export interface AgentAppStatus {
    */
   actions: AgentAction[];
   notes: AgentMessage[];
+  /**
+   * The plugin folder (or the ZIP: Doubao Work's) `agents prepare` makes for an app that is given one, and whether it is
+   * there at the version carried here. Absent for an app that is not given one.
+   */
+  prepared?: { path: string; state: 'missing' | 'current' | 'outdated' | 'newer' | 'broken'; version: string | null; zip?: true };
 }
 
 /** A copy of the skill in a skills folder. */
@@ -219,6 +224,7 @@ export const AGENT_CODES = {
   'detection-unknown': 'Whether {title} has the plugin cannot be read from its files: check in the app.',
   'detection-recorded': 'Shown as Open Artifacts installed it: whether {title} still has the plugin cannot be read from its files.',
   'detection-other-system': 'Where {title} keeps its files on this system is not known, so it is not looked for here: check in the app whether it has the plugin.',
+  'doubao-upload-pending': 'Version {version} was uploaded to Doubao Work: Doubao Work loads it when the next task starts.',
   // ---- next steps
   'claude-reload': 'In Claude Code, run /reload-plugins or start a new session.',
   'codex-restart': 'Restart Codex.',
@@ -232,6 +238,7 @@ export const AGENT_CODES = {
   'hermes-grant-model': 'To let pages ask for a model by name, run hermes plugins enable open-artifacts in a terminal and grant llm.model_override.',
   'devin-new-session': 'Start a new Devin session.',
   'workbuddy-new-task': 'Start a new task in WorkBuddy to load the plugin.',
+  'doubao-new-task': 'Start a new 本地电脑 (Local computer) task in Doubao Work: it loads the plugin when a task starts.',
   'pi-reload': 'In Pi, run /reload or start a new session.',
   'omp-new-session': 'Start a new OMP session.',
   'dsh-restart': 'If DeepSeek Harness is open, quit it and open it again.',
@@ -269,6 +276,7 @@ export const AGENT_CODES = {
   'guide-workbuddy-add-marketplace': 'In WorkBuddy, add the folder {path} as a plugin marketplace.',
   'guide-workbuddy-install': 'Install Open Artifacts from it, then start a new task.',
   'guide-workbuddy-cli': 'Or run the command line inside WorkBuddy in a terminal:',
+  'guide-doubao-prompt': 'Or paste this into a 本地电脑 (Local computer) task in Doubao Work, and its agent installs or updates the plugin itself:',
   'guide-doubao-upload': 'In Doubao Work, open 插件 · 技能 (Plugins · Skills) in the sidebar, the 插件 tab, then + 添加 (Add) at the top right → 上传插件 (Upload plugin), and choose {path}.',
   'guide-doubao-update': 'To update it, upload {path} the same way: 插件 · 技能 (Plugins · Skills), the 插件 tab, + 添加 (Add) → 上传插件 (Upload plugin).',
   'guide-doubao-use': 'Use it in a 本地电脑 (Local computer) task and name it, as in 「用 Open Artifacts 做一份幻灯片」 (make a deck with Open Artifacts), or pick Open Artifacts under 技能 (Skills) or after typing /: asked for a deck without its name, Doubao Work uses its own skills.',
@@ -303,6 +311,15 @@ export const AGENT_CODES = {
   'step-daemon-stop': 'Stop the Open Artifacts daemon.',
   'step-daemon-ensure': 'Start the Open Artifacts daemon again.',
   'step-verify': 'Check the app again.',
+  'step-dbx-auth': 'Check the sign-in to the Doubao open platform.',
+  'step-dbx-login-complete': 'Finish the sign-in to the Doubao open platform.',
+  'step-dbx-login-begin': 'Start a sign-in to the Doubao open platform.',
+  'step-dbx-list': 'Look for Open Artifacts among your personal plugins in Doubao.',
+  'step-dbx-pull': 'Download the plugin from Doubao.',
+  'step-doubao-check': 'Check the plugin against Doubao’s rules.',
+  'step-dbx-files': 'Put the plugin this Open Artifacts carries in place.',
+  'step-dbx-upload': 'Upload the plugin to Doubao.',
+  'step-dbx-status': 'Check the upload with Doubao’s command line.',
   // ---- errors
   unknown_app: 'No app is called {app}.',
   not_available: '{action} is not offered for {title} now ({state}).',
@@ -322,10 +339,21 @@ export const AGENT_CODES = {
   app_signed_out: '{title} is signed out: open it and sign in, then run again.',
   dsh_desktop_profile: 'Only {title}’s own command line changes its desktop profile, and it was not found.',
   needs_approval: '{title} asks you to approve what the plugin may do ({access}): run again with --approve {fingerprint}.',
+  doubao_sign_in: 'Sign in to the Doubao open platform: open {url}, check that it shows {code} and approve, then run this again within 10 minutes.',
+  doubao_refused: 'Doubao did not take the plugin: {detail}',
 } as const;
 
 /** A code the engine says. */
 export type AgentCode = keyof typeof AGENT_CODES;
+
+/**
+ * The message the step `guide-doubao-prompt` gives to paste into a 本地电脑 (Local computer) task of Doubao Work, in
+ * English (its `command`): `{command}` is this runtime's own command line (`node "<runtime>/scripts/open-artifacts.mjs"
+ * agents install doubao`), which Doubao's agent runs with Doubao's Node.js. Desktop builds it in its own words from the
+ * step's `args.command`.
+ */
+export const DOUBAO_PROMPT =
+  'Please install or update the Open Artifacts plugin of Doubao Work on this computer. Run this command in the terminal here; it is meant to run inside this task:\n\n{command}\n\nIf it says to sign in to the Doubao open platform, send me the link and the code it prints, and wait until I tell you I have approved; then run the same command again. If it says install is not offered because the plugin is current, it is up to date already: just tell me so. When it says Done, tell me to start a new 本地电脑 (Local computer) task: Doubao Work loads the plugin when a task starts.';
 
 /** The English sentence for a message. */
 export function agentText(message: AgentMessage): string {

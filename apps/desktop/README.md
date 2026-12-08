@@ -252,12 +252,18 @@ page shows and does is the carried command line's `open-artifacts agents … --j
   update), the engine's notes, one main button
   (the first action offered: Install, Update, Migrate, Repair, Steps…; never one that removes; Update and Migrate in
   the orange of their badge, so they are told from Install's blue) and a ⋯ menu with the
-  rest and Show in Finder. Hermes, Devin, WorkBuddy, Pi, OMP, DeepSeek Harness and Orca install with one click like the others;
-  their ⋯ menu also has Steps… (the main button only when their command line is not found), and ZCode and Doubao
-  Work, which install their plugin only in the app (Doubao Work by uploading a ZIP), have Steps… alone: a dialog with
-  the numbered steps, their commands to copy and folders to show; for Hermes, Devin, WorkBuddy, ZCode and Doubao Work it also has
-  Prepare the Folder, which puts the plugin folder (for Doubao Work, Prepare the ZIP: the ZIP to upload) in Open Artifacts' managed
-  folder (the result and its next step show in the dialog, and the steps are read again). When Orca
+  rest and Show in Finder. Hermes, Devin, WorkBuddy, Pi, OMP, DeepSeek Harness, Orca and Doubao Work install with one
+  click like the others; their ⋯ menu also has Steps… (the main button only when their command line is not found), and
+  ZCode, which installs its plugin only in the app, has Steps… alone: a dialog with
+  the numbered steps, their commands to copy and folders to show; for Hermes, Devin, WorkBuddy and ZCode it also has
+  Prepare the Folder, which puts the plugin folder in Open Artifacts' managed
+  folder (the result and its next step show in the dialog, and the steps are read again). Doubao Work's Install and
+  Update upload the plugin with Doubao's `dbx`; the first time, the result under its row (and in Steps…) shows the code
+  to check, **Open the Sign-in Page** (only a `https://open.doubao.com` page is opened) and to press Install or Update
+  again once approved. Its Steps… has **Download the ZIP** (making it first when it is missing, older or broken, then
+  saving `open-artifacts-doubao-<version>.zip` in Downloads over one of that name and showing it in the Finder, with
+  "Saved to <path>" and Show in Finder) and **Copy the Prompt**, the message for a Doubao task in this app's language;
+  the prompt is in the list of steps too. When Orca
   asks to approve what the plugin may do, the page asks you with what it may do and the fingerprint, and Approve runs
   it again with `--approve`; an app that must be signed in or running first says so under its row. The apps not found are folded under "Not detected",
   each with a link to its setup page. Re-detect reads the list again; so does opening the page, the window coming
@@ -593,8 +599,11 @@ npm test         # builds, then runs test/*.test.ts one file at a time
   against the last list, the questions (and the flags their yes adds), `needs_replace` and `daemon_in_use` asked about
   and run again, results and the row each names, several projects and Update All as a queue (one failing, the restart
   asked once, closing stops it), a project's skills folder and links checked (`projectDirOf`), the MCP entry in each
-  format (`mcpText`), the notice's count, the test-mode environment; every code of the engine's has words in both
-  languages, with its arguments.
+  format (`mcpText`), the notice's count, the test-mode environment; Doubao Work's Download the ZIP (prepared first
+  when offered, saved by version into the test's downloads folder over one of that name, shown; a failed prepare saves
+  nothing), Copy the Prompt in Chinese and English (the English the engine's `DOUBAO_PROMPT`), and the sign-in page
+  opened from an install's result only when it is `https://open.doubao.com`; every code of the engine's has words in
+  both languages, with its arguments.
 - `agents.test.ts`: Agent plugins against the carried command line over a throwaway HOME and a fake Applications
   folder: the sidebar's row opens the section (the page in front, Settings not), the badges, Install (Installing… seen
   while it runs, the result under Cursor's row, put away with ×) and Uninstall (asked first) on Cursor, the old name's

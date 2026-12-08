@@ -132,8 +132,10 @@ someone who already has Open Artifacts Desktop or the command line. The plugin i
   release updates the repository, and the plugin updates through the app's own plugin update.
 - **From the ZIP** (`open-artifacts-plugins.zip` on GitHub Releases), the offline fallback: each guide has the steps.
 
-Doubao Work is the exception: it takes only a ZIP uploaded in the app, `open-artifacts-doubao.zip`, which each GitHub
-release has and `open-artifacts agents prepare doubao` writes ([its guide](doubao/README.md#install)).
+Doubao Work is the exception: its plugin has no repository. `open-artifacts agents install doubao` uploads it as a
+personal plugin with Doubao's developer command line (`dbx`), or a prompt pasted into a Doubao task has Doubao's agent
+run that command; by hand, you upload `open-artifacts-doubao.zip`, which each GitHub release has and
+`open-artifacts agents prepare doubao` writes ([its guide](doubao/README.md#install)).
 
 Keep to one way per computer. If the plugin was installed from a repository, the ZIP or a checkout and you then use
 **Install** or **Update** in Desktop or `agents install | update`, Open Artifacts says the plugin came from elsewhere
@@ -149,10 +151,10 @@ terminal:
 ```bash
 open-artifacts agents list                  # each app found, its plugin's state and version, and what can be done
 open-artifacts agents install claude-code   # install: also codex, copilot, grok, cursor, antigravity, hermes,
-                                            # devin, pi, omp, dsh, orca, workbuddy
+                                            # devin, pi, omp, dsh, orca, workbuddy, doubao
 open-artifacts agents update --all          # update every app whose plugin is older than this one
 open-artifacts agents install orca --approve <fingerprint>   # Orca asks once what the plugin may do
-open-artifacts agents guide zcode           # the steps to do it by hand (for ZCode and Doubao Work, the only way)
+open-artifacts agents guide zcode           # the steps to do it by hand (for ZCode, the only way)
 open-artifacts agents prepare zcode         # the plugin folder those steps use (Hermes, Devin, ZCode, WorkBuddy and Doubao Work)
 ```
 
@@ -173,7 +175,7 @@ and you run `update`.
 | DeepSeek Harness | `dsh plugin --profile <profile> add dsh-open-artifacts@<this version>` (from npm). The app's own command line first (`DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, macOS, or a `dsh` on PATH linked to it): the `desktop` profile, the app open or not. Else npm's `dsh` on PATH, any system: the `web` profile, `pnpm` needed on PATH, never the `desktop` profile (`dsh_desktop_profile`) | If the app (or `dsh web`) is running, start it again |
 | Orca (macOS) | The app's own command line, `Orca.app/Contents/Resources/bin/orca plugin install openartifactsai/open-artifacts-orca@v<this version>`. Only while Orca runs: else `app_not_running`. The first install stops with `needs_approval`, which names what the plugin may do and a fingerprint: run it again with `--approve <fingerprint>` (Desktop asks you). An update that asks for nothing new keeps the approval | Nothing |
 | ZCode | Only the steps by hand: `agents guide zcode`, and `agents prepare zcode` assembles the folder they add as a marketplace in `<home>/agent-plugins/zcode/`. ZCode has no command line for plugins, and where it keeps them is not known | Install it in ZCode's plugin store |
-| Doubao Work | Only the steps by hand: `agents guide doubao`, and `agents prepare doubao` writes the ZIP they upload, `<home>/agent-plugins/doubao/open-artifacts-doubao.zip`. Doubao Work has no command line for plugins | Upload the ZIP in Doubao Work: 「插件 · 技能」 (Plugins · Skills), the 「插件」 tab, 「+ 添加」 (Add), 「上传插件」 (Upload plugin). Then, in a 「本地电脑」 task, ask for Open Artifacts by name (「用 Open Artifacts 做……」) or pick it under 「技能」: a plain request goes to Doubao's own skills |
+| Doubao Work (macOS) | Uploaded as a personal plugin with Doubao's developer command line, `dbx` (`@doubao-dev/cli`): a `dbx` on PATH, else `npx -y @doubao-dev/cli@1` with Node.js 22.13.0+ (`OPEN_ARTIFACTS_DBX_BIN` names another). Signed out, it stops with `doubao_sign_in`, a link to `https://open.doubao.com/…` and a code: approve there, then run it again within 10 minutes. It finds your personal plugin named Open Artifacts (`dbx list`), pulls it and checks that it is this plugin, uploads the one carried here over it (`dbx upload`, in a temporary folder) and checks `dbx status`. `install` and `update` are the same, and there is no `uninstall`. `agents guide doubao` also gives a prompt to paste into a Doubao task, whose agent runs the install; and the steps by hand, with the ZIP `agents prepare doubao` writes, `<home>/agent-plugins/doubao/open-artifacts-doubao.zip` | A new 「本地电脑」 task: Doubao Work loads the plugin when a task starts. Then ask for Open Artifacts by name (「用 Open Artifacts 做……」) or pick it under 「技能」: a plain request goes to Doubao's own skills. To remove it: 「插件 · 技能」, 「插件」, 「管理」 |
 
 ChatGPT on the web and GitHub Copilot in VS Code are not covered: use their guides.
 
@@ -182,7 +184,9 @@ record in `installs.json`, with a note that says so); otherwise, and for ZCode a
 and no installed state, only whether the app is found, with a note to check in the app. Doubao Work's is read from the
 skill it copies from the plugin when the next task starts, `…/DoubaoWork/<profile>/.doubaowork/agent_mode/workspace/.user_skills/open-artifacts/SKILL.md`
 (under `~/Library/Application Support/`), whose `generated-by` gives the version (Doubao Work's own list shows a
-version it gives every personal upload, 1.0.0); it is looked for on macOS only. Orca's plugins are read from
+version it gives every personal upload, 1.0.0, then 1.0.1…); it is looked for on macOS only. After `agents` uploads a
+newer one, the list shows the version uploaded until that skill does, with a note that it loads when the next task
+starts (from its record in `installs.json`: the resource id and version Doubao gave it). Orca's plugins are read from
 `~/Library/Application Support/orca/plugins/plugins.lock.json` (macOS only). WorkBuddy's are read the way Claude
 Code's are, from its own folder: `~/.workbuddy-ai/plugins/installed_plugins.json` and `known_marketplaces.json`, and
 `enabledPlugins` in `~/.workbuddy-ai/settings.json`. OMP is found by its configuration folder
@@ -204,7 +208,7 @@ themselves need Node.js 22.18+.
 
 States in the list:
 
-| State | Means | Offered (every app but ZCode and Doubao Work) |
+| State | Means | Offered (every app but ZCode) |
 |---|---|---|
 | `absent` | No plugin in the app | `install` |
 | `current` | The same version as the one carried here | `uninstall`, `repair` |
@@ -218,27 +222,33 @@ States in the list:
 one. Nothing is offered for an app that is not found, whose command line is not found, or whose folder holds a plugin
 that is not Open Artifacts. Hermes, Devin, Pi, OMP, DeepSeek Harness, Orca and WorkBuddy also offer `guide` (Desktop: **Steps**)
 after these, even when nothing else can be done (their command line not found), and their guide starts with the
-command that does it for you when there is one. ZCode and Doubao Work offer only `guide`. `prepare` (Desktop: **Prepare
-the Folder**) is offered for Hermes, Devin, ZCode, WorkBuddy and Doubao Work when the app is found, the plugin is not
-installed (for Doubao Work: not installed, or older than the one carried here, so a newer ZIP can be uploaded), and what
-was prepared (the folder; Doubao Work's ZIP) is missing, older than the plugin carried here, or broken.
+command that does it for you when there is one. ZCode offers only `guide`. Doubao Work offers `install` (absent),
+`update` (outdated) or `install` first (broken) when `dbx` is found, then `guide`; it has no `uninstall`, `repair` or
+`remove-legacy`, and after an upload that no task has loaded yet it offers `install` again after `guide`, to upload once
+more. `prepare` (Desktop: **Prepare the Folder**) is offered for Hermes, Devin, ZCode and WorkBuddy when the app is
+found, the plugin is not installed, and what was prepared (the folder) is missing, older than the plugin carried here,
+or broken; for Doubao Work whenever the app is found and its ZIP is missing, older or broken, whatever the plugin's
+state (Desktop: **Download the ZIP** in its **Steps**).
 
 Things to know:
 
 - Changing commands (`install`, `update`, `uninstall`, `migrate`, `repair`, `remove-legacy`, `prepare`,
   `update --all`, and `skill install | update | remove`) are yours to run: they are refused inside an agent's
-  session. `list`, `guide` and `skill list` only read.
+  session. The one exception: inside a Doubao Work session (harness `doubao`), its agent may run `agents install
+  doubao` and `agents update doubao`, with no flags, so the prompt can work; every other one stays refused there.
+  `list`, `guide` and `skill list` only read.
 - `--replace`: the plugin there came from somewhere else (a plugin repository's marketplace, a checkout, an unpacked ZIP, a copy by hand); without it the
   command stops with `needs_replace` and changes nothing.
 - `--restart-daemon`: the Open Artifacts daemon runs from a folder the action replaces or removes; without it the
   command stops with `daemon_in_use`. With it the daemon is stopped, the change made and the daemon started again;
   connected apps reconnect. `update --all` takes `--restart-daemon` but not `--replace` or `--approve`: it never
-  replaces a plugin that came from elsewhere, and it skips ZCode and Doubao Work.
+  replaces a plugin that came from elsewhere, and it skips ZCode (and Doubao Work while `dbx` is not found).
 - `--approve <fingerprint>`: what you approve for an app that asks (Orca); the first install stops with
   `needs_approval`, which says what the plugin may do and the fingerprint, and changes nothing.
-- An app that has to be signed in (`sign_in_first`, Devin; `app_signed_out`, WorkBuddy) or running (`app_not_running`, Orca) stops the command
-  before anything changes; do that and run it again.
-- Each app's own files are changed only through its command line; only Cursor's and Antigravity's plugin folders,
+- An app that has to be signed in (`sign_in_first`, Devin; `app_signed_out`, WorkBuddy; `doubao_sign_in`, Doubao
+  Work, with the link and code to approve) or running (`app_not_running`, Orca) stops the command before anything
+  changes; do that and run it again. When Doubao refuses an upload, `doubao_refused` says what it printed.
+- Each app's own files are changed only through its command line (Doubao Work's plugin only through `dbx`); only Cursor's and Antigravity's plugin folders,
   Hermes's link in `~/.hermes/plugins` (and the skill its runtime renders in `~/.hermes/skills`), and our own folder
   inside a skills folder are written directly. Open Artifacts never changes another app's permission settings (Hermes's
   `llm.model_override` stays yours to grant). `<home>/agent-plugins/installs.json` records only what this command
@@ -279,8 +289,8 @@ why its guide clones. Devin's commands are as its help describes them, and were 
 
 GitHub Releases also includes `open-artifacts-plugins.zip` with the same prebuilt plugin folders, the ChatGPT web
 connector and the local marketplace catalogs, for a computer that cannot reach those repositories; each guide has the
-ZIP steps. Doubao Work's plugin has no repository: it is `open-artifacts-doubao.zip`, a release asset of its own, the
-file to upload in Doubao Work. The [quick start](../README.md#1-as-a-plugin-in-your-agent-app-recommended) covers installation from npm for
+ZIP steps. Doubao Work's plugin has no repository: `agents install doubao` uploads it, and `open-artifacts-doubao.zip`,
+a release asset of its own, is the file to upload in Doubao Work by hand. The [quick start](../README.md#1-as-a-plugin-in-your-agent-app-recommended) covers installation from npm for
 DeepSeek Harness, Pi and OMP.
 
 ### For any other agent: the skill

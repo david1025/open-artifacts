@@ -39,7 +39,7 @@ import { resolve as resolvePath, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { endProcess } from '@openartifactsai/server-sdk/child';
 import { LIBRARY_ROUTES, MCP_PROTOCOL_VERSIONS, currentArtifactsUrl, modernRequestHeaders, readSse, requestEra, withLegacyHeaderNames, type McpMessage, type ConfigScope, type ConfigSetRequest, type ConfigSetResponse, type DaemonState, type SessionRef, type ToolCallResult, type TypesFromResponse, type TypesNewResponse, type TypePackagePreview, type TypesSettingResponse, type TypesPublishResponse, type TypesUnpublishResponse } from '@openartifactsai/protocol';
-import { agentSessionOf, dataChoice, dataLeftOut, DATA_QUESTION, personOnlyRefusal, saidYes, type PersonAct } from '../agent-session.ts';
+import { agentSessionOf, dataChoice, dataLeftOut, DATA_QUESTION, personOnlyRefusal, saidYes, type PersonAct, type PluginAct } from '../agent-session.ts';
 import { api, ensureDaemon, readDaemon, restartDaemon } from '../client.ts';
 import { harnessProfile, shippedProfilesDir } from '../harness.ts';
 import { addUserProfile, listProfiles, removeProfile } from '../harness-profiles.ts';
@@ -136,15 +136,17 @@ open-artifacts agents list [--json]                  the agent apps here and the
                                                      what can be done; the copies of the skill; node
 open-artifacts agents install | update | uninstall | migrate | repair | remove-legacy <app> [--replace] [--restart-daemon] [--approve <fingerprint>] [--json]
                                                      change an app's plugin with its own command line (or by copying its
-                                                     folder); --replace: one from elsewhere is replaced; --restart-daemon:
-                                                     the daemon runs from a folder this changes; --approve: what the app
+                                                     folder; doubao: uploaded with Doubao's dbx, install also updates);
+                                                     --replace: one from elsewhere is replaced; --restart-daemon: the
+                                                     daemon runs from a folder this changes; --approve: what the app
                                                      asked you to approve (Orca prints the fingerprint)
 open-artifacts agents prepare <app> [--restart-daemon] [--json]
                                                      make the plugin folder that hermes, devin or zcode is given to
                                                      install by hand, or the ZIP doubao is given to upload (see agents
                                                      guide <app>)
 open-artifacts agents update --all [--restart-daemon] [--json]   update every outdated plugin
-open-artifacts agents guide <app> [--json]            the steps to do it by hand (for zcode and doubao, the only way)
+open-artifacts agents guide <app> [--json]            the steps to do it by hand (for zcode, the only way; for doubao,
+                                                     also a prompt for Doubao Work's agent)
 open-artifacts agents skill list [--json]             the copies of the skill, the folders it can go to, an MCP server entry
 open-artifacts agents skill install (--global [--dir <dir>] | --project <dir> [--subdir <dir>] [--link <dir>]... [--light]) [--json]
                                                      a whole copy, global or in a project; --light: in a project only a
@@ -842,10 +844,11 @@ function whoHeaders(): Record<string, string> {
 
 /**
  * Ends the command when `act` is the person's to do and it runs inside an agent session they did not allow it in
- * (`agent-session.ts`); `command` is what to give the person to run themselves.
+ * (`agent-session.ts`); `command` is what to give the person to run themselves, `plugin` the agent app's plugin an
+ * `agents` command changes (Doubao Work's own agent may install or update Doubao Work's).
  */
-function personOnly(act: PersonAct, command: string, remote?: string | null): void {
-  const refusal = personOnlyRefusal(act, AGENT, { remote: remote ?? null, settings: loadSettings(), command });
+function personOnly(act: PersonAct, command: string, remote?: string | null, plugin?: PluginAct | null): void {
+  const refusal = personOnlyRefusal(act, AGENT, { remote: remote ?? null, settings: loadSettings(), command, plugin: plugin ?? null });
   if (refusal) die(refusal);
 }
 
@@ -1394,7 +1397,7 @@ async function main(): Promise<void> {
         die(`${message ?? String(error)}${fix ? `\n  ${fix}` : ''}`);
       });
     case 'agents':
-      return agentsCommand(sub, { args: argv, out, personOnly: (act, command) => personOnly(act, command) }).then(
+      return agentsCommand(sub, { args: argv, out, personOnly: (act, command, plugin) => personOnly(act, command, null, plugin) }).then(
         (code) => void (process.exitCode = code || process.exitCode),
         (error: unknown) => {
           if (error instanceof CommandEnded) throw error;

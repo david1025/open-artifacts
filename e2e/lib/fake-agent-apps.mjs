@@ -1,6 +1,7 @@
 /**
  * Stand-ins for the command lines of Claude Code, Codex, GitHub Copilot CLI, Grok Build, WorkBuddy, Hermes Agent, Pi,
- * OMP, Devin, Orca and DeepSeek Harness, as far as their plugin commands go, and for `node` rendering a skill and `ps`: each writes
+ * OMP, Devin, Orca, DeepSeek Harness and Doubao's Dev CLI (`dbx`, also through `npx`), as far as their plugin commands
+ * go, and for `node` rendering a skill (and saying its version) and `ps`: each writes
  * its registry the way the real one does (the shapes and the exit codes measured on macOS where the app was there,
  * `packages/daemon/test/fixtures/agent-apps/`), under the home folder it is given, and nothing else.
  *
@@ -27,7 +28,7 @@
  *   hermes   plugins enable|disable of a name with no folder in plugins/ exits 1; enable of one already on exits 0;
  *            config set writes plugins.entries (config.yaml, plus a JSON copy of the entries beside it)
  *   node     <launcher> skill install --command X --dir D: writes D/X/SKILL.md (generated-by: the version in the
- *            launcher's ../../vendor/runtime.json); a launcher that is not there exits 1
+ *            launcher's ../../vendor/runtime.json); a launcher that is not there exits 1; --version prints v22.18.0
  *   pi       install <source> replaces the settings.json entry of the same package; remove of one not listed exits 1
  *   omp      plugin install <name>@<version>; plugin uninstall of one not installed exits 1 (from its source, not run)
  *   devin    signed out (no ~/.config/devin/fake-signed-in) every plugins command exits 1 with Devin's sentence;
@@ -38,11 +39,18 @@
  *            profile must exist; remove of a missing package exits 1
  *   dsh-cli  npm's dsh (`@deepseek-ai/dsh`) on PATH: as dsh, but it refuses the desktop profile, and without a pnpm on
  *            PATH it exits 127 and says so
+ *   dbx      Doubao's Dev CLI (1.0.1), its state in ~/.fake-dbx/state.json: auth status prints 已登录 or 尚未登录 (exit 0
+ *            both); auth login --begin prints the page, the code it shows and the command with a new device code;
+ *            --complete <it> signs in once the person approved it ({@link approveDbxSignIn}), else exits 1; list, pull,
+ *            upload and status as measured (signed out: exit 1); upload gives a new plugin an id and version 1.0.0,
+ *            and an existing one its next version; with ~/.fake-dbx/refuse, upload prints Doubao's refusal and exits 1
+ *   npx      `npx -y @doubao-dev/cli@1 <args>`: dbx with those args (anything else exits 1)
  *   ps       the lines of ~/.fake-ps
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, delimiter, join, relative, resolve, sep } from 'node:path';
 
 const readJson = (file, fallback) => {
   try {
@@ -397,6 +405,7 @@ function hermes(args, home, env) {
 
 /** `node <launcher> skill install --command X --dir D --harness H`: the skill the launcher's runtime renders. */
 function node(args) {
+  if (args[0] === '--version') return ok('v22.18.0');
   const [script, group, sub, ...rest] = args;
   if (!script || !existsSync(script)) return fail(`Error: Cannot find module '${script}'`);
   if (group !== 'skill' || sub !== 'install') return fail('unknown command');
@@ -574,7 +583,131 @@ function ps(_args, home) {
   return ok(existsSync(join(home, '.fake-ps')) ? readFileSync(join(home, '.fake-ps'), 'utf8').trim() : '');
 }
 
-const APPS = { claude, codex, copilot, grok, workbuddy, hermes, node, pi, omp, devin, orca, dsh, 'dsh-cli': dshCli, ps };
+// ---- Doubao's Dev CLI
+
+const dbxStateFile = (home) => join(home, '.fake-dbx', 'state.json');
+const dbxState = (home) => ({ signedIn: false, device: null, resources: {}, nextId: 490867206402, ...readJson(dbxStateFile(home), {}) });
+const saveDbx = (home, state) => writeJsonFile(dbxStateFile(home), state);
+const SIGNED_OUT_LIST = '尚未登录，请运行 dbx auth login 完成登录。';
+/** What `upload` leaves out, and `pull` writes besides the plugin's files. */
+const BINDING = new Set(['project.json', '.dbx', '.gitignore']);
+
+/** The files under `dir` (`/`-separated), base64, but what binds it to Doubao. */
+function filesOf(dir) {
+  const files = {};
+  const walk = (folder) => {
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name);
+      const rel = relative(dir, path).split(sep).join('/');
+      if (BINDING.has(rel.split('/')[0])) continue;
+      if (statSync(path).isDirectory()) walk(path);
+      else files[rel] = readFileSync(path).toString('base64');
+    }
+  };
+  walk(dir);
+  return files;
+}
+
+/** The person approved the sign-in begun last (on Doubao's page). */
+export function approveDbxSignIn(home) {
+  const state = dbxState(home);
+  if (!state.device) throw new Error('no sign-in was begun');
+  state.device.approved = true;
+  saveDbx(home, state);
+  return state.device;
+}
+
+/** Signs the fake dbx in (or out). */
+export function setDbxSignedIn(home, signedIn = true) {
+  saveDbx(home, { ...dbxState(home), signedIn });
+}
+
+/** A personal plugin already in the person's Doubao account: its display name and its `plugin.json` (`name`, `version`). */
+export function addDbxPlugin(home, { displayName = 'Open Artifacts', name = 'open-artifacts', version = '1.0.2', pluginVersion = '0.24.0' } = {}) {
+  const state = dbxState(home);
+  const id = String(state.nextId++);
+  state.resources[id] = { display_name: displayName, version, files: { 'plugin.json': Buffer.from(JSON.stringify({ name, version: pluginVersion })).toString('base64'), 'skills/old/SKILL.md': Buffer.from('old').toString('base64') } };
+  saveDbx(home, state);
+  return id;
+}
+
+/** What the fake dbx holds (`signedIn`, `device`, `resources`). */
+export const readDbxState = (home) => dbxState(home);
+
+function dbx(args, home) {
+  const state = dbxState(home);
+  const flag = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
+  const [group, sub] = args;
+  if (group === 'auth' && sub === 'status') return ok(state.signedIn ? '已登录\n用户：fake' : '尚未登录，请运行 dbx auth login');
+  if (group === 'auth' && sub === 'login' && args.includes('--begin')) {
+    const user = `${randomBytes(2).toString('hex').toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
+    state.device = { code: randomBytes(32).toString('hex'), user, approved: false };
+    saveDbx(home, state);
+    return ok(['请在浏览器中完成授权（600 秒内）', `授权地址：https://open.doubao.com/apps-plugin/oauth/device?user_code=${user}`, `用户验证码：${user}`, '完成授权后运行：', `  dbx auth login --complete ${state.device.code}`].join('\n'));
+  }
+  if (group === 'auth' && sub === 'login' && args.includes('--complete')) {
+    if (!state.device || flag('complete') !== state.device.code) return fail('设备码无效或已过期，请重新运行 dbx auth login --begin');
+    if (!state.device.approved) return fail('授权尚未完成');
+    saveDbx(home, { ...state, signedIn: true, device: null });
+    return ok('登录成功');
+  }
+  if (!state.signedIn) return fail(SIGNED_OUT_LIST);
+  if (group === 'list') {
+    const items = Object.entries(state.resources).map(([id, r]) => ({ id, display_name: r.display_name, type: 'plugin', source: 'personal' }));
+    return ok(JSON.stringify({ items }));
+  }
+  const cwd = flag('cwd');
+  if (group === 'pull') {
+    const id = flag('id');
+    const resource = state.resources[id];
+    if (!resource || !cwd) return fail(`资源 ${id} 不存在`);
+    for (const [rel, data] of Object.entries(resource.files)) {
+      const file = join(cwd, ...rel.split('/'));
+      mkdirSync(resolve(file, '..'), { recursive: true });
+      writeFileSync(file, Buffer.from(data, 'base64'));
+    }
+    writeJsonFile(join(cwd, 'project.json'), { publicationType: 'PERSONAL', resourceType: 'plugin', resourceId: id });
+    writeJsonFile(join(cwd, '.dbx', 'state.json'), { resourceId: id, baseVersion: resource.version });
+    writeFileSync(join(cwd, '.gitignore'), '.dbx/\n');
+    return ok(`已拉取资源 ${id}，版本 ${resource.version}。`);
+  }
+  if (group === 'upload') {
+    const project = readJson(join(cwd ?? '', 'project.json'), null);
+    if (!project || project.publicationType !== 'PERSONAL' || project.resourceType !== 'plugin') return fail('project.json 无效');
+    if (existsSync(join(home, '.fake-dbx', 'refuse'))) return { code: 1, stdout: '保存个人插件', stderr: '个人插件包未通过平台检查，未保存新版本。\n- skills/open-artifacts/SKILL.md: description 过长' };
+    const files = filesOf(cwd);
+    const manifest = JSON.parse(Buffer.from(files['plugin.json'] ?? '', 'base64').toString('utf8') || 'null');
+    if (!manifest?.name) return fail('plugin.json 缺少 name');
+    let id = project.resourceId;
+    let version = '1.0.0';
+    if (id && state.resources[id]) {
+      const [major, minor, patch] = state.resources[id].version.split('.').map(Number);
+      version = `${major}.${minor}.${patch + 1}`;
+    } else {
+      id = String(state.nextId++);
+    }
+    state.resources[id] = { display_name: manifest.name === 'open-artifacts' ? 'Open Artifacts' : manifest.name, version, files };
+    saveDbx(home, state);
+    writeJsonFile(join(cwd, 'project.json'), { ...project, resourceId: id });
+    writeJsonFile(join(cwd, '.dbx', 'state.json'), { resourceId: id, baseVersion: version });
+    return ok(`保存个人插件\n已保存个人插件 ${manifest.name}，资源 ID：${id}，版本：${version}`);
+  }
+  if (group === 'status') {
+    const project = readJson(join(cwd ?? '', 'project.json'), {});
+    const bound = readJson(join(cwd ?? '', '.dbx', 'state.json'), null);
+    const resource = state.resources[project.resourceId];
+    return ok(JSON.stringify({ bound: !!(bound && resource), resourceType: 'plugin', resourceId: project.resourceId ?? null, baseVersion: bound?.baseVersion ?? null, remoteVersion: resource?.version ?? null, localDirty: false }));
+  }
+  return fail(`unknown command ${args.join(' ')}`);
+}
+
+/** npx running Doubao's Dev CLI. */
+function npx(args, home, env) {
+  if (args[0] !== '-y' || args[1] !== '@doubao-dev/cli@1') return fail(`npx: not a fake for ${args.join(' ')}`);
+  return dbx(args.slice(2), home, env);
+}
+
+const APPS = { claude, codex, copilot, grok, workbuddy, hermes, node, pi, omp, devin, orca, dsh, 'dsh-cli': dshCli, dbx, npx, ps };
 
 /** Runs app `app`'s fake command line with `args` against the home folder `home`. */
 export function fakeAgentApp({ app, args, home, env = {} }) {

@@ -8,6 +8,7 @@
 export {
   AGENT_CODES,
   agentText,
+  DOUBAO_PROMPT,
   type AgentAction,
   type AgentCode,
   type AgentMessage,
@@ -76,7 +77,8 @@ export function mcpText(format: McpFormat, command: string, args: readonly strin
 
 /**
  * The arguments of a sentence the engine said in English, read back from its template (`{name}` each), or null when
- * the sentence is not that template's. An action's error carries only its code and its English (with a fix after it).
+ * the sentence is not that template's. An action's error carries only its code and its English (with a fix after it);
+ * a template that ends with an argument gives it the rest of the sentence.
  */
 export function errorArgs(template: string, message: string): Record<string, string> | null {
   const names: string[] = [];
@@ -89,7 +91,7 @@ export function errorArgs(template: string, message: string): Record<string, str
       return '([\\s\\S]*?)';
     })
     .join('');
-  const match = new RegExp(`^${source}`).exec(message);
+  const match = new RegExp(`^${source}${/\{\w+\}$/.test(template) ? '$' : ''}`).exec(message);
   if (!match) return null;
   return Object.fromEntries(names.map((name, i) => [name, match[i + 1] ?? '']));
 }

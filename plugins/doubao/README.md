@@ -13,24 +13,73 @@ unpacked).
 `open-artifacts agents list` shows whether Doubao Work is on this computer and which version of the plugin it has
 (Desktop: **Agent plugins** in the sidebar). The version is read from the skill Doubao Work copies from the plugin
 when a task starts, `…/DoubaoWork/<profile>/.doubaowork/agent_mode/workspace/.user_skills/open-artifacts/SKILL.md` (under
-`~/Library/Application Support/` on macOS). Open Artifacts does not install into Doubao Work, which has no command line
-for plugins: it gives the steps (`open-artifacts agents guide doubao`, Desktop: **Steps**).
+`~/Library/Application Support/` on macOS). `agents list` looks for Doubao Work on macOS only: where it keeps its files
+on other systems is not known.
+
+### One command
+
+```bash
+open-artifacts agents install doubao
+```
+
+Or **Install** on Doubao Work's row in Open Artifacts Desktop (**Agent plugins** in the sidebar). Without Open
+Artifacts on the computer, run it with npx:
+
+```bash
+npx -y @openartifactsai/cli@latest agents install doubao
+```
+
+When your npm uses a mirror (such as npmmirror) that does not have the latest release yet, add
+`--registry=https://registry.npmjs.org`: `npx -y --registry=https://registry.npmjs.org @openartifactsai/cli@latest
+agents install doubao`.
+
+It uploads the plugin as a personal plugin through Doubao's developer command line, `dbx` (`@doubao-dev/cli`): a
+`dbx` on your `PATH`, or else `npx -y @doubao-dev/cli@1` run by a Node.js 22.13.0 or later (`OPEN_ARTIFACTS_DBX_BIN`
+names another one). Without either, `agents list` says the command line was not found and offers the steps by hand.
+
+1. **Sign in.** The first time, the command stops with a link to Doubao's sign-in page (`https://open.doubao.com/…`)
+   and a code. Open the link, check that the page shows the same code, approve, then run the command again within 10
+   minutes (Desktop: the row shows the code and **Open the Sign-in Page**; press **Install** again). What finishes the
+   sign-in is kept in a file only you can read, `<home>/agent-plugins/.doubao-sign-in.json`, and deleted on the next run
+   whatever happens; it is never printed. dbx keeps its own sign-in in `~/.dbx/`, which Open Artifacts never reads.
+2. **Find the plugin.** It lists your personal plugins (`dbx list --source personal --type plugin`) and keeps the ones
+   named **Open Artifacts**. It pulls each one and checks that its `plugin.json` names `open-artifacts`, so the upload
+   replaces this plugin rather than adding a second one. A plugin of that name that is not this one is left alone.
+3. **Upload.** It uploads the plugin this Open Artifacts carries (`dbx upload`), in a temporary folder removed
+   afterwards, then checks with `dbx status` that Doubao has the version just uploaded. When Doubao refuses the plugin,
+   the command says what Doubao printed.
+4. **Start a new 「本地电脑」 task.** Doubao Work loads a plugin when a task starts. Until then `agents list` shows the
+   version uploaded, with a note that it loads with the next task.
+
+The upload is recorded in `<home>/agent-plugins/installs.json` (the resource id and version Doubao gave it).
+
+It is a personal plugin: only you see it. It shows as **Open Artifacts**, turned on, under Settings →
+「插件·技能·连接器」 → 「插件」 → 个人 (Personal). Doubao Work gives a personal upload a version of its own (1.0.0,
+then 1.0.1…) and does not show the one in the ZIP; `agents list` reads the real one from the skill.
+
+Open Artifacts does not remove it: open 「管理」 (Manage) in the 「插件」 tab of 「插件 · 技能」.
+
+### Ask Doubao Work to do it
+
+`open-artifacts agents guide doubao` (Desktop: **Steps**, then **Copy the Prompt**) gives a message to paste into a
+「本地电脑」 task. Doubao's agent runs the install command with this computer's Open Artifacts, sends you the sign-in
+link and code when it asks for them, and tells you to start a new task when it is done (or that the plugin is up to
+date already, when there is nothing to upload). Inside a Doubao Work task,
+`agents install doubao` and `agents update doubao` are the only `agents` commands its agent may run.
+
+### By hand
 
 1. Get the plugin, `open-artifacts-doubao.zip`: from the **Assets** of a
    [GitHub Release](https://github.com/openartifactsai/open-artifacts/releases), or with
-   `open-artifacts agents prepare doubao` (Desktop: **Prepare the ZIP**), which writes the one this Open Artifacts
-   carries to `<home>/agent-plugins/doubao/open-artifacts-doubao.zip` (nothing is downloaded). From a source checkout,
-   `node scripts/build-plugins.mjs` writes `dist/plugins/open-artifacts-doubao.zip`.
+   `open-artifacts agents prepare doubao`, which writes the one this Open Artifacts carries to
+   `<home>/agent-plugins/doubao/open-artifacts-doubao.zip` (nothing is downloaded). In Desktop, **Download the ZIP** in
+   the **Steps** dialog makes it when needed, saves it to your Downloads folder as `open-artifacts-doubao-<version>.zip`
+   and shows it in the Finder. From a source checkout, `node scripts/build-plugins.mjs` writes
+   `dist/plugins/open-artifacts-doubao.zip`.
 2. In Doubao Work, open 「插件 · 技能」 (Plugins · Skills) in the sidebar and the 「插件」 (Plugins) tab, choose
    「+ 添加」 (Add) at the top right, then 「上传插件」 (Upload plugin), and pick the ZIP.
 
-It is a personal plugin: only you see it. It shows as **Open Artifacts**, turned on, under Settings →
-「插件·技能·连接器」 → 「插件」 → 个人 (Personal). Doubao Work gives a personal upload a version of its own (1.0.0) and does
-not show the one in the ZIP; `agents list` reads the real one from the skill. Doubao copies the skill into its
-`.user_skills/` folder when the next task starts.
-
-`agents list` looks for Doubao Work on macOS only: where it keeps its files on other systems is not known. To remove
-the plugin, open 「管理」 (Manage) in the 「插件」 tab of 「插件 · 技能」.
+Doubao copies the skill into its `.user_skills/` folder when the next task starts.
 
 ## Use it
 
@@ -43,9 +92,10 @@ the plugin, open 「管理」 (Manage) in the 「插件」 tab of 「插件 · �
 
 ## Upgrade
 
-Upload the new ZIP the same way: from the new release's Assets, or run `open-artifacts agents prepare doubao` again
-after updating Open Artifacts. The new plugin downloads its own version the first time it runs, unless a runtime at
-least that new is already on the computer.
+Run `open-artifacts agents update doubao` (or `install` again; Desktop: **Update**) after updating Open Artifacts: it
+uploads the new plugin over the same one, signing in again first when dbx asks. The prompt does the same from a
+Doubao task. By hand, upload the new ZIP the same way. The new plugin downloads its own version the first time it
+runs, unless a runtime at least that new is already on the computer.
 
 ## What it adds
 
@@ -167,4 +217,10 @@ the machine policy, the environment the runtime gets) and the profile are unit t
 puts a skill and runs it as Doubao does, in a task folder, with a fake npm registry: the first call downloads and
 installs the runtime, the artifact lands in the task folder owned by `doubao:<MCP_VM_CONVERSATION_ID>`.
 
-Not checked: Windows, and a download over a slow connection inside one Doubao command.
+The one-command install (`agents install doubao`) is tested with a fake `dbx` that keeps a sign-in, a list of
+personal plugins and their versions: unit tests (`packages/daemon/test/agent-apps-doubao.test.ts`) and the `agents`
+end-to-end suite's Doubao case, which also runs it inside a Doubao session, where only `install doubao` and
+`update doubao` are allowed.
+
+Not checked: Windows, a download over a slow connection inside one Doubao command, and the one-command install
+against Doubao's real open platform.

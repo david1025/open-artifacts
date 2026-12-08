@@ -86,9 +86,9 @@ open-artifacts agents install claude-code
 
 Orca は、プラグインに何を許可するかを一度だけ確認します。Desktop ではその場で尋ね、コマンドラインでは `--approve <fingerprint>` を付けて
 もう一度実行するよう案内します。ZCode は自分のプラグインストアからしかプラグインをインストールしないため、`open-artifacts agents guide zcode`
-が手順を表示し、`open-artifacts agents prepare zcode` がその手順で使うフォルダーを用意します。豆包工作（Doubao Work）は
-アプリ内でアップロードした ZIP しか受け付けないため、`open-artifacts agents guide doubao` が手順を表示し、
-`open-artifacts agents prepare doubao` がその ZIP を作ります。下の表は、もう一つの方法で、各プラグイン専用のリポジトリーからアプリ自身のコマンドでインストールします。
+が手順を表示し、`open-artifacts agents prepare zcode` がその手順で使うフォルダーを用意します。豆包工作（Doubao Work）では、
+`open-artifacts agents install doubao` が豆包の開発者向けコマンドラインでプラグインをアップロードします（初回は豆包のページでサインインします）。
+`open-artifacts agents guide doubao` は、豆包のタスクに貼り付けるプロンプトと、ZIP を手でアップロードする手順も表示します。下の表は、もう一つの方法で、各プラグイン専用のリポジトリーからアプリ自身のコマンドでインストールします。
 1 台のコンピューターでは、どちらか一方に統一してください。切り替えたときの動作も含め、詳しくは [Install and upgrade](plugins/README.md#install-and-upgrade) にあります。
 
 | エージェントアプリ | インストール |
@@ -103,7 +103,7 @@ Orca は、プラグインに何を許可するかを一度だけ確認します
 | [ZCode](plugins/zcode/README.md) | `https://github.com/openartifactsai/open-artifacts-zcode` を恒久的な場所にクローンし、Plugin Marketplace でそのフォルダーをプラグインマーケットプレイスとして追加して、一覧から **Open Artifacts** をインストールします。 |
 | [Devin](plugins/devin/README.md)（CLI、Devin Desktop） | `devin plugins install openartifactsai/open-artifacts-devin` を実行し、新しいセッションを始めます。 |
 | [WorkBuddy](plugins/workbuddy/README.md)（WorkBuddy AI デスクトップアプリ） | WorkBuddy で `openartifactsai/open-artifacts-workbuddy`（または展開した `open-artifacts-plugins` フォルダー）をプラグインマーケットプレイスとして追加し、そこから **Open Artifacts** をインストールして、新しいタスクを始めます。 |
-| [豆包工作](plugins/doubao/README.md)（Doubao Work） | リリースの **Assets** から `open-artifacts-doubao.zip` をダウンロードします。豆包工作で「插件 · 技能」（プラグイン・スキル）を開き、「插件」タブの「+ 添加」（追加）から「上传插件」（プラグインをアップロード）を選んで、その ZIP を指定します。「本地电脑」（ローカルコンピューター）のタスクで、名前を挙げて頼む（「用 Open Artifacts 做……」）か、「技能」（スキル）から選びます。名前を挙げない依頼は豆包自身のスキルが受けます。初回の利用時にランタイム（約 26 MB）をダウンロードします。 |
+| [豆包工作](plugins/doubao/README.md)（Doubao Work、macOS） | `npx -y @openartifactsai/cli@latest agents install doubao` を実行します（または Open Artifacts Desktop の **Agent plugins** で **Install**。npm のミラーが最新版に追いついていないときは `-y` の後に `--registry=https://registry.npmjs.org` を付けます）。初回は表示されるサインインのリンクを開き、コードを確かめて承認してから、もう一度実行します。そのあと新しい「本地电脑」（ローカルコンピューター）のタスクで、名前を挙げて頼む（「用 Open Artifacts 做……」）か、「技能」（スキル）から選びます。名前を挙げない依頼は豆包自身のスキルが受けます。手でインストールする場合は、リリースの **Assets** にある `open-artifacts-doubao.zip` を「插件 · 技能」（プラグイン・スキル）の「插件」タブの「+ 添加」（追加）→「上传插件」（プラグインをアップロード）でアップロードします。初回の利用時にランタイム（約 26 MB）をダウンロードします。 |
 | [Orca](plugins/orca/README.md)（1.4.276 以降） | 各エージェント自身のプラグインと併用します。`orca plugin install https://github.com/openartifactsai/open-artifacts-orca` を実行し、表示されるアクセス権を確認してから、出力された `--approve <fingerprint>` を付けてもう一度実行します。 |
 | [Web 版の ChatGPT](plugins/chatgpt/README.md) | 展開した `chatgpt/` フォルダーにあるビルド済みのコネクターを実行し、HTTPS で接続します。 |
 | [DeepSeek Harness](https://www.npmjs.com/package/dsh-open-artifacts) | Plugins で **Add plugin** を選び、npm パッケージとして `dsh-open-artifacts` を入力します。CLI では、Web プロファイル向けに `dsh plugin --profile web add dsh-open-artifacts` を実行します（dsh をインストールしていない場合は `npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-open-artifacts`。pnpm が必要です）。 |
@@ -115,7 +115,7 @@ Orca は、プラグインに何を許可するかを一度だけ確認します
 `copilot plugin update`、`devin plugins update`、クローンしたフォルダーでは `git pull`）を実行してください。これらのリポジトリーはリリースのたびに更新されます。
 `open-artifacts agents install` でインストールした場合は、Open Artifacts を更新したあとに `open-artifacts agents update --all` を実行します。
 ZIP またはソースのチェックアウトからインストールした場合は、ガイドの Upgrade の節に、リポジトリーへの切り替え方と、新しい ZIP で展開済みフォルダーを置き換える方法があります。
-豆包工作では、新しいリリースの `open-artifacts-doubao.zip` をアップロードします。
+豆包工作では、`open-artifacts agents update doubao`（またはインストールのコマンドをもう一度）を実行するか、新しいリリースの `open-artifacts-doubao.zip` をアップロードします。
 
 Open Artifact（0.22 以前、プラグイン名は `open-artifact`）から移る場合：切り替えるまで古いプラグインはそのまま動き、
 ランタイムも自動で更新され続けます。切り替えは、`open-artifacts agents migrate <app>` を実行するか、古いプラグインをアンインストールしてから、上の表のとおり `open-artifacts` を

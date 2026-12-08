@@ -134,7 +134,9 @@ for such an agent and it is idle, the daemon types one fixed line into its termi
 The home folder also holds `agent-plugins/`, which is not a setting: the plugin folders `open-artifacts agents install`
 assembles for the agent apps (laid out as a marketplace, the apps' own commands install from it; for Hermes and Devin,
 the folder the app is given, which `agents install` makes and `agents update` replaces; for ZCode, the folder
-`agents prepare` makes; for Doubao Work, the ZIP it writes, `agent-plugins/doubao/open-artifacts-doubao.zip`), and `agent-plugins/installs.json`, which records only what that command installed or prepared,
+`agents prepare` makes; for Doubao Work, the ZIP it writes, `agent-plugins/doubao/open-artifacts-doubao.zip`, and,
+for at most 10 minutes between two runs of `agents install doubao`, `agent-plugins/.doubao-sign-in.json`, readable by
+you alone, which finishes signing in to Doubao), and `agent-plugins/installs.json`, which records only what that command installed or prepared,
 under a lock (`installs.json.lock`) while one action writes it. Leave them to the command: see
 [Install and upgrade](../plugins/README.md#install-and-upgrade).
 
@@ -254,8 +256,13 @@ from there on its own.
 with a dot while something there can be updated) or **Agent Plugins…** (in the app menu on macOS, the **File** menu on
 Windows). It lists the agent apps found
 on this computer with the version of the Open Artifacts plugin in each, and installs, updates or removes it with one
-click, through each app's own command line where it has one; ZCode and Doubao Work, which install plugins only in
-their own app, get the steps instead ([the same as `open-artifacts agents`](../plugins/README.md#install-and-upgrade)). When Orca asks you
+click, through each app's own command line where it has one; ZCode, which installs plugins only in its own app, gets
+the steps instead ([the same as `open-artifacts agents`](../plugins/README.md#install-and-upgrade)). Doubao Work's
+plugin is uploaded with Doubao's developer command line (`dbx`) when it is found: the first time, the row shows the
+sign-in code with **Open the Sign-in Page**, and once you approve there you press **Install** (or **Update**) again.
+Its **Steps** have **Download the ZIP**, which saves the plugin ZIP to your Downloads folder as
+`open-artifacts-doubao-<version>.zip` and shows it, and **Copy the Prompt**, a message in this app's language to paste
+into a 「本地电脑」 task so Doubao's agent installs it itself. When Orca asks you
 to approve what the plugin may do, the page asks with what it may do and **Approve** goes on. Under **Skill for other agents** it
 lists every global skills folder (installed or not) and every project with a copy of the skill, each with its version
 and Install, Update or Uninstall; **Add Projects…** puts a whole copy into several projects at once (in `.agents/skills`
