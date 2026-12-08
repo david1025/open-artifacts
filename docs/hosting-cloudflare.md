@@ -540,7 +540,11 @@ Providers work as on Node ([hosting-server.md](hosting-server.md#sign-in-provide
 origin: `https://open-artifacts.<your-subdomain>.workers.dev/auth/oidc:<id>/callback` for OIDC providers, or
 `.../auth/github/callback` for GitHub. Put `OA_AUTH` in with
 `wrangler secret put OA_AUTH`, since it holds client secrets. Run here: an OIDC sign-in against an issuer on 127.0.0.1
-under `wrangler dev` (`e2e/cloudflare-sign-in.test.mjs`); not run against a real OIDC provider or GitHub.
+under `wrangler dev` (`e2e/cloudflare-sign-in.test.mjs`). Run on a Cloudflare account (2026-12-08): an OIDC sign-in
+against a test issuer; the start of a Google sign-in (it reads Google's discovery document); the GitHub token request,
+with a made-up client that GitHub refused. Not run with a real Google or GitHub app. An issuer that is itself a Worker
+on the same account's `workers.dev` cannot be reached from the site (Cloudflare answers 404) unless the
+site's `compatibility_flags` add `global_fetch_strictly_public`.
 
 **Cloudflare Access** can sign people in instead: `{"kind":"cloudflare-access","teamDomain":"https://<team>.cloudflareaccess.com","aud":"<application AUD tag>"}`
 in `OA_AUTH`. The site checks the `Cf-Access-Jwt-Assertion` on every request (signature, issuer, audience, expiry).
@@ -548,9 +552,11 @@ Paths that programs call with their own tokens must **bypass** Access: `/api/ope
 `/.well-known/oauth-*`, `/oauth/token`, `/oauth/register`, `/oauth/revoke`; the content hosts need no Access
 application. `deploy/cloudflare/README.md` ("Cloudflare Access") has the full table and two layouts. An assertion the
 site refuses signs nobody in, and the reason goes to the Worker's log (Workers Logs, `wrangler tail`):
-`cloudflare access: assertion refused (…)`, one line per kind of refusal every 10 minutes; `keys: …` means the Worker
-could not fetch the team's keys. **Not run** against a real Access application, here or on 2026-11-22: the token check's
-unit tests ran, and under `wrangler dev` a refused assertion and its log line (`e2e/cloudflare-sign-in.test.mjs`).
+`cloudflare access: assertion refused (…)`, one line per kind of refusal every 10 minutes from each isolate the Worker
+runs in; `keys: …` means the Worker could not fetch the team's keys. **Not run** against a real Access application,
+here or on 2026-11-22: the token check's unit tests ran, and under `wrangler dev` a refused assertion and its log line
+(`e2e/cloudflare-sign-in.test.mjs`); on a Cloudflare account (2026-12-08), a team domain that does not exist: its keys
+answered 404 and the refusal reached `wrangler tail`.
 
 ## Costs
 

@@ -65,7 +65,7 @@ const shown = (value: unknown): string => JSON.stringify(String(value).slice(0, 
 /**
  * The Access provider. `fetcher` fetches the team's keys (tests stub it); `log` hears why `verify` refused an
  * assertion. A request's refused assertion (`fromRequest`) goes to the host's log, one line per kind of refusal every
- * {@link ACCESS_REFUSAL_LOG_MS}: a person who passed Access but is not signed in shows up there with the reason.
+ * {@link ACCESS_REFUSAL_LOG_MS} from each process (each isolate, on Workers): a person who passed Access but is not signed in shows up there with the reason.
  */
 export function cloudflareAccessProvider(config: CloudflareAccessConfig, fetcher: typeof fetch, log?: (line: string) => void): IdentityProvider & {
   verify(token: string, nowMs: number): Promise<ExternalIdentity | null>;

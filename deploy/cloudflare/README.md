@@ -306,7 +306,7 @@ OA_AUTH=[{"kind":"cloudflare-access","teamDomain":"https://<team>.cloudflareacce
   `<teamDomain>/cdn-cgi/access/logout`, and the API answer carries it as `accessLogoutUrl`.
 - An assertion the host refuses signs nobody in (the request goes on as anonymous) and its reason goes to the Worker's
   log (Workers Logs, `wrangler tail`): `cloudflare access: assertion refused (…)`, one line per kind of refusal every
-  10 minutes, since Access sends its assertion with every request. `keys: …` means the Worker could not fetch the
+  10 minutes from each isolate the Worker runs in, since Access sends its assertion with every request. `keys: …` means the Worker could not fetch the
   team's keys.
 
 ### Which paths Access may guard
@@ -337,7 +337,8 @@ Two layouts:
 
 Neither layout was run against a real Access application; the JWT check is covered by unit tests
 (`packages/host/test/auth-cloudflare-access.test.ts`) with locally made keys, and `e2e/cloudflare-sign-in.test.mjs`
-runs a refused assertion and its log line on workerd under `wrangler dev`.
+runs a refused assertion and its log line on workerd under `wrangler dev`. On a Cloudflare account (2026-12-08), with a
+team domain that does not exist: the keys request answered 404, and the refusal reached `wrangler tail`.
 
 ## Published types
 
