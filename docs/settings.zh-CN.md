@@ -195,6 +195,8 @@ open-artifacts config unset artifactsLocation [--local | --project]
 | 自托管站点的数据 `~/.open-artifact-host` | `~/.open-artifacts-host` | 没设 `OA_DATA_DIR`、只有旧目录时用它（[自托管](hosting.zh-CN.md)）。 |
 | Motion 配音用的包 `~/.cache/open-artifact/tts` | `~/.cache/open-artifacts/tts` | 原地使用；新装的放到新目录。 |
 
+在 macOS 和 Linux 上，如果你把旧主目录设成了符号链接，迁移会在新位置创建一个指向同一作品库的链接，并保留原来的链接。
+
 ## 首页上的设置
 
 首页（`open-artifacts open`，或者 daemon 的地址 `http://127.0.0.1:<port>/`）就是作品库页面，和 Open Artifacts Desktop

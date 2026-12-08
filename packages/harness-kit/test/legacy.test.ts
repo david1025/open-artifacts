@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import fs, { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
@@ -174,12 +174,41 @@ describe('resolveHome: the home before 0.23 moved once, or kept', () => {
     const elsewhere = join(user, 'Dropbox', 'oa');
     library(elsewhere, 'kept elsewhere\n');
     mkdirSync(join(user, '.agents'));
-    symlinkSync(elsewhere, old, process.platform === 'win32' ? 'junction' : 'dir');
+    const linkTarget = process.platform === 'win32' ? elsewhere : '../Dropbox/oa';
+    symlinkSync(linkTarget, old, process.platform === 'win32' ? 'junction' : 'dir');
     const found = resolveHomeDetail({ userHome: user, env: {}, cache: false });
     assert.equal(found.choice, 'moved');
     assert.equal(realpathSync(fresh), realpathSync(elsewhere));
     assert.equal(realpathSync(old), realpathSync(elsewhere));
+    if (process.platform !== 'win32') assert.equal(readlinkSync(old), linkTarget);
     assert.equal(readFileSync(join(fresh, 'settings.json'), 'utf8'), 'kept elsewhere\n');
+  });
+
+  it('a competing move cannot replace a linked home with a link to itself', { skip: process.platform === 'win32' ? 'POSIX can replace an existing symlink with rename' : false }, ({ mock }) => {
+    const { user, fresh, old } = userFolder();
+    const elsewhere = join(user, 'library');
+    library(elsewhere);
+    mkdirSync(join(user, '.agents'));
+    symlinkSync(elsewhere, old, 'dir');
+    const stat = fs.statSync;
+    const intercepted = mock.method(fs, 'statSync', (path: Parameters<typeof stat>[0]) => {
+      const result = stat(path);
+      if (path === old && !existsSync(fresh)) {
+        // Another process completes its move just after the current one sees the old link.
+        fs.renameSync(old, fresh);
+        symlinkSync(fresh, old, 'dir');
+      }
+      return result;
+    });
+    syncBuiltinESMExports();
+    try {
+      assert.equal(resolveHome({ userHome: user, env: {} }), fresh);
+      assert.equal(realpathSync(fresh), elsewhere);
+      assert.equal(realpathSync(old), elsewhere);
+    } finally {
+      intercepted.mock.restore();
+      syncBuiltinESMExports();
+    }
   });
 
   it('the old home cannot be moved: it is used this time, with a note and a fix', { skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs a folder its user cannot write to' : false }, () => {

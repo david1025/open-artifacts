@@ -11,7 +11,7 @@
  * once.
  */
 
-import { lstatSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -98,7 +98,7 @@ export type HomeChoice =
   | 'explicit'
   /** The default home: it was there, or no home was (it is made when needed). */
   | 'new'
-  /** The old home was moved to the default place just now, and a link to it left where it was. */
+  /** The old home became available at the default place just now, with a link to the library at the old path. */
   | 'moved'
   /** The old home and the new one are both folders: the old one is used, nothing is moved. */
   | 'both'
@@ -193,14 +193,20 @@ function linkFolder(target: string, at: string): void {
 }
 
 /**
- * Moves the old home to the new place and leaves a link to it where it was, so an older version that still runs
- * finds its library there. `null` when it worked; else why not, with the home back where it was when it could be.
+ * Makes the library available at the new path and keeps the old path working for older versions. Returns `null`
+ * on success. If installing the compatibility link fails after a rename, it tries to move the library back.
  */
-function moveHome(legacy: string, target: string): { error: string; stage: 'rename' | 'rolled-back' | 'rollback-failed' } | null {
+function moveHome(legacy: string, target: string, copyLink: boolean): { error: string; stage: 'move' | 'rolled-back' | 'rollback-failed' } | null {
   try {
+    if (copyLink) {
+      // Rename can replace an existing symlink on POSIX. Create the new link exclusively so another process's
+      // completed move cannot be replaced. The paths are siblings, so relative link targets still work.
+      linkFolder(readlinkSync(legacy), target);
+      return null;
+    }
     renameSync(legacy, target);
   } catch (error) {
-    return { error: errorText(error), stage: 'rename' };
+    return { error: errorText(error), stage: 'move' };
   }
   try {
     linkFolder(target, legacy);
@@ -249,7 +255,7 @@ function decide(userHome: string, migrate: boolean, retriesLeft = RENAME_RETRIES
   const defaultIsFolder = isDirectory(defaultPath);
   const old = lstatOrNull(legacyPath);
   const oldIsFolder = !!old && old.isDirectory() && !old.isSymbolicLink();
-  // A link at the old place that leads to a folder (the person's own) also counts as the old home, and is moved too.
+  // A link at the old place that leads to a folder (the person's own) also counts as the old home.
   const oldLeadsToFolder = !!old && old.isSymbolicLink() && isDirectory(legacyPath);
   if (defaultIsFolder) {
     if (oldIsFolder) {
@@ -267,9 +273,13 @@ function decide(userHome: string, migrate: boolean, retriesLeft = RENAME_RETRIES
   }
   if (!oldIsFolder && !oldLeadsToFolder) return { path: defaultPath, choice: 'new', ...base };
   if (!migrate) return { path: legacyPath, choice: 'move-failed', ...base, note: `Using the home ${legacyPath} (the home before 0.23).` };
-  const failed = moveHome(legacyPath, defaultPath);
+  const copyLink = oldLeadsToFolder && process.platform !== 'win32';
+  const failed = moveHome(legacyPath, defaultPath, copyLink);
   if (!failed) {
-    return { path: defaultPath, choice: 'moved', ...base, note: `Moved the home ${legacyPath} to ${defaultPath}; ${legacyPath} now links to it.` };
+    const note = copyLink
+      ? `The home ${defaultPath} now links to the same folder as ${legacyPath}.`
+      : `Moved the home ${legacyPath} to ${defaultPath}; ${legacyPath} now links to it.`;
+    return { path: defaultPath, choice: 'moved', ...base, note };
   }
   if (failed.stage === 'rollback-failed') {
     return {
@@ -283,7 +293,7 @@ function decide(userHome: string, migrate: boolean, retriesLeft = RENAME_RETRIES
   if (isDirectory(defaultPath)) return decide(userHome, false);
   // Windows can refuse a competing rename before the destination becomes visible. Recheck both paths after a short
   // wait. If the old home stays locked, fall back as usual once the retry budget is spent.
-  if (failed.stage === 'rename' && retriesLeft > 0 && RENAME_CONTENTION_ERRORS.has(failed.error)) {
+  if (failed.stage === 'move' && retriesLeft > 0 && RENAME_CONTENTION_ERRORS.has(failed.error)) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_RETRY_DELAY_MS);
     return decide(userHome, true, retriesLeft - 1);
   }
@@ -322,7 +332,8 @@ export function resolveHomeDetail(options: ResolveHomeOptions = {}): HomeResolut
  * - the default `~/.agents/open-artifacts` when it exists, except when the old `~/.agents/open-artifact` is a folder
  *   too (not a link): then the old one, and nothing is moved (the daemon's log and `doctor` say so);
  * - the old home when only it exists is moved to the default place, and a link (a junction on Windows) left where it
- *   was; when that fails, the old home is used this time and the next process tries again;
+ *   was. An existing POSIX symlink is copied to the new path. When the move fails, the old home is used this time
+ *   and the next process tries again;
  * - neither: the default.
  *
  * Found once per process (the same answer every time); safe when several processes start at once.

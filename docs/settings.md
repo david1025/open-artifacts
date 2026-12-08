@@ -215,6 +215,9 @@ an install, an older app or plugin and your own files carry on as they were. New
 | A self-hosted site's data `~/.open-artifact-host` | `~/.open-artifacts-host` | Used while `OA_DATA_DIR` is not set and only the old folder is there ([Self-hosting](hosting.md)). |
 | The Motion voice-over package in `~/.cache/open-artifact/tts` | `~/.cache/open-artifacts/tts` | Used where it is; a new install goes into the new folder. |
 
+On macOS and Linux, if you set up the old home as a symbolic link, migration creates a link to the same library at
+the new path and keeps your original link.
+
 ## Settings on the home page
 
 The home page (`open-artifacts open`, or the daemon's address, `http://127.0.0.1:<port>/`) is the library page, the
