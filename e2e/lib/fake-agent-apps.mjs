@@ -33,8 +33,10 @@
  *   omp      plugin install <name>@<version>; plugin uninstall of one not installed exits 1 (from its source, not run)
  *   devin    signed out (no ~/.config/devin/fake-signed-in) every plugins command exits 1 with Devin's sentence;
  *            signed in, what it installed is in fake-plugins.json (where the real one keeps it is not known)
- *   orca     not running (no orca-runtime.json) exits 1 with runtime_unavailable; an install exits 3 with
- *            approval_required and the fingerprint until run again with --approve <it> (then kept for updates)
+ *   orca     not running (no orca-runtime.json) a plugin command exits 1 with runtime_unavailable; status --json says
+ *            whether it runs; open --json writes orca-runtime.json (with fake-open-fails there, it exits 1 with
+ *            runtime_open_timeout); an install exits 3 with approval_required and the fingerprint until run again
+ *            with --approve <it> (then kept for updates)
  *   dsh      plugin --profile <p> add|remove <package>: the profile's package.json and node_modules; the desktop
  *            profile must exist; remove of a missing package exits 1
  *   dsh-cli  npm's dsh (`@deepseek-ai/dsh`) on PATH: as dsh, but it refuses the desktop profile, and without a pnpm on
@@ -500,11 +502,27 @@ function devin(args, home) {
   return fail('unknown plugins command');
 }
 
-/** Orca: only while it runs (`orca-runtime.json`); a plugin that runs code needs `--approve <fingerprint>` once. */
+/**
+ * Orca: plugin commands only while it runs (`orca-runtime.json`); a plugin that runs code needs `--approve
+ * <fingerprint>` once. `status --json` says whether it runs, as the real one does either way; `open --json` starts it
+ * (writes `orca-runtime.json`), unless a `fake-open-fails` file is in its folder: then it times out as the real one does.
+ */
 function orca(args, home) {
   const dir = join(home, 'Library', 'Application Support', 'orca');
   const lockFile = join(dir, 'plugins', 'plugins.lock.json');
+  const runtime = join(dir, 'orca-runtime.json');
   const answer = (code, error) => ({ code, stdout: JSON.stringify({ id: 'local', ok: false, error, _meta: { runtimeId: null } }, null, 2), stderr: '' });
+  const status = () => {
+    const running = existsSync(runtime);
+    const result = { target: { kind: 'local' }, app: { running, pid: running ? 1 : null }, runtime: { state: running ? 'ready' : 'not_running', reachable: running, runtimeId: running ? 'runtime-1' : null }, graph: { state: running ? 'ready' : 'not_running' } };
+    return ok(JSON.stringify({ id: 'local-status', ok: true, result, _meta: { runtimeId: running ? 'runtime-1' : 'none' } }, null, 2));
+  };
+  if (args[0] === 'status') return status();
+  if (args[0] === 'open') {
+    if (existsSync(join(dir, 'fake-open-fails'))) return answer(1, { code: 'runtime_open_timeout', message: 'Timed out waiting for an Orca desktop window. The runtime may still be running headlessly.' });
+    writeJsonFile(runtime, { pid: 1 });
+    return status();
+  }
   if (args[0] !== 'plugin') return fail('unknown command');
   if (!existsSync(join(dir, 'orca-runtime.json'))) return answer(1, { code: 'runtime_unavailable', message: `Could not read Orca runtime metadata at ${join(dir, 'orca-runtime.json')}.` });
   const [, sub, target] = args;

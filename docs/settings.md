@@ -263,7 +263,8 @@ sign-in code with **Open the Sign-in Page**, and once you approve there you pres
 Its **Steps** (in the row's **⋯** menu when **Install** or **Update** is the row's button, or once the plugin is up to
 date: the row then has no button, as for the other apps) have **Download the ZIP**, which saves the plugin ZIP to your Downloads folder as
 `open-artifacts-doubao-<version>.zip` and shows it, and **Copy the Prompt**, a message in this app's language to paste
-into a 「本地电脑」 task so Doubao's agent installs it itself. When Orca asks you
+into a 「本地电脑」 task so Doubao's agent installs it itself. Orca installs its plugin itself, so when it is not
+running, **Install**, **Update** and **Uninstall** open it in the background first. When Orca asks you
 to approve what the plugin may do, the page asks with what it may do and **Approve** goes on. Under **Skill for other agents** it
 lists every global skills folder (installed or not) and every project with a copy of the skill, each with its version
 and Install, Update or Uninstall; **Add Projects…** puts a whole copy into several projects at once (in `.agents/skills`

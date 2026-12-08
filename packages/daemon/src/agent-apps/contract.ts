@@ -294,6 +294,7 @@ export const AGENT_CODES = {
   'step-plugin-update': 'Update the plugin with the app.',
   'step-plugin-uninstall': 'Uninstall the plugin with the app.',
   'step-legacy-uninstall': 'Uninstall the old name with the app.',
+  'step-app-open': 'Open the app in the background.',
   'step-legacy-marketplace-remove': 'Remove the old marketplace from the app.',
   'step-remove-folder': 'Remove the plugin folder.',
   'step-remove-legacy-folder': 'Remove the old plugin folder.',

@@ -506,19 +506,33 @@ describe('open-artifacts agents', { skip }, () => {
     assert.equal(readJson(path.join(market(), 'installs.json')).apps.devin.method, 'cli');
 
     if (process.platform === 'darwin') {
-      // Orca: only while it runs, and the fingerprint it asks for is the person's to give.
+      // Orca: its command line works only while Orca runs, so a closed Orca is opened in the background first; one
+      // that cannot be opened is app_not_running; the fingerprint it asks for is the person's to give.
       clearCalls();
+      const orcaDir = path.join(home, 'Library', 'Application Support', 'orca');
+      fs.writeFileSync(path.join(orcaDir, 'fake-open-fails'), '');
       const closed = await act('migrate', 'orca');
       assert.equal(closed.json.error.code, 'app_not_running');
-      writeJson(path.join(home, 'Library', 'Application Support', 'orca', 'orca-runtime.json'), { pid: 1 });
+      assert.deepEqual(closed.json.steps.map((step) => [step.label, step.code]), [['step-app-open', 1], ['step-plugin-install', 1]]);
+      const said = await agents(['migrate', 'orca'], withApps);
+      assert.match(said.stdout, /^exit 1 +Open the app in the background\. +\S*orca open --json$/m, said.stdout);
+      assert.match(said.stdout, /^Not done: Orca is not running: open it, then run again\./m, said.stdout);
+      assert.equal(fs.existsSync(path.join(orcaDir, 'orca-runtime.json')), false);
+      fs.rmSync(path.join(orcaDir, 'fake-open-fails'));
+      clearCalls();
       const asked = await act('migrate', 'orca');
       assert.equal(asked.code, 1);
       assert.equal(asked.json.error.code, 'needs_approval');
+      assert.deepEqual(callLines(), ['orca status --json', 'orca open --json', `orca plugin install openartifactsai/open-artifacts-orca@v${version} --json`]);
+      assert.deepEqual(asked.json.steps.map((step) => [step.label, step.code]), [['step-app-open', 0], ['step-plugin-install', 3]]);
+      assert.equal(fs.existsSync(path.join(orcaDir, 'orca-runtime.json')), true, 'Orca was not opened');
       const fingerprint = /--approve (\S+?)\.$/.exec(asked.json.error.message)[1];
       assert.equal(appOf((await act('list')).json, 'orca').plugin.state, 'legacy', 'nothing changed before the approval');
+      clearCalls();
       const migrated = await act('migrate', 'orca', '--approve', fingerprint);
       assert.equal(migrated.code, 0, migrated.stdout + migrated.stderr);
-      assert.deepEqual(callLines().slice(-2), [`orca plugin install openartifactsai/open-artifacts-orca@v${version} --json --approve ${fingerprint}`, 'orca plugin uninstall someone.open-artifact --json']);
+      // Running now: asked, not opened again.
+      assert.deepEqual(callLines(), ['orca status --json', `orca plugin install openartifactsai/open-artifacts-orca@v${version} --json --approve ${fingerprint}`, 'orca plugin uninstall someone.open-artifact --json']);
       assert.deepEqual([migrated.json.app.plugin.state, migrated.json.app.plugin.legacy], ['current', null]);
 
       // DeepSeek Harness: its own command line, in the desktop profile it made, whether the app is open or not.

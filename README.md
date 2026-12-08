@@ -88,7 +88,7 @@ open-artifacts agents install claude-code
 ```
 
 Orca asks once what the plugin may do: Desktop asks you, and the command line says to run it again with
-`--approve <fingerprint>`. ZCode installs its plugin only in its own plugin store: `open-artifacts agents guide zcode`
+`--approve <fingerprint>`. Orca does the install itself, so a closed Orca is opened in the background first. ZCode installs its plugin only in its own plugin store: `open-artifacts agents guide zcode`
 prints the steps, and `open-artifacts agents prepare zcode` prepares the folder they use. For Doubao Work,
 `open-artifacts agents install doubao` uploads the plugin with Doubao's developer command line, signing in on Doubao's
 page the first time; `open-artifacts agents guide doubao` also gives a prompt to paste into a Doubao task, and the

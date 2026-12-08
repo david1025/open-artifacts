@@ -76,7 +76,7 @@ open-artifacts agents list
 open-artifacts agents install claude-code
 ```
 
-Orca 第一次装会请你批准插件可以做的事：Desktop 会问你，命令行则提示你加上 `--approve <指纹>` 再运行一次。ZCode
+Orca 第一次装会请你批准插件可以做的事：Desktop 会问你，命令行则提示你加上 `--approve <指纹>` 再运行一次。插件由 Orca 自己装，所以 Orca 没开时会先在后台把它打开。ZCode
 只能在它自己的插件市场里装：`open-artifacts agents guide zcode` 打印步骤，`open-artifacts agents prepare zcode`
 准备好步骤里要用的文件夹。豆包工作用 `open-artifacts agents install doubao`：它通过豆包的开发者命令行上传插件，第一次要在豆包的页面上登录；
 `open-artifacts agents guide doubao` 还给出一段可以贴进豆包任务的提示词，以及手动上传 ZIP 的步骤。下表是另一种装法：从各插件自己的仓库安装，用应用自带的命令。一台电脑上请只用其中一种；

@@ -112,7 +112,10 @@ plugins** page (its sidebar's row, the app menu's Agent Plugins…) is a UI over
   `recorded`; Pi (`pi install npm:…@<version>`), OMP (`omp plugin install …@<version>`), DeepSeek Harness (`dsh plugin
   --profile <p> add …@<version>`: the `dsh` inside its `.app`, which alone may change the `desktop` profile, the app open
   or not, else npm's `dsh` on PATH and its `web` profile; a driver's next step with arguments comes from `StepIo.next`) and Orca (the `orca` inside its `.app`,
-  `plugin install openartifactsai/open-artifacts-orca@v<version>`, only while it runs, approval by fingerprint) install from
+  `plugin install openartifactsai/open-artifacts-orca@v<version>`, which only the running app does: when `orca status
+  --json`, asked once per action and not a step, says it is not running, the step `step-app-open` runs `orca open
+  --json` (`open -g`, at most 15 s; its failure is tolerated and the install then says `app_not_running`); approval by
+  fingerprint) install from
   npm or the repository, pinned to the carried version (`AgentDriver.installs` is the source that counts as theirs). These
   also offer `guide` after their actions (`byHand`). `copy` apps (Cursor, Antigravity) get the plugin folder copied into
   their own plugin folder with `.open-artifacts-install.json`. ZCode is the `guide` app, given steps only (it has no
