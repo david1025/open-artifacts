@@ -186,7 +186,7 @@ open-artifacts config unset artifactsLocation [--local | --project]
 
 | 0.23 之前 | 现在 | 怎么处理 |
 | --- | --- | --- |
-| 主目录 `~/.agents/open-artifact` | `~/.agents/open-artifacts` | 0.23 及以后的程序（daemon、命令行、Desktop、应用的适配器）第一次启动时，把它挪到新位置，并在旧位置留一个链接（Windows 上是 junction），旧版本照样找得到你的作品库。挪不动时（Windows 上旧版本的程序还开着里面的文件），这次用旧目录，下次启动再试。两个目录都在时，用旧的，什么都不挪：`open-artifacts doctor` 会警告，并说明怎么只留一个。用 `OPEN_ARTIFACTS_HOME` 或 `--home` 指定的主目录原样使用，除非指的正是这两个位置之一。 |
+| 主目录 `~/.agents/open-artifact` | `~/.agents/open-artifacts` | 0.23 及以后的程序（daemon、命令行、Desktop、应用的适配器）第一次启动时，把它挪到新位置，并在旧位置留一个链接（Windows 上是 junction），旧版本照样找得到你的作品库。如果另一个程序正在迁移目录，启动时会短暂重试，以便找到新路径。如果迁移仍然失败，例如 Windows 上旧版程序还开着目录里的文件，本次使用旧目录，下次启动再试。两个目录都在时，启动时使用旧目录，`open-artifacts doctor` 会说明怎么只留一个。用 `OPEN_ARTIFACTS_HOME` 或 `--home` 指定的主目录原样使用，除非指的正是这两个位置之一。 |
 | Open Artifacts 文件夹 `~/OpenArtifact` | `~/OpenArtifacts` | 你的设置没指定 `homeWorkspace`、没有 `~/OpenArtifacts` 而有 `~/OpenArtifact` 时用它。不挪。 |
 | 项目的 `.agents/open-artifact/settings.json` | `.agents/open-artifacts/settings.json` | 没有新文件时读它；`config set --project` 写进它。等仓库里的每个人都用上 0.23 或更新的版本，再自己把文件夹改名。 |
 | Open Artifacts 文件夹下项目文件夹里的 `.open-artifact-project.json` | `.open-artifacts-project.json` | 仍然表明这个文件夹属于哪个项目。新建的文件夹用新名字。 |

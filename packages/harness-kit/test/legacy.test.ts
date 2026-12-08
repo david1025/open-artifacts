@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -208,6 +209,32 @@ describe('resolveHome: the home before 0.23 moved once, or kept', () => {
     rmSync(fresh, { recursive: true });
     assert.equal(resolveHomeDetail({ userHome: user, env: {} }), first);
     assert.equal(resolveHome({ userHome: user, env: {} }), fresh);
+  });
+
+  it('retries when a rename reports contention before the destination is visible', ({ mock }) => {
+    const { user, fresh, old } = userFolder();
+    library(old);
+    const rename = fs.renameSync;
+    const errors = ['EEXIST', 'EBUSY'];
+    const intercepted = mock.method(fs, 'renameSync', (from: string, to: string) => {
+      if (from === old && to === fresh) {
+        const code = errors.shift();
+        if (code) throw Object.assign(new Error(code), { code });
+      }
+      rename(from, to);
+    });
+    syncBuiltinESMExports();
+    try {
+      const found = resolveHomeDetail({ userHome: user, env: {} });
+      assert.equal(found.choice, 'moved', found.note);
+      assert.equal(found.path, fresh);
+      assert.equal(intercepted.mock.calls.filter(({ arguments: [from, to] }) => from === old && to === fresh).length, 3);
+      assert.equal(realpathSync(old), realpathSync(fresh));
+      assert.equal(readFileSync(join(fresh, 'settings.json'), 'utf8'), 'library\n');
+    } finally {
+      intercepted.mock.restore();
+      syncBuiltinESMExports();
+    }
   });
 
   it('several processes at once: every one gets the new home, the library moved once', async () => {

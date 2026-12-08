@@ -11,9 +11,9 @@
  * once.
  */
 
-import { lstatSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 /** The prefix of our environment variables. */
 export const ENV_PREFIX = 'OPEN_ARTIFACTS_';
@@ -131,6 +131,9 @@ export interface ResolveHomeOptions {
 }
 
 const resolved = new Map<string, HomeResolution>();
+const RENAME_RETRY_DELAY_MS = 20;
+const RENAME_RETRIES = 50;
+const RENAME_CONTENTION_ERRORS = new Set(['EBUSY', 'EEXIST', 'ENOENT', 'ENOTEMPTY']);
 
 /** Whether two paths are the same folder by name (case aside on Windows, whose folder names ignore it). */
 function samePath(a: string, b: string): boolean {
@@ -169,18 +172,35 @@ function errorText(error: unknown): string {
 
 /** A link at `at` to the folder `target` (a junction on Windows, which needs no privilege). */
 function linkFolder(target: string, at: string): void {
-  symlinkSync(target, at, process.platform === 'win32' ? 'junction' : 'dir');
+  if (process.platform !== 'win32') {
+    symlinkSync(target, at, 'dir');
+    return;
+  }
+  // Windows creates a regular directory before turning it into a junction. Publish the finished junction in one
+  // rename so another start cannot mistake the directory for a separate legacy home.
+  const staging = mkdtempSync(join(dirname(at), '.open-artifact-move-'));
+  try {
+    const junction = join(staging, 'link');
+    symlinkSync(target, junction, 'junction');
+    renameSync(junction, at);
+  } finally {
+    try {
+      rmSync(staging, { recursive: true, force: true });
+    } catch {
+      // Cleanup cannot change whether the junction was published.
+    }
+  }
 }
 
 /**
  * Moves the old home to the new place and leaves a link to it where it was, so an older version that still runs
  * finds its library there. `null` when it worked; else why not, with the home back where it was when it could be.
  */
-function moveHome(legacy: string, target: string): { error: string; movedBack: boolean } | null {
+function moveHome(legacy: string, target: string): { error: string; stage: 'rename' | 'rolled-back' | 'rollback-failed' } | null {
   try {
     renameSync(legacy, target);
   } catch (error) {
-    return { error: errorText(error), movedBack: true };
+    return { error: errorText(error), stage: 'rename' };
   }
   try {
     linkFolder(target, legacy);
@@ -199,9 +219,9 @@ function moveHome(legacy: string, target: string): { error: string; movedBack: b
     }
     try {
       renameSync(target, legacy);
-      return { error: errorText(first), movedBack: true };
+      return { error: errorText(first), stage: 'rolled-back' };
     } catch {
-      return { error: errorText(first), movedBack: false };
+      return { error: errorText(first), stage: 'rollback-failed' };
     }
   }
 }
@@ -221,7 +241,7 @@ function explicitHome(given: string | undefined, userHome: string): HomeResoluti
   return { path, choice: 'explicit', ...base };
 }
 
-function decide(userHome: string, migrate: boolean): HomeResolution {
+function decide(userHome: string, migrate: boolean, retriesLeft = RENAME_RETRIES): HomeResolution {
   const base = defaults(userHome);
   const { defaultPath, legacyPath } = base;
   // The new home first, then the old: a process that moves the old one between the two looks makes the new one appear
@@ -251,7 +271,7 @@ function decide(userHome: string, migrate: boolean): HomeResolution {
   if (!failed) {
     return { path: defaultPath, choice: 'moved', ...base, note: `Moved the home ${legacyPath} to ${defaultPath}; ${legacyPath} now links to it.` };
   }
-  if (!failed.movedBack) {
+  if (failed.stage === 'rollback-failed') {
     return {
       path: defaultPath,
       choice: 'moved',
@@ -261,6 +281,12 @@ function decide(userHome: string, migrate: boolean): HomeResolution {
   }
   // Another process may have moved it meanwhile (the default is there now): look again, without moving.
   if (isDirectory(defaultPath)) return decide(userHome, false);
+  // Windows can refuse a competing rename before the destination becomes visible. Recheck both paths after a short
+  // wait. If the old home stays locked, fall back as usual once the retry budget is spent.
+  if (failed.stage === 'rename' && retriesLeft > 0 && RENAME_CONTENTION_ERRORS.has(failed.error)) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_RETRY_DELAY_MS);
+    return decide(userHome, true, retriesLeft - 1);
+  }
   return {
     path: legacyPath,
     choice: 'move-failed',
