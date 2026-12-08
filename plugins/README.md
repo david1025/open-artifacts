@@ -474,6 +474,11 @@ told it may write the Open Artifacts folder. The whole of it, with what was meas
 - **`--session-env <VAR>`:** `mcp --session-env ORCA_PANE_KEY` takes the session id from that variable, for an app
   that sets it in every terminal (Orca), so it cannot be a profile's `sessionEnv` without marking the person's own
   commands as an agent's.
+- **`--events`** (or `OPEN_ARTIFACTS_EVENTS=1`, Beta): the bridge also speaks MCP revision `2026-07-28` and its Events
+  extension, so a client that uses them gets comments and page requests as `artifact.feedback` events
+  (`events/poll`, `events/stream`) instead of in tool results. Off by default: without it the bridge answers
+  `server/discover` with method not found and the client stays on `initialize`. No shipped plugin turns it on. See
+  [docs/integrating/mcp-events.md](../docs/integrating/mcp-events.md).
 - **Version:** `… open-artifacts.mjs --version` (or `-v`) prints the version of the runtime a plugin carries.
 - **Harness profiles** (`packages/daemon/harnesses/<name>.json`) give the page the agent's name ("Ask Claude",
   "Ask Codex", …) and the session variable.

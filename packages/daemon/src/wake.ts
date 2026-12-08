@@ -6,7 +6,8 @@
  *
  * 1. **live**: the owner's adapter is connected and takes `wake.deliver`;
  * 2. **inbox**: queued for the session, taken when it attaches, on its next
- *    tool call, or by a wait (which takes it at once: `via: 'wait'`). A
+ *    tool call, or by a wait (which takes it at once: `via: 'wait'`), or by an
+ *    MCP client's open event stream (at once too: `via: 'events'`). A
  *    session whose harness hands over its inbox only while a turn runs is then
  *    nudged (`nudge`), which starts a turn there.
  *
@@ -283,8 +284,8 @@ export class WakeRouter {
     const id = payload.artifactId;
     const key = (target && sessionKeyOf(target)) || UNOWNED_KEY;
     const waiting = inbox.count(key) > 0;
-    const { taken } = inbox.append(key, item);
-    log(`wake ${id} -> inbox ${key}${taken ? ' (taken by a wait)' : ''}`);
+    const { taken, by } = inbox.append(key, item);
+    log(`wake ${id} -> inbox ${key}${taken ? (by === 'listener' ? ' (taken by an event stream)' : ' (taken by a wait)') : ''}`);
     let nudged = false;
     if (!taken && target && this.options.nudge && how.nudge !== false) {
       // A nudge still on its way starts a turn that takes this message too; a second one would only queue an empty turn.
@@ -300,7 +301,7 @@ export class WakeRouter {
         }
       }
     }
-    const via: WakeVia = taken ? 'wait' : 'inbox';
+    const via: WakeVia = by === 'listener' ? 'events' : taken ? 'wait' : 'inbox';
     emit?.({ type: 'wake/state', artifactId: id, via });
     return { via, ...(nudged ? { nudged: true } : {}) };
   }

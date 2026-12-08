@@ -115,6 +115,10 @@ node <skill>/scripts/open-artifacts.mjs artifact --file request.json
 
 用户在页面点击 **Send to agent** 后，消息会以 `[Artifact comment sent to agent]` 或 `[Artifact edit request sent to agent]` 开头送达 Agent（通过插件 hooks、后台 monitor、工具返回中的 `messages` 字段，或 `ArtifactComments {action: "wait", timeout_ms: 600000}`）。
 
+如果你的应用的 MCP 客户端用 MCP 修订版 `2026-07-28` 和 Events 扩展通信（Beta；本地是 `open-artifacts mcp --events` 或
+`OPEN_ARTIFACTS_EVENTS=1`，站点上由运营者设 `OA_MCP_EVENTS`），同样的消息会以 `artifact.feedback` 事件一发出就到，消息文字
+就是事件的 `text`，工具结果里不会再带。照常处理和回复。见 [MCP 事件](integrating/mcp-events.zh-CN.md)。
+
 你在 Orca 的终端里空闲、又没有 Orca 插件负责你时（比如在远程 Orca 服务器上），daemon 会自己让你开始这一轮：你完成之后，它往你的终端输入固定的一行 `Open Artifacts: new messages from an artifact page are waiting. Handle them.`（用户可以用 `orca.wakeLine` 改），接着你的 hook 把消息交给你。没有 Open Artifacts hook 的 agent（通过 `orca` MCP 服务器接入的）收到的那一行会写明该调用哪个工具，比如 `ArtifactComments {action: "read", url: "open-artifacts://artifact/<id>"}`。这一行里从来没有页面上的文字，把它当作去处理等着的消息的信号。你的 hook 会告诉 daemon 你在哪个终端里（`ORCA_PANE_KEY`）；`orca.wakeIdleAgents`（`auto`、`on` 或 `off`）只由用户来改。
 
 评论发给拥有这份作品的会话。没有会话拥有的作品（用户在主页新建或从文件夹打开的）发出的消息会一直等着，直到有会话成为它的归属，然后只交给这个会话、只交一次，开头有一句说明原因：这是用户新建的作品、用户在页面的 Ask 面板里选了这个会话，或者做它的那个会话已经不是归属了。这句还会写明消息是什么时候发的（不知道时也会直说）：旧请求先确认仍然有效再动手。会话成为归属的方式有三种：调 `Artifact {action: "adopt", url}`；通过工具写这份作品（结果的 `notes` 会说它现在归你）；用户选中它，可以是此刻在线的会话，也可以是用户让某个已连接的应用为这份作品新开的会话。
