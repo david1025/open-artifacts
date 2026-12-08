@@ -764,7 +764,9 @@ export class WebShareHub {
 
   /**
    * Reads the share from the service again. One stopped elsewhere, removed by the service or gone is no longer kept
-   * here (`ended` says which); the answer's `remote` is the service's view of it. Works with sharing turned off too.
+   * here (`ended` says which); so is one the service took down and restored `pending` since (its files were gone):
+   * `removed`, shared again at its link. The answer's `remote` is the service's view of it. Works with sharing turned
+   * off too.
    */
   async refresh(rawId: unknown): Promise<WebShareStatusView> {
     const record = this.record(rawId);
@@ -792,21 +794,24 @@ export class WebShareHub {
     } catch (error) {
       if ((error as OpenArtifactsError).code !== 'not_found') throw error;
     }
-    if (!remote || remote.status === 'revoked' || remote.status === 'removed') {
+    // A committed share is `pending` again only once the service took it down and restored it after its files were gone,
+    // nobody here asking meanwhile: taken down, and restored (shared again, it goes live at its link).
+    const restoredBare = remote?.status === 'pending';
+    if (!remote || remote.status === 'revoked' || remote.status === 'removed' || restoredBare) {
       this.disarm(record.id);
       const ended: EndedShare = {
-        status: remote?.status === 'removed' ? 'removed' : remote?.status === 'revoked' ? 'revoked' : 'gone',
+        status: remote?.status === 'removed' || restoredBare ? 'removed' : remote?.status === 'revoked' ? 'revoked' : 'gone',
         url: share.url,
         ...(remote?.removed_reason ? { reason: remote.removed_reason } : {}),
         at: new Date().toISOString(),
         endpoint: share.endpoint,
         share: share.id,
-        // What is needed to take it back if the service restores it live.
-        ...(remote?.status === 'removed' ? { was: share } : {}),
+        // What is needed to take it back if the service restores it live (or another computer shares it again).
+        ...(remote?.status === 'removed' || restoredBare ? { was: share } : {}),
       };
       this.setEnded(record.id, ended);
       this.save(record.id, null);
-      this.o.log(`share: ${record.id} is no longer shared at ${share.endpoint} (${remote?.status ?? 'gone'})`);
+      this.o.log(`share: ${record.id} is no longer shared at ${share.endpoint} (${restoredBare ? 'removed, and restored without its files: shared again, it goes live at its link' : (remote?.status ?? 'gone')})`);
       const left = this.o.shareEnded?.(record.id, share, ended.status);
       if (ended.status === 'removed' && left?.length) this.setEnded(record.id, { ...ended, folders: left });
     } else {

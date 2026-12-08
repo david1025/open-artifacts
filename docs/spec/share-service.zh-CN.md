@@ -28,7 +28,7 @@
 | `webshare.update` | `{ id }` | 新版本提交后的 `WebShareStatusView`。 |
 | `webshare.stop` | `{ id }` | `share: null` 的 `WebShareStatusView`。 |
 | `webshare.settings` | `{ id, auto?, allow_copy?, title? }` | `WebShareStatusView`。`auto` 保存在本机；`allow_copy` 和 `title` 发给服务。 |
-| `webshare.refresh` | `{ id }` | 带 `remote`（服务那边的分享）的 `WebShareStatusView`。在那边已停止或被移除的分享，本机会忘掉，`ended` 说明它是怎么结束的。对被下架的分享（`ended.status: "removed"`），会再问一次服务：服务在文件没了之后恢复它时，`remote.status` 是 `pending`。文件还在、恢复成 `live` 时，会把它收回来：按服务的答复重新记下 `share`（链接、版本、标题、复制设置、`visibility`、`live_url`；还是这台电脑最后发的版本时保留那个版本的摘要，否则 `behind` 为 true），`ended` 为 `null`，原来开着的自动更新重新启用。 |
+| `webshare.refresh` | `{ id }` | 带 `remote`（服务那边的分享）的 `WebShareStatusView`。在那边已停止或被移除的分享，本机会忘掉，`ended` 说明它是怎么结束的。对被下架的分享（`ended.status: "removed"`），会再问一次服务：服务在文件没了之后恢复它时，`remote.status` 是 `pending`。本机还记着、服务却答复 `pending` 的分享（这边没有询问时被下架、又在文件没了之后被恢复），在本机也这样结束：`share` 为 `null`，`ended.status` 为 `removed`，`remote.status` 为 `pending`，`webshare.start` 会把文件发到那个分享上。文件还在、恢复成 `live` 时，会把它收回来：按服务的答复重新记下 `share`（链接、版本、标题、复制设置、`visibility`、`live_url`；还是这台电脑最后发的版本时保留那个版本的摘要，否则 `behind` 为 true），`ended` 为 `null`，原来开着的自动更新重新启用。 |
 | `webshare.list` | `GET [?all=1&endpoint=]` | `{ endpoint, shares }`：用户的分享，每个带 `artifact`（本机对应的作品，或 `null`）。 |
 
 `id` 是作品 id 或它的 URL。`start`、`update` 和 `stop` 在工作完成后才回答；运行期间的进度以事件发出。

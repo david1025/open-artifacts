@@ -371,7 +371,9 @@ again. The service keeps the shared files for a while (90 days on the official s
   revision is not the one this computer last sent (another computer updated it), the artifact shows as changed since.
 - **Restored after its files were gone:** the link stays off until you share the artifact again
   (`open-artifacts share <id>`, or Share in the panel). That sends its files to the same share, and the same link works
-  again. `share <id> --status` says when this is the case.
+  again. `share <id> --status` says when this is the case, also when this computer never saw the share taken down (it
+  was taken down and restored while nothing here asked): it then shows the artifact as no longer shared, taken down,
+  and restored.
 
 If the service has not restored it, sharing it again makes a new link. A share stopped elsewhere (at the service's site
 or from another computer) always gets a new link.
