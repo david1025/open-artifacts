@@ -35,7 +35,7 @@ function CloseButton(): ReactElement {
 
 function Frame({ id, title, children }: { id: string; title: string; children: ReactNode }): ReactElement {
   return (
-    <aside aria-label={title} className="flex shrink-0 flex-col border-l border-chrome-line bg-chrome" style={{ width: SIDE_PANEL_WIDTH }} data-video-panel={id}>
+    <aside aria-label={title} className="flex shrink-0 flex-col border-l border-chrome-line bg-chrome" style={{ width: SIDE_PANEL_WIDTH, maxWidth: '48vw' }} data-video-panel={id}>
       {children}
     </aside>
   );

@@ -256,3 +256,7 @@ When the native MotionProject tool is available, read the existing film's creati
 ## Native DSH collaboration
 
 When MotionRuntime is offered, use it for read-only capability hints on complex jobs. Native plan, goal, todo and subagent tools belong to the host and are only usable if the current session offers them. Follow the user's plan approval and permissions. For a complex film, delegate independent scene proposals or review tasks if the native tools are available; the parent owns the actual film writes and checks. Never let several agents overwrite shared script, scene order, assets or brief concurrently. If delegation is unavailable, make a compact plan and proceed in the current native agent. Keep confirmed creative context in MotionProject rather than storing complete transcripts. No automatic activation of plan mode, goals or background tasks.
+
+## Studio scoped requests
+
+The editor's Studio assistant may send a native agent request with studioScope scene, asset, library or brief. Respect the explicit scope and stable scene ID; read current film and confirmed project brief before changes. Do not replace a missing scene with one at the same timeline index. For scene requests preserve unrelated modules, timing, soundtrack and by-hand records unless explicitly requested. Read hashes before writes. This is user intent, not a hard tool permission boundary. For asset-library requests use MotionAssets only when offered; for brief-only requests use MotionProject and do not write film content.

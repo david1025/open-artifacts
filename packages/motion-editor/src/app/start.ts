@@ -39,6 +39,7 @@ import { markInspector } from '../panels/inspector.ts';
 import { watchStaleBuild } from './stale-build.ts';
 import { startViewContext } from './view-context.ts';
 import { installVersions } from '../versions/install.ts';
+import { installStudio } from '../studio/install.tsx';
 
 export type AppPhase = 'starting' | 'ready' | 'failed';
 
@@ -82,7 +83,7 @@ export async function startVideoApp(): Promise<() => void> {
     registerMorePlaybackRows(),
   ];
   if (page.session !== null) {
-    stops.push(installVersions());
+    stops.push(installVersions(), installStudio());
     engine.start();
     stops.push(startViewContext(), startRetypedUpkeep());
   }
