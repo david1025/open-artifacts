@@ -836,6 +836,7 @@ export interface ArtifactsPageProps {
   motionOnly?: boolean;
   /** Optional DSH-hosted asset library tab. */
   assetsPanel?: { label: string; content: ReactNode };
+  runtimePanel?: ReactNode;
   /** The app can start a session from here: the type tiles and the New button. */
   canCreate: boolean;
   /** The search button in the heading (default `true`). Without it the search box shows only when the host asks for it (`focusSearch`) or while there is a query. */
@@ -874,7 +875,7 @@ export interface ArtifactsPageProps {
 }
 
 /** The page. */
-export function ArtifactsPage({ motionOnly = false, assetsPanel, canCreate, theme, platform, searchButton = true, createButton = true, createSession = true, tileGroups, headingTools, cardActions, settingsSections, pinToSidebar = false }: ArtifactsPageProps) {
+export function ArtifactsPage({ motionOnly = false, assetsPanel, runtimePanel, canCreate, theme, platform, searchButton = true, createButton = true, createSession = true, tileGroups, headingTools, cardActions, settingsSections, pinToSidebar = false }: ArtifactsPageProps) {
   const { t, api, settings: settingsRoutes } = usePageEnv();
   const [showAssets, setShowAssets] = useState(false);
   // The generic shared-link importer accepts other artifact formats; keep it out of the video UI.
@@ -1438,7 +1439,7 @@ export function ArtifactsPage({ motionOnly = false, assetsPanel, canCreate, them
           </>
           )}
           {inSettings ? (
-            <SettingsView sections={settingsSections} canCreate={canCreate} motionOnly={motionOnly} />
+            <>{runtimePanel}<SettingsView sections={settingsSections} canCreate={canCreate} motionOnly={motionOnly} /></>
           ) : showAssets && assetsPanel && !inFolder ? assetsPanel.content : inFolder && current === undefined ? null : (
             <>
               {!motionOnly && !inFolder && <UpdatePanel />}
