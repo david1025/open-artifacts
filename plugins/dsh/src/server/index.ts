@@ -55,7 +55,6 @@ import { changelogReader } from './changelog.ts';
 import { HostOpens } from './host-open.ts';
 import { HARNESS, libraryApi, registerRoutes } from './routes.ts';
 import { dshSample } from './sample.ts';
-import { updateChecker, type PluginManager } from './updates.ts';
 import { sessionModelsOf, startSession, startsSessions } from './sessions.ts';
 import { skillProvider, SKILL_NAME, SKILL_RENDER } from './skill.ts';
 import { daemonOptions, PACKAGE_NAME, packageRoot, runtimeOf } from './vendor.ts';
@@ -64,7 +63,7 @@ import { deliverNotice, deliverWake, fromOwner, QuestionTracker, timedWaits, wak
 export { wakeMessage } from './wake.ts';
 
 /** Cordis plugin identity. */
-export const name = 'open-artifacts';
+export const name = 'open-motion';
 
 /** Services the plugin needs before it applies. `workingDirectory`: the session's folder, as the built-in tools get it. */
 export const inject = ['tools', 'workingDirectory'];
@@ -406,7 +405,7 @@ export function setup(ctx: DshContext, config: Config = {}, deps: SetupDeps = {}
     }).catch((error: Error) => log('warn', `tools.list: ${error.message}`)));
 
   const prompt = service<DshSystemPrompt>(ctx, 'systemPrompt');
-  if (typeof prompt?.section === 'function') prompt.section({ name: 'open-artifacts', order: 900, text: AGENT_PROMPT, interpolate: false });
+  if (typeof prompt?.section === 'function') prompt.section({ name: 'open-motion', order: 900, text: AGENT_PROMPT, interpolate: false });
 
   // ---- the page, its routes and the skill ----
 
@@ -422,7 +421,7 @@ export function setup(ctx: DshContext, config: Config = {}, deps: SetupDeps = {}
   });
 
   // Whether a newer release is out, for the page to offer (src/client/updates.tsx installs it).
-  const updates = updateChecker([PACKAGE_NAME], () => service<PluginManager>(ctx, 'pluginManager'));
+  const updates = async () => ({ updates: [], failed: [] });
   // What this release and the offered one bring, for the page's "What's new" and its changelog.
   const changelog = changelogReader({ name: PACKAGE_NAME, root: packageRoot(), updates });
 
@@ -455,7 +454,7 @@ export function setup(ctx: DshContext, config: Config = {}, deps: SetupDeps = {}
         }),
       );
     } catch (error) {
-      log('warn', `the /open-artifacts skill: ${(error as Error).message}`);
+      log('warn', `the /open-motion skill: ${(error as Error).message}`);
     }
   });
 

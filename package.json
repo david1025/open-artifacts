@@ -20,9 +20,12 @@
     "e2e": "node e2e/run.mjs --only motion",
     "test:sea": "node --test e2e/sea/sea.test.mjs",
     "test-artifacts": "node test-artifacts/home.mjs",
-    "build:motion": "node scripts/build.mjs --motion-only && node scripts/build-skill.mjs --motion-only",
+    "build:motion": "node scripts/build.mjs --motion-only",
     "test:motion-packaging": "node --test scripts/vendor-types.test.mjs scripts/type-skills.test.mjs",
-    "test:motion-runtime": "node scripts/verify-motion-runtime.mjs"
+    "test:motion-runtime": "node scripts/verify-motion-runtime.mjs",
+    "build:dsh": "npm run build:motion",
+    "pack:dsh": "node scripts/pack-motion-dsh.mjs",
+    "test:dsh-identity": "node --import ./scripts/test-env.mjs --test plugins/dsh/test/skill.test.ts plugins/dsh/test/client.test.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

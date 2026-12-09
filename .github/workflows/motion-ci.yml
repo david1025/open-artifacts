@@ -26,5 +26,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:motion-packaging
       - run: npm test
-      - run: npm run build:motion
-      - run: npm run test:motion-runtime
+      - run: npm run test:dsh-identity
+      - run: npm run build:dsh
+      - run: npm run pack:dsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-open-motion-preview
+          path: dist/release/dsh-open-motion-*.tgz
+          if-no-files-found: error
+          retention-days: 14

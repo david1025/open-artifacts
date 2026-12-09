@@ -1,7 +1,7 @@
 {
-  "name": "dsh-open-artifacts",
+  "name": "dsh-open-motion",
   "version": "0.26.2",
-  "description": "Open Artifacts in DeepSeek Harness: the Artifact, ArtifactData and ArtifactComments tools, comments on artifact pages waking the session that owns them, the Open Artifacts page in the sidebar listing the open-artifacts library, artifacts the agent opens shown in the session's Browser, and /open-artifacts <type> to make a new one.",
+  "description": "Open Motion Studio: local-first AI motion graphics and programmatic video creation inside DeepSeek Harness.",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

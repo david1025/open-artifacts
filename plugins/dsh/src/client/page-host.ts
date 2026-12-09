@@ -19,7 +19,7 @@ import { isDshKey, type DshTranslate } from './words.ts';
 export function promptFor(typeId: string, title: string, t: DshTranslate, into?: string | null): string {
   const key = `prompt.${typeId}`;
   const sentence = isDshKey(key) ? t(key) : t('prompt.generic', { type: title });
-  return `/open-artifacts ${typeId} ${into ? `${t('prompt.folder', { folder: into })} ` : ''}${sentence}`;
+  return `/open-motion ${typeId} ${into ? `${t('prompt.folder', { folder: into })} ` : ''}${sentence}`;
 }
 
 /** Copies text, with the old way when the page is not focused or the app refuses the clipboard. */

@@ -42,8 +42,8 @@ describe('skillProvider', () => {
       assert.ok(existsSync(candidate!.path));
       const text = readFileSync(candidate!.path, 'utf8');
       assert.match(text, /^---\n/);
-      assert.match(text, /name: open-artifacts/);
-      assert.match(text, /\/open-artifacts/);
+      assert.match(text, /name: open-motion/);
+      assert.match(text, /\/open-motion/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

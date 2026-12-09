@@ -69,3 +69,7 @@ Removed the Cloudflare-only Sheets WASM adapter and its bundler alias and asset 
 ## P0.4: video studio library
 
 The DSH sidebar, local library and site library opt into Motion-only presentation: only video projects and Motion creation, a responsive New video start panel, video-oriented Chinese/English copy, no generic new-session or shared-link import entry, no type management or upstream release/update sections in that view. Folder management, search, sharing, grid/list and existing film editing remain. These are presentation changes; the generic backend import and settings APIs have not been removed, and independent updater/identity work is still pending. No browser screenshot or manual DSH acceptance has been performed.
+
+## P1: DSH-only preview distribution
+
+See [STUDIO_ROADMAP.md](STUDIO_ROADMAP.md). The DSH plugin package, sidebar ID, locale namespace, host routes, skill command and Cordis registration have distinct Open Motion identities. Native tool names and internal daemon APIs are intentionally unchanged; simultaneous enablement with the upstream plugin is not supported yet. Preview updates are disabled and CI builds a local .tgz, extracts it and runs the existing runtime smoke checks. The independent Skill source remains as internal launcher support but is not built or published for V1. Actual DSH installation and film export are still pending.

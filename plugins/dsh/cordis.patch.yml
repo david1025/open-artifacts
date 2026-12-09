@@ -1,4 +1,4 @@
 - insert:
-    - id: open-artifacts
-      name: dsh-open-artifacts
+    - id: open-motion
+      name: dsh-open-motion
       config: {}

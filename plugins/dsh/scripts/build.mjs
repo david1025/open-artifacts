@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds dsh-open-artifacts. DSH links a plugin folder in place and installs none of its dependencies, so everything
+ * Builds dsh-open-motion. DSH links a plugin folder in place and installs none of its dependencies, so everything
  * the plugin runs is in these files:
  *
  *   lib/index.js   the server half (src/server/index.ts), one Node ESM file with the protocol and @openartifactsai/harness-kit in it
@@ -38,12 +38,12 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 /** The modules the app's loader provides to a client bundle; nothing else may stay a `require`. */
 const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives'];
 
-const warn = (message) => console.warn(`dsh-open-artifacts build: ${message}`);
+const warn = (message) => console.warn(`dsh-open-motion build: ${message}`);
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), which the daemon and a site share.
 const BUILTIN_TYPES = selectBuildTypeIds(repo);
 const motionOnly = true;
 if (motionOnly) process.env.OPEN_ARTIFACTS_MOTION_ONLY = '1';
-const log = (message) => console.log(`dsh-open-artifacts build: ${message}`);
+const log = (message) => console.log(`dsh-open-motion build: ${message}`);
 
 // ---------------------------------------------------------------- bundles
 
@@ -108,7 +108,7 @@ const isDir = (path) => existsSync(path) && statSync(path).isDirectory();
 
 /** Copies a folder into vendor/, leaving out node_modules; fails when a required build output is missing. */
 function vendorCopy(from, to, what) {
-  if (!isDir(from)) throw new Error(`dsh-open-artifacts build: ${what} (${relative(repo, from)}) is missing; run npm run build first.`);
+  if (!isDir(from)) throw new Error(`dsh-open-motion build: ${what} (${relative(repo, from)}) is missing; run npm run build first.`);
   rmSync(to, { recursive: true, force: true });
   cpSync(from, to, { recursive: true, filter: (path) => basename(path) !== 'node_modules' });
 }
@@ -117,7 +117,7 @@ function buildVendor() {
   const vendor = join(root, 'vendor');
   mkdirSync(vendor, { recursive: true });
   const entry = join(repo, 'packages', 'daemon', 'src', 'bin', 'open-artifacts.ts');
-  if (!existsSync(entry)) throw new Error(`dsh-open-artifacts build: the daemon (${relative(repo, entry)}) is missing.`);
+  if (!existsSync(entry)) throw new Error(`dsh-open-motion build: the daemon (${relative(repo, entry)}) is missing.`);
   // The plugin starts this file: without it the plugin has no daemon of its own, so a failed bundle fails the build.
   try {
     buildSync({
@@ -136,7 +136,7 @@ function buildVendor() {
     });
   } catch (error) {
     rmSync(join(vendor, 'open-artifacts.mjs'), { force: true });
-    throw new Error(`dsh-open-artifacts build: the daemon did not bundle into vendor/open-artifacts.mjs: ${error.message.split('\n')[0]}`, { cause: error });
+    throw new Error(`dsh-open-motion build: the daemon did not bundle into vendor/open-artifacts.mjs: ${error.message.split('\n')[0]}`, { cause: error });
   }
   vendorCopy(join(repo, 'dist', 'daemon', 'shell'), join(vendor, 'shell'), 'the Shell');
   vendorCopy(join(repo, 'dist', 'daemon', 'home'), join(vendor, 'home'), 'the home page');
@@ -191,8 +191,9 @@ async function main() {
   log('lib/index.js');
   buildClient();
   log('lib/client.js');
+  rmSync(join(root, 'skills', 'open-artifacts'), { recursive: true, force: true });
   await writeSkill();
-  log('skills/open-artifacts/SKILL.md');
+  log('skills/open-motion/SKILL.md');
   if (process.argv.includes('--no-vendor')) log('vendor/ skipped (--no-vendor)');
   else {
     buildVendor();

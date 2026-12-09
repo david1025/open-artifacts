@@ -1,1 +1,6 @@
-{ "meta": { "title": "Open Artifacts 作品", "description": "设计稿以网页形式在浏览器里打开、修改和评论，本机所有 Agent 共用；页面上的评论会唤醒做它的会话。" } }
+{
+  "meta": {
+    "title": "Open Motion 视频创作",
+    "description": "在 DeepSeek Harness 中用 AI 与素材创作、预览、编辑和导出程序化视频。"
+  }
+}

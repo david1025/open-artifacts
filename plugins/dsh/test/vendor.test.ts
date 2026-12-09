@@ -44,7 +44,7 @@ function setUp(version = '0.13.0') {
   dirs.push(dir);
   const root = join(dir, 'plugin');
   mkdirSync(join(root, 'vendor', 'shell'), { recursive: true });
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'dsh-open-artifacts', version }));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'dsh-open-motion', version }));
   writeFileSync(join(root, 'vendor', 'open-artifacts.mjs'), fakeDaemon('vendored', version));
   const home = join(dir, 'home');
   mkdirSync(home);

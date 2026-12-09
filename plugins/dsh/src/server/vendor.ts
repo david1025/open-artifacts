@@ -25,7 +25,7 @@ import type { EnsureDaemonOptions } from '@openartifactsai/harness-kit';
 import { PROTOCOL_MAX, PROTOCOL_MIN, type HarnessRuntime } from '@openartifactsai/protocol';
 
 /** The package's name, as package.json and DSH know it. */
-export const PACKAGE_NAME = 'dsh-open-artifacts';
+export const PACKAGE_NAME = 'dsh-open-motion';
 
 /**
  * The plugin folder: the nearest parent of this module whose package.json is this package's. This module runs from
@@ -86,6 +86,8 @@ export function daemonOptions(config: { daemonBin?: string } = {}, root: string 
     // Do not let another Open Artifacts runtime replace this edition or share its library.
     Object.assign(daemonEnv, {
       OPEN_ARTIFACTS_HOME: home,
+      OPEN_ARTIFACTS_HOME_WORKSPACE: env.OPEN_MOTION_WORKSPACE || join(home, 'workspace'),
+      OPEN_ARTIFACTS_RELEASE_NOTES: 'off',
       OPEN_ARTIFACTS_DAEMON_BIN: paths.bin,
       OPEN_ARTIFACTS_SHELL_DIR: paths.shell,
       OPEN_ARTIFACTS_HOME_DIR: paths.home,

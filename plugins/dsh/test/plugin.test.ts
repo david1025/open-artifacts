@@ -203,17 +203,17 @@ describe('wakeMessage', () => {
 describe('setup', () => {
   it('registers the three tools, the prompt section and the page routes, and says hello with what the plugin does', async () => {
     const { fake, tools, routes, skills, sections, dispose } = await started();
-    assert.deepEqual(skills.map((s) => s.name), ['dsh-open-artifacts']);
+    assert.deepEqual(skills.map((s) => s.name), ['dsh-open-motion']);
     assert.ok(routes.some((r) => r.path === PATHS.hostOpens));
     assert.ok(routes.some((r) => r.path === PATHS.shellCommand));
     assert.deepEqual([...tools.keys()].sort(), Object.keys(TOOL_SCHEMAS).sort());
-    assert.deepEqual(sections, [{ name: 'open-artifacts', order: 900, text: AGENT_PROMPT, interpolate: false }]);
-    assert.ok(routes.length > 0 && routes.every((r) => r.path.startsWith('/api/open-artifacts.artifacts')));
+    assert.deepEqual(sections, [{ name: 'open-motion', order: 900, text: AGENT_PROMPT, interpolate: false }]);
+    assert.ok(routes.length > 0 && routes.every((r) => r.path.startsWith('/api/open-motion.artifacts')));
     const hello = fake.hellos[0]!;
     assert.equal(hello.harness, 'dsh');
     const { open, ...caps } = hello.caps as Record<string, unknown> & { open: { embed: string; origins: string[]; remote?: string } };
     // `sessions`: offered while DSH's session controller is not there yet to say it cannot start one.
-    assert.deepEqual(caps, { wake: { resume: true }, tools: 'native', library: 'own', agentName: 'Agent', commands: { names: ['open-artifacts'] }, sessions: { start: true, models: true } });
+    assert.deepEqual(caps, { wake: { resume: true }, tools: 'native', library: 'own', agentName: 'Agent', commands: { names: ['open-motion'] }, sessions: { start: true, models: true } });
     // Top-level views (the sidebar's Browser tab), with no frame origin of its own to declare.
     assert.equal(open.embed, 'view');
     assert.deepEqual(open.origins, []);
@@ -548,13 +548,13 @@ describe('skill', () => {
     );
     const provider = skills[0]!;
     const [candidate] = await provider.list();
-    assert.equal(candidate!.name, 'open-artifacts');
+    assert.equal(candidate!.name, 'open-motion');
     assert.deepEqual(candidate!.invocation, { modelInvocable: false, userInvocable: true });
     const skill = await provider.get(candidate!);
     assert.ok(!('rank' in skill));
     assert.equal(skill.content, '# From the daemon\n\n## Installed types\n\n- `slides`: Slides\n');
     assert.equal(skill.description, 'Daemon words.');
-    assert.deepEqual(asked, [{ command: 'open-artifacts', agentName: 'Agent', tools: 'native', opens: 'host' }]);
+    assert.deepEqual(asked, [{ command: 'open-motion', agentName: 'Agent', tools: 'native', opens: 'host' }]);
   });
 
   it("is the kit's own without it, saying how to find the types", async () => {

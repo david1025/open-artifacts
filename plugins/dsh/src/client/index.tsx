@@ -1,5 +1,5 @@
 /**
- * The browser half of dsh-open-artifacts (`dsh.client` in package.json):
+ * The browser half of dsh-open-motion (`dsh.client` in package.json):
  *
  * - the Open Artifacts page in the app's left sidebar, listing the daemon's library through the server half's routes
  *   (src/server/routes.ts);
@@ -36,14 +36,14 @@ import { pageHost } from './page-host.ts';
 import { onAnotherDevice, pendingWindow } from './remote.ts';
 import { CARD_CSS, TOKEN_CSS } from './styles.ts';
 import { pageUpdates } from './update-state.ts';
-import { joinUpdates, UpdateMark, type UpdateContext } from './updates.tsx';
+import { UpdateMark } from './updates.tsx';
 import { dshTranslator, en, zh, type DshTranslate } from './words.ts';
 
 /** The package, as the app's module loader knows it. */
-const PLUGIN = 'dsh-open-artifacts';
+const PLUGIN = 'dsh-open-motion';
 /** The page's panel id, and its locale namespace. */
-export const PANEL_ID = 'open-artifacts';
-const NS = 'open-artifacts';
+export const PANEL_ID = 'open-motion';
+const NS = 'open-motion';
 
 /** The services the browser half needs. */
 export const inject = ['slots', 'locale', 'uiConversation'];
@@ -166,5 +166,5 @@ export function apply(ctx: ClientContext): void {
   joinCards(ctx, words);
   joinPage(ctx, t, words);
   ctx.effect(() => followHostOpens(ctx), `${PLUGIN}: host.open`);
-  joinUpdates(ctx as unknown as UpdateContext, PLUGIN);
+  // Preview builds are installed explicitly from this fork's CI artifact, not a registry.
 }

@@ -7,7 +7,7 @@
 export { isNewer, type ArtifactList, type DeleteAnswer, type ImportedArtifact, type OpenAnswer, type PageArtifact, type TypeTile } from '@openartifactsai/library-page/library';
 
 /** The prefix of every route the page calls. */
-export const ROUTE_BASE = '/api/open-artifacts.artifacts';
+export const ROUTE_BASE = '/api/open-motion.artifacts';
 
 /** The Host routes, by what they do. */
 export const PATHS = Object.freeze({

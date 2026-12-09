@@ -57,6 +57,8 @@ try {
 if (motionOnly) {
   Object.assign(env, {
     OPEN_ARTIFACTS_HOME: env.OPEN_MOTION_HOME || join(homedir(), '.agents', 'open-motion'),
+    OPEN_ARTIFACTS_HOME_WORKSPACE: env.OPEN_MOTION_WORKSPACE || join(env.OPEN_MOTION_HOME || join(homedir(), '.agents', 'open-motion'), 'workspace'),
+    OPEN_ARTIFACTS_RELEASE_NOTES: 'off',
     OPEN_ARTIFACTS_DAEMON_BIN: vendoredBin,
     OPEN_ARTIFACTS_SHELL_DIR: join(vendor, 'shell'),
     OPEN_ARTIFACTS_HOME_DIR: join(vendor, 'home'),
