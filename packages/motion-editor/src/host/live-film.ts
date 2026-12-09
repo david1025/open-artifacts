@@ -4,7 +4,7 @@
  * {@link writeFilmDocument}. Leaving or hiding the page sends what is waiting; the Shell is told the save state.
  */
 
-import type { ChromeCommand, ChromeReport } from '@openartifactsai/runtime';
+import type { ChromeCommand, ChromeReport, DbWrite } from '@openartifactsai/runtime';
 import { createLiveStore, localStorageCache, LiveWriteError, type DocumentValue, type LiveCodec, type LiveSnapshot, type LiveStore, type SyncTransport } from '@openartifactsai/live-store';
 import { jsonValueDepth } from '@openartifactsai/live-store/json';
 import { DB_LIMITS } from '@openartifactsai/runtime/capabilities';
@@ -162,6 +162,17 @@ export async function whenFilmWritten(paths: readonly string[]): Promise<FilmSav
 export function filmSaveState(): { status: LiveSnapshot<FilmDocuments>['status']; live: boolean } {
   const snapshot = store?.getSnapshot();
   return { status: snapshot?.status ?? 'loading', live: snapshot?.loadState === 'live' };
+}
+
+/** Guarded immediate writes through the same live store, so the page receives
+ * its own asset registration receipt even when the host suppresses echoes. */
+export async function writeStudioAssets(writes:readonly DbWrite[]):Promise<void>{
+  if(!store||writes.some(w=>w.op!=='set'||!w.path.startsWith('assets/')||w.ifMatch!==null))throw new Error('Invalid project asset write.');
+  if(!filmSaveState().live)throw new Error('Project is not connected.');
+  const changes=new Map(writes.map(w=>[w.path,w.op==='set'?w.data:null]));
+  const refusal=storeWriteRefusal(store.value(),changes);
+  if(refusal)throw new Error(refusal);
+  await store.writeNow(writes);
 }
 
 /** Sends every waiting write now. */
