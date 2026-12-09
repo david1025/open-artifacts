@@ -7,7 +7,7 @@ every type, with each type's own editor and comments inside. `/open-artifacts sl
 
 | Folder | For | Gives the agent | Comments sent from the page reach the agent |
 |---|---|---|---|
-| [`claude-code/`](claude-code/README.md) | Claude Code (CLI, desktop, IDE) | MCP tools, skill, hooks, monitor | at session start, with the person's next message, at the end of a turn (the turn goes on), and while the session idles (monitor) |
+| [`claude-code/`](claude-code/README.md) | Claude Code (CLI, desktop, IDE) | MCP tools, skill, hooks, monitor | at session start, with the person's next message, at the end of a turn (the turn goes on), and while the session idles (monitor, once the session has used the skill) |
 | [`codex/`](codex/README.md) | Codex (CLI, app) and ChatGPT desktop | MCP tools, skill, hooks | at session start, with the next message, at the end of a turn; an idle thread gets a message queued with `codex queue` |
 | [`cursor/`](cursor/README.md) | Cursor (editor) | MCP tools, skill, hooks | at session start, after each tool call, and at the end of a turn as a follow-up message |
 | [`copilot/`](copilot/README.md) | GitHub Copilot CLI, VS Code agent mode (Copilot harness) | MCP tools, skill, hooks | at session start, with the next message (CLI), at the end of a turn |
@@ -113,8 +113,9 @@ opening off, and `OPEN_ARTIFACTS_ORCA` names Orca's command line (or `off`).
 Comments for an idle agent in an Orca terminal where no Orca plugin runs (a Remote Orca Server) start its turn the same
 way the Orca plugin does: the daemon types one fixed line into the agent's terminal once Orca says it is done (`orca
 worktree ps`, then `orca terminal send`), instead of the profile's nudge. The agent's hooks name its terminal
-(`ORCA_PANE_KEY`); Claude Code is left to its monitor. `orca.wakeIdleAgents` (`auto`: where Orca is a server or the
-computer has no screen; `on`; `off`) and `orca.wakeLine` are the person's settings ([Settings](../docs/settings.md#your-file)).
+(`ORCA_PANE_KEY`); Claude Code is left to its monitor, which a session has once it has used the skill.
+`orca.wakeIdleAgents` (`auto`: where Orca is a server or the computer has no screen; `on`; `off`) and `orca.wakeLine`
+are the person's settings ([Settings](../docs/settings.md#your-file)).
 
 On a Gemini model (Antigravity), design work pairs well with Google's `gemini-frontend-design` skill. No plugin
 here ships it: [the Antigravity guide](antigravity/README.md#recommended-with-gemini-models-gemini-frontend-design)
