@@ -35,3 +35,9 @@ Video builds now carry edition=motion-only in vendor/runtime.json. Their DSH ada
 Motion builds no longer compile or ship the artboard support runtime, the Sheets WASM workbook engine, PDF.js reader or PDF character maps. The vendor copier also excludes these files when a previous full build left them behind. The bundled type server registers only Motion and rejects non-video CLI commands and types; its standalone server state is isolated. CI opens a real Motion project via the packaged type server and requests its editor page, in addition to testing the daemon catalog. Shared TypeScript implementations and npm workspace packages are still retained for now; this is asset and entry-point pruning, not a completed source deletion. Full-edition builds are unchanged.
 
 中文：删除视频发行包中非视频专用构建产物（画板 support.js、表格 sheets.wasm、PDF.js 及字符映射）。底层 type-server 注册表只保留 Motion，并限制直接 CLI 命令。CI 增加实际创建 Motion 工程、访问编辑器页面、拒绝 Sheets 的测试。共用服务端源代码及 npm 工作区暂保留，后续拆解静态依赖再物理删除。
+
+## P0.3b: remove non-video editor workspaces and artifact type folders
+
+The seven non-Motion editor packages and eight non-Motion built-in type directories are removed from this fork. The package lock removes their workspace links and dependency records reachable only through the removed editors; versions of retained packages are unchanged. The default build now selects Motion, not the full upstream product. The default unit and E2E commands target Motion; the full upstream test suite and publishing workflows are not supported on this branch. Shared core packages and server implementations are intentionally retained for the next separation step, including the design-system core used by editor-kit. Do not publish under upstream npm names.
+
+中文：物理删除七个非视频编辑器和八个非视频类型目录，清理它们独占的 lockfile 依赖。默认构建与测试均面向 Motion。保留共享服务端仍引用的核心包和公共组件，下一阶段再拆除；不宣称已经完成所有非视频核心源码删除。原版 main 分支保留。

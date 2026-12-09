@@ -21,7 +21,7 @@ export type AuthoringScope = Extract<TypeScope, 'user' | 'project'>;
 export const RESERVED_TYPE_IDS: readonly string[] = Object.freeze(['new-type']);
 
 /** Type ids the built-in root may provide in this release: no installed, project or site-published type takes one. */
-export const BUILTIN_TYPE_IDS: readonly string[] = Object.freeze(['design', 'design-system', 'whiteboard', 'slides', 'data', 'sheets', 'docs', 'motion', 'page']);
+export const BUILTIN_TYPE_IDS: readonly string[] = Object.freeze(['motion']);
 
 /** Limits on a type folder meant to be shared (`types check --for-share`): the package limits (`type-package.ts`). */
 export const TYPE_SHARE_LIMITS = TYPE_PACKAGE_LIMITS;

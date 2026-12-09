@@ -36,7 +36,7 @@ const types = readdirSync(TYPES, { withFileTypes: true })
 
 describe('type skills', () => {
   it('finds the built-in types', () => {
-    assert.ok(types.length >= 9, types.join(', '));
+    assert.deepEqual(types, ['motion']);
   });
 
   for (const type of types) {

@@ -33,8 +33,8 @@ export function readBuiltinTypeIds(repo) {
 /** Select a distribution's built-in types without changing the upstream development registry. */
 export function selectBuildTypeIds(repo, args = process.argv.slice(2)) {
   const types = readBuiltinTypeIds(repo);
-  if (!args.includes('--motion-only')) return types;
   if (!types.includes('motion')) throw new Error('The Motion type is missing from BUILTIN_TYPE_IDS.');
+  // The fork's source tree no longer includes other editors or type folders.
   return ['motion'];
 }
 

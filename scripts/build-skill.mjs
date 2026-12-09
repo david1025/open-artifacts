@@ -51,7 +51,7 @@ const skill = join(repo, 'skills', 'open-artifacts');
 const vendor = join(skill, 'vendor');
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), as the daemon lists no other type from the built-in root.
 const TYPES = selectBuildTypeIds(repo);
-const motionOnly = process.argv.includes('--motion-only');
+const motionOnly = true;
 if (motionOnly) process.env.OPEN_ARTIFACTS_MOTION_ONLY = '1';
 
 const warn = (message) => console.warn(`open-artifacts skill build: ${message}`);
@@ -73,7 +73,7 @@ function bundleDaemon() {
     bundle: true,
     platform: 'node',
     format: 'esm',
-    ...(process.argv.includes('--motion-only') ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
+    ...(motionOnly ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
     target: 'node22',
     charset: 'utf8',
     legalComments: 'none',

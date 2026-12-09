@@ -56,20 +56,16 @@ function makeFakeRepo({ builtEditors = ['design', 'whiteboard', 'motion'] } = {}
 }
 
 describe('vendor-types completeness checks', () => {
-  it('reads all built-in types from protocol and derives every server-backed type', () => {
-    const all = readBuiltinTypeIds(REPO);
-    const serverTypes = serverTypeIds(REPO, all);
-    assert.ok(all.includes('page'));
-    assert.ok(!serverTypes.includes('page'));
-    for (const id of ['design', 'design-system', 'whiteboard', 'slides', 'data', 'sheets', 'docs', 'motion']) {
-      assert.ok(serverTypes.includes(id), `missing server type ${id}`);
-    }
+  it('the fork registers only the Motion built-in type', () => {
+    assert.deepEqual(readBuiltinTypeIds(REPO), ['motion']);
+    assert.deepEqual(serverTypeIds(REPO), ['motion']);
+    assert.deepEqual(selectBuildTypeIds(REPO, []), ['motion']);
   });
 
   it('motion-only builds select only Motion and remove stale vendored types and editors', () => {
     const { repo, types } = makeFakeRepo();
     const vendor = join(repo, 'vendor');
-    assert.deepEqual(selectBuildTypeIds(repo, []), types);
+    assert.deepEqual(selectBuildTypeIds(repo, []), ['motion']);
     assert.deepEqual(selectBuildTypeIds(repo, ['--motion-only']), ['motion']);
     vendorTypes({ repo, vendor, types });
     assert.equal(existsSync(join(vendor, 'artifact-types', 'design')), true);

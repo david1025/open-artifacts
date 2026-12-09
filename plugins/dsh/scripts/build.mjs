@@ -41,7 +41,7 @@ const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-
 const warn = (message) => console.warn(`dsh-open-artifacts build: ${message}`);
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), which the daemon and a site share.
 const BUILTIN_TYPES = selectBuildTypeIds(repo);
-const motionOnly = process.argv.includes('--motion-only');
+const motionOnly = true;
 if (motionOnly) process.env.OPEN_ARTIFACTS_MOTION_ONLY = '1';
 const log = (message) => console.log(`dsh-open-artifacts build: ${message}`);
 
@@ -126,7 +126,7 @@ function buildVendor() {
       bundle: true,
       platform: 'node',
       format: 'esm',
-      ...(process.argv.includes('--motion-only') ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
+      ...(motionOnly ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
       target: 'node22',
       charset: 'utf8',
       legalComments: 'none',

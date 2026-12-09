@@ -44,18 +44,9 @@ function runVite(config) {
 }
 
 /** Editors by type name → their package folder. */
-const ALL_EDITORS = {
-  design: 'packages/design-editor',
-  'design-system': 'packages/design-system-editor',
-  whiteboard: 'packages/whiteboard-editor',
-  data: 'packages/data-editor',
-  slides: 'packages/slides-editor',
-  sheets: 'packages/sheets-editor',
-  docs: 'packages/docs-editor',
-  motion: 'packages/motion-editor',
-};
+const ALL_EDITORS = { motion: 'packages/motion-editor' };
 
-const motionOnly = process.argv.includes('--motion-only');
+const motionOnly = true;
 const selectedTypes = new Set(selectBuildTypeIds(ROOT));
 const EDITORS = Object.fromEntries(Object.entries(ALL_EDITORS).filter(([type]) => selectedTypes.has(type)));
 

@@ -2,7 +2,7 @@
   "name": "open-artifacts-workspace",
   "private": true,
   "type": "module",
-  "description": "Open, agent- and model-agnostic artifacts, all saved locally as plain files — edit, comment on, and export slides, UI designs, design systems, whiteboards, sheets, dashboards, docs, motion, and free HTML pages.",
+  "description": "Open Motion: local-first AI animated video creation, editing and export.",
   "license": "Apache-2.0",
   "workspaces": [
     "packages/*",
@@ -15,13 +15,13 @@
     "desktop": "node scripts/dev-desktop.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --import ./scripts/test-env.mjs --test \"packages/*/test/*.test.ts\" \"plugins/dsh/test/*.test.ts\" \"plugins/zcode/test/*.test.mjs\" \"plugins/orca/test/*.test.mjs\" \"examples/host-plugins/*.test.mjs\" \"examples/harness-node/*.test.mjs\" \"examples/harness-stdio/*.test.mjs\" \"plugins/pi/test/*.test.ts\" \"plugins/omp/test/*.test.ts\" \"plugins/doubao/test/*.test.ts\" \"plugins/hermes/test/*.test.mjs\" \"scripts/*.test.mjs\"",
+    "test": "node --import ./scripts/test-env.mjs --test \"packages/motion-*/test/*.test.ts\" \"scripts/vendor-types.test.mjs\" \"scripts/type-skills.test.mjs\"",
     "check": "npm run typecheck && npm test",
-    "e2e": "node e2e/run.mjs",
+    "e2e": "node e2e/run.mjs --only motion",
     "test:sea": "node --test e2e/sea/sea.test.mjs",
     "test-artifacts": "node test-artifacts/home.mjs",
     "build:motion": "node scripts/build.mjs --motion-only && node scripts/build-skill.mjs --motion-only",
-    "test:motion-packaging": "node --test scripts/vendor-types.test.mjs",
+    "test:motion-packaging": "node --test scripts/vendor-types.test.mjs scripts/type-skills.test.mjs",
     "test:motion-runtime": "node scripts/verify-motion-runtime.mjs"
   },
   "devDependencies": {

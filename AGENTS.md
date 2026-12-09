@@ -1,3 +1,5 @@
+> **Motion-only fork:** This branch only builds and tests Motion. Non-video editor workspaces and artifact type directories have been removed. Use `npm run build:motion`, `npm run check` and `npm run test:motion-runtime`. Shared cores remain until their server dependencies are separated. Do not publish using upstream npm names or restore non-video features. The upstream notes below are retained as historical architecture context, not a list of supported features in this fork. See [MOTION_ONLY.md](MOTION_ONLY.md).
+
 # Notes for coding agents
 
 Open Artifacts is an open, local-first platform that lets any coding agent produce live, editable, commentable artifacts
