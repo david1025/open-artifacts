@@ -53,13 +53,13 @@ open-artifacts import https://claude.ai/artifact/<id> --folder ./pitch     # int
 Without an agent, paste the link into **Import from link…** in the home page's **+** menu (`open-artifacts open`; in
 Open Artifacts Desktop the tab bar's **+** menu, or **File > Import from Link…**) and choose **Make a copy**: the copy goes into your Open Artifacts folder and
 opens. When it leaves an upload out, the dialog says which before the copy opens, and **Open** opens it. Another kind
-of claude.ai artifact is refused in the dialog, which says how to bring a Claude doc over instead ([Docs](docs.md)).
+of claude.ai artifact is refused in the dialog, which says how to bring a Claude doc, sheet, whiteboard or dashboard over instead.
 
 - The copy is a new slides artifact of this computer, named from the deck's title; an agent opens it for you. Changing it changes nothing on claude.ai.
 - The deck must be shared publicly, with anyone who has the link; otherwise the copy is refused (`not_found`). Ask its owner to share it that way.
 - What comes over: every file of the deck's project (`deck.json`, every slide under `project/slides/`, installed design systems under `project/ds/`, and the shared `deck.css` of a deck that has one) and the uploads those files use (images, fonts, video), which become the copy's own uploads. An upload claude.ai no longer has is left out, and the answer names it.
 - What does not: comments, the artifact's stored data (claude.ai shows that only to people who are signed in), and claude.ai's own editor files.
-- Only slide decks and [design canvases](design.md#bring-a-design-over-from-claudeai) copy this way: a design system or another kind of claude.ai artifact is refused (`unsupported`), and the answer says what it is. A Claude doc is refused too, with how to export its tabs and import them into a doc here.
+- Slide decks, [design canvases](design.md#bring-a-design-over-from-claudeai), [design systems](design-system.md#bring-a-design-system-over-from-claudeai) and [pages](page.md#bring-a-page-over-from-claudeai) copy this way. A Claude doc, sheet, whiteboard or dashboard is refused (`unsupported`): its content stays on claude.ai, and what its link shares is only Claude's editor. The answer says how to bring it over instead ([Docs](docs.md), [Sheets](sheets.md), [Whiteboard](whiteboard.md), [Data](data.md)). Another kind is refused too, and the answer says what it is.
 - `https://claude.ai/code/artifact/<id>` and the deck's content address (`https://<uuid>.frame.claudeusercontent.com/…`) work too; anything after `#` (such as `#slide-…`) or `?` is ignored.
 - Nothing of yours is sent: no sign-in, no cookie. Any failure writes nothing. When claude.ai asks for a check that only a browser passes, the copy cannot be made just then (`download_failed`): try again later.
 

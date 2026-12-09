@@ -89,13 +89,21 @@ and `e2e/share-copy.test.mjs` (a copy made from a copy link, by `open-artifacts 
 `packages/daemon/test/share-copy.test.ts` serves copy links from a small service of its own, for the refusals and
 broken answers the fake does not make. No test calls the real service.
 
-A copy of a design canvas or a slide deck shared on claude.ai (`open-artifacts import <link>`, `claude-artifact.ts`) is tested against
-a fake claude.ai, `e2e/lib/fake-claude-server.mjs` (types in `fake-claude-server.d.mts`): on `127.0.0.1`, an artifact
-page per artifact naming a content origin of its own, which serves `/_f/current/` (a redirect, or 403 for one not shared
-publicly), `/_f/<ver>/_files.json`, the version's files and its uploads (`/_blob/<id>`), and lists every request. The
-suite `e2e/claude-import.test.mjs` (the command line, `Artifact import` over `/mcp`, the copy in the Shell in Chrome)
-uses it; `packages/daemon/test/claude-artifact.test.ts` has a fake of its own for the refusals and broken answers. No
-test calls claude.ai.
+A copy of a design canvas, a slide deck, a design system or a page shared on claude.ai (`open-artifacts import <link>`,
+`claude-artifact.ts`) is tested against a fake claude.ai, `e2e/lib/fake-claude-server.mjs` (types in
+`fake-claude-server.d.mts`): on `127.0.0.1`, an artifact page per artifact naming a content origin of its own, which
+serves `/_f/current/` (a redirect, or 403 for one not shared publicly), `/_f/<ver>/_files.json` (or, for a page of one
+file, a 403 there and the document at `/_f/<ver>/`), the version's files and its uploads (`/_blob/<id>`), and lists
+every request. The suites `e2e/claude-import.test.mjs` (the command line, `Artifact import` over `/mcp`, the copy in
+the Shell in Chrome) and `e2e/library-import-link.test.mjs` (the home page's Import from link) use it;
+`packages/daemon/test/claude-artifact.test.ts` has a fake of its own for the refusals and broken answers. No test calls
+claude.ai.
+
+A Motion film's source ZIP (`open-artifacts import <file.zip>`, `motion-source.ts`) is tested by
+`packages/daemon/test/motion-source-import.test.ts` (both layouts, what is left out, the refusals) and the suite
+`e2e/motion-source-import.test.mjs` (a ZIP made in the test the way Motion on claude.ai exports one, imported by the
+CLI; a malformed one refused; in Chrome, the film played and the round trip through the page's Export (Code)). It needs
+the built Motion type.
 
 `npm test` preloads `scripts/test-env.mjs` (`node --import`), which points `OPEN_ARTIFACTS_HOME_WORKSPACE` at a temporary
 folder, and `e2e/run.mjs` does the same for the suites: a test that makes an artifact without naming a folder never

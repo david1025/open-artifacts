@@ -31,7 +31,7 @@ packages/daemon (local open-artifacts daemon, one per machine)
 | `packages/server-sdk` | Shared server primitives and frame-host support used by `type-server` and hosts; `./zip` (`src/zip.ts`) is the one zip reader and writer (archives, type packages, imports: `checkZip`, `unpackZip`, `zipBytes`, `archiveEntries`), which the daemon uses too; `./chrome` (`src/chrome.ts`) reaches and ends a headless Chrome (the snapshot camera, doc PDFs, Motion stills). |
 | `packages/live-store` | Real-time JSON document sync store shared by `whiteboard`, `data`, and `motion`. |
 | `packages/harness-kit` | The SDK an agent app builds its adapter on: `createHarness` (connect, start the newest compatible runtime, reconnect, sessions, tools, wakes, pages, `runtime.status()`/`runtime.update()`), `./embed` (Shell embedding in a renderer, no Node), `./testing` (a fake daemon that lists the real daemon's features). See `packages/harness-kit/README.md`. |
-| `packages/library-page` | The Open Artifacts library page (list, filters, new, rename/pin/delete, update panel, release notes, and the settings view: Models, Access & limits, Usage, Types, About) as a React component a host mounts. Hosts give it their routes and app through interfaces (`PageApi`, `PageHost`, `PageEnv`; `PageEnv.settings`, a `SettingsApi`, carries the settings view's calls; the optional `PageApi.importLink`, a copy of an artifact shared to the web or of a design canvas or slide deck shared on claude.ai from its link through `artifacts.import`'s `{ url }`, turns on Import from link, its answer carrying the daemon's `notes` on what a copy left out (`ImportedArtifact`, made by `importedView`; the dialog says them before the copy opens) and its errors the daemon's code as `RouteError`), map its `--oa-page-*` tokens, and set `theme`/`platform` on its root. `./library` is the DOM-free half (route shapes, changelog parsing, the settings view's route table `SETTINGS_ROUTES` and `settingsRouteOf`); `./settings` is the settings view's DOM-free logic. Private, bundled into the DSH plugin's `lib/client.js`, into Open Artifacts Desktop's window page (its home tab, with `searchButton`/`createButton` off, `tileGroups` for the blank and agent groups, and `settingsSections` adding its own sections), and into the daemon's library page (`packages/shell/src/home/library/`, with `createSession` off, its New menu listing the types only; served at `/` and at `/_open-artifacts/home/library/`, which MCP Apps views such as Antigravity's sidebar frame). See `packages/library-page/README.md`. |
+| `packages/library-page` | The Open Artifacts library page (list, filters, new, rename/pin/delete, update panel, release notes, and the settings view: Models, Access & limits, Usage, Types, About) as a React component a host mounts. Hosts give it their routes and app through interfaces (`PageApi`, `PageHost`, `PageEnv`; `PageEnv.settings`, a `SettingsApi`, carries the settings view's calls; the optional `PageApi.importLink`, a copy of an artifact shared to the web or of a design canvas, slide deck, design system or page shared on claude.ai from its link through `artifacts.import`'s `{ url }`, turns on Import from link, its answer carrying the daemon's `notes` on what a copy left out (`ImportedArtifact`, made by `importedView`; the dialog says them before the copy opens) and its errors the daemon's code as `RouteError`), map its `--oa-page-*` tokens, and set `theme`/`platform` on its root. `./library` is the DOM-free half (route shapes, changelog parsing, the settings view's route table `SETTINGS_ROUTES` and `settingsRouteOf`); `./settings` is the settings view's DOM-free logic. Private, bundled into the DSH plugin's `lib/client.js`, into Open Artifacts Desktop's window page (its home tab, with `searchButton`/`createButton` off, `tileGroups` for the blank and agent groups, and `settingsSections` adding its own sections), and into the daemon's library page (`packages/shell/src/home/library/`, with `createSession` off, its New menu listing the types only; served at `/` and at `/_open-artifacts/home/library/`, which MCP Apps views such as Antigravity's sidebar frame). See `packages/library-page/README.md`. |
 | `packages/model-gateway` | The model gateway behind the page capability `sample` and the editor runtime's `sample`: the key-source providers (`models.json`), the command-line sources (`cliSources()`, a profile's `generate`), the round loop with page tools (sent as tools, or described in text), the framing around the page's prompt, the limits and the answer cache. The daemon runs it; on a site the Shell runs its browser-safe pieces with the viewer's key. Private; `./testing` holds fake providers. |
 
 ### Artifact type packages
@@ -45,7 +45,7 @@ packages/daemon (local open-artifacts daemon, one per machine)
 | Sheets | `packages/sheets-core`, `packages/sheets-editor` |
 | Data | `packages/data-core`, `packages/data-editor` |
 | Docs | `packages/docs-core`, `packages/docs-editor` |
-| Motion | `packages/motion-core`, `packages/motion-stage`, `packages/motion-audio`, `packages/motion-export`, `packages/motion-editor` |
+| Motion | `packages/motion-core`, `packages/motion-stage`, `packages/motion-audio`, `packages/motion-export`, `packages/motion-editor` (`motion-core`'s `./film-store` entry, the store's names, shapes, limits and split, is what the daemon reads a film's source ZIP with) |
 
 ### Shared UI, canvas, export & WASM
 
@@ -403,8 +403,8 @@ at a file that exists in this repository.
 - **Tools** (defined in `packages/protocol/src/tools.ts`, implemented in `packages/daemon/src/tools.ts`):
   - `Artifact`: `quickstart`, `list`, `publish`, `read`, `open`, `call`, `adopt`, `import`, `delete`, `share`. `import`
     (kind `write`, needs `create`) makes a local copy of an artifact shared to the web from its copy link
-    (`packages/daemon/src/share-copy.ts`), or of a design canvas or a slide deck shared on claude.ai from its
-    link (`packages/daemon/src/claude-artifact.ts`); `packages/daemon/src/import-link.ts` tells the two apart (see
+    (`packages/daemon/src/share-copy.ts`), or of a design canvas, a slide deck, a design system or a page shared on
+    claude.ai from its link (`packages/daemon/src/claude-artifact.ts`); `packages/daemon/src/import-link.ts` tells the two apart (see
     [Sharing to the web](#sharing-to-the-web-webshare)). The hosted MCP (`packages/host`) answers it `unsupported`.
     `read {type_url}` returns a type's instructions (its `SKILL.md` body: the part every artifact needs), and
     `read {type_url, path: "reference/<file>"}` one of the reference files those instructions name, on the daemon
@@ -1366,10 +1366,12 @@ folder, a new id; `type_missing` when no type of this computer opens it), then a
 256 MiB a file, 1,472 MiB in all. Tests: `packages/daemon/test/share-copy.test.ts` (a copy-link service of its own on `127.0.0.1`) and
 `e2e/share-copy.test.mjs` (the fake, a deck shared by the CLI and copied by the CLI and over `/mcp`).
 
-**A copy of a design canvas or a slide deck shared on claude.ai** (`packages/daemon/src/claude-artifact.ts`). Claude's
-design canvases keep the files of the `design` type (`project/canvas.json` and `.dc.html` artboards) and its slide decks
-those of the `slides` type (`project/deck.json` and `project/slides/<id>.html`), so the same two ways in take their
-link, and so does the home page's Import from link: `packages/daemon/src/import-link.ts` tells a copy link from a
+**A copy of a design canvas, a slide deck, a design system or a page shared on claude.ai**
+(`packages/daemon/src/claude-artifact.ts`). Claude's design canvases keep the files of the `design` type
+(`project/canvas.json` and `.dc.html` artboards), its slide decks those of the `slides` type (`project/deck.json` and
+`project/slides/<id>.html`) and its design systems those of the `design-system` type (`project/design-system.json`,
+`tokens.json`, `README.md`, `components/`, `assets/`), and a page Claude made without a type is one HTML document, as a
+`page` artifact is, so the same two ways in take their link, and so does the home page's Import from link: `packages/daemon/src/import-link.ts` tells a copy link from a
 claude.ai link (`importLinkOf`, on the protocol's `importLinkKind`, else `invalid_argument`) and hands back either copy
 in one shape (`fetchLinkedCopy`: the archive, title, audit label, `copied_from`, `files`, `bytes`, `notes`), which
 `Daemon.importArchive` takes as above. `parseClaudeArtifactLink` (`packages/protocol/src/claude-link.ts`, which the
@@ -1382,27 +1384,72 @@ page mean the artifact is not shared publicly (`not_found`, with a fix: ask the 
 the link), and a Cloudflare challenge (`cf-mitigated: challenge`) is `download_failed`. `/_f/<ver>/_files.json` lists
 the version's files, as a list of paths or an object of `{size, sha256}` per path (then checked,
 `checksum_mismatch`). The table `CLAUDE_COPIES` says which index file makes which copy: `project/canvas.json` a canvas
-(type `design`, folder `claude-design`), `project/deck.json` a deck (type `slides`, folder `claude-deck`); when both
-are there, the first in the table wins. Without either the artifact is refused with `unsupported`, saying what its files make it (a design
-system, an artifact of another type, or a page). For an artifact of another type, its
-`SKILL.md` (at most 256 KiB) is read: named `pages`, it is the Claude Docs viewer, and the refusal says the artifact
-is a Claude doc whose text stays in Claude Docs, its fix to export each tab as Word or Markdown and import the files
-into a doc (a `SKILL.md` that cannot be read leaves the plainer refusal). Only `project/` files
-are read (`/_f/<ver>/<path>`, each path checked by `webSharePathProblem`), not Claude's editor (`artifact-type/`,
-`SKILL.md`, the top `index.html`); then every upload their text names as `/_blob/<id>`, from the origin's
-`/_blob/<id>`, six at a time, stored as `_blobs/<id>.<ext>` (the extension from its media type). An id that is not 32
-hex digits gets the first 32 hex digits of its bytes' sha256 and every reference is rewritten; an upload the origin no
-longer has (403, 404, 410) is left out and named in `notes`, which the tool result and the route's answer carry. The
-archive's folder is named from the index's `title` (the kind's folder, `claude-design` or `claude-deck`, without one),
-with a marker `{type}` of the kind (`design` or `slides`).
+(type `design`, folder `claude-design`), `project/deck.json` a deck (type `slides`, folder `claude-deck`),
+`project/design-system.json` a design system (type `design-system`, folder `claude-design-system`); the first in the
+table that the listing has wins. Of these only `project/` files are read (`/_f/<ver>/<path>`, each path checked by
+`webSharePathProblem`), not Claude's editor (`artifact-type/`, `SKILL.md`, the top `index.html`).
+
+A page is `CLAUDE_PAGE` (type `page`, folder `claude-page`). Claude serves one as a single file: its `_files.json`
+answers 403 or 404 once `/_f/current/` has redirected, and `/_f/<ver>/` itself is the document (HTML only, else
+`download_failed`). `withoutClaudeRuntime` leaves out claude.ai's runtime, exactly the first block from
+`<!-- frame-runtime -->` to `<!-- /frame-runtime -->` when it starts inside `<head>`, and keeps the rest as served (a
+page written as a fragment keeps the head claude.ai wraps it in) as the copy's `index.html`. An untyped artifact whose
+listing can be read (an `index.html`, no `SKILL.md`, no `artifact-type/`) has its listed files copied at the copy's
+top. The copy is named from the page's `<title>` (`titleInHtml`) and declares no capabilities: they are declared on
+claude.ai apart from what the link serves, and its data stays there. When an HTML or JS file of it calls `use()` on
+`claude` or `openArtifacts`, `notes` carry `CLAUDE_PAGE_CAPABILITIES_NOTE`, which tells an agent to declare the ones
+the page needs with `Artifact {action: "publish", url, capabilities}`.
+
+Anything else is refused with `unsupported`, saying what its files make it (an artifact of a type Open Artifacts does
+not copy, or one with no `index.html`). For an artifact of another type, its `SKILL.md` (at most 256 KiB) is read, and
+`claudeKindOf` tells the kinds whose content stays on claude.ai, what their link shares being only Claude's editor:
+the front matter's `name` `pages` (the Claude Docs viewer, a doc), `sheets` (or, with no front matter, a `# Claude
+Sheets` heading), `whiteboard` or `dashboard`. `CLAUDE_HELD` holds each one's refusal and its fix: a doc's tabs
+exported as Word or Markdown and imported into a doc, a sheet exported as Excel or CSV and brought into a sheet, a
+whiteboard downloaded as a PNG or redrawn, a dashboard rebuilt as a data dashboard from its sources. A `SKILL.md` that
+cannot be read leaves the plainer refusal.
+
+Then every upload the copied files name, as `/_blob/<id>` in a text file or as a `"blob": "<id>"` field in a JSON file
+(the way a design system's `design-system.json` names its logos and fonts), is read from the origin's `/_blob/<id>`,
+six at a time, and stored as `_blobs/<id>.<ext>` (the extension from its media type); a page's as `_blobs/<id>` with
+`_blobs/<id>.json` (`{contentType, sizeBytes, createdAt}`), the way the page type keeps an upload. An id that is not 32
+hex digits gets the first 32 hex digits of its bytes' sha256 and every reference is rewritten (in a JSON file, a
+`"blob"` or `"id"` field naming it too); an upload the origin no longer has (403, 404, 410) is left out and named in
+`notes`, which the tool result and the route's answer carry. The archive's folder is named from the index's `title`
+(the kind's folder without one), with a marker `{type}` of the kind.
 Same limits and time limits as a copy link (`SHARE_COPY_LIMITS`, 30 s an answer, two minutes a file); no token, no
 cookie, `https` only (plain `http` only on loopback, where a page may name a loopback content origin, for tests); any
 failure writes nothing. Comments and the artifact's stored data (shown only to signed-in viewers) are not copied. The
 audit line reads `audit: imported <claude.ai page> (version <ver>)`. Tests:
 `packages/daemon/test/claude-artifact.test.ts` (claude.ai and its content origins faked on `127.0.0.1`) and
-`e2e/claude-import.test.mjs` (`e2e/lib/fake-claude-server.mjs`: a canvas and a deck copied by the CLI and over `/mcp`,
-opened in the Shell with their artboards or slides and uploads; one not shared and another kind refused); the home page's import of one,
-its notes and its refusals in `e2e/library-import-link.test.mjs`.
+`e2e/claude-import.test.mjs` (`e2e/lib/fake-claude-server.mjs`: a canvas, a deck, a design system and a page copied by
+the CLI or over `/mcp`, each opened in the Shell with its uploads; one not shared, a whiteboard, a spreadsheet and a
+Claude doc refused, only their `SKILL.md` read); the home page's import of one (a canvas, a deck, a page), its notes
+and its refusals in `e2e/library-import-link.test.mjs`.
+
+**A Motion film's source ZIP** (`packages/daemon/src/motion-source.ts`). `Daemon.importArchive` first hands every zip
+to `motionSourceArchive`, which answers `null` for anything else (an artifact's archive, a zip it cannot read: the
+archive import then says what it is). A source ZIP is one top folder holding `modules/scenes.json` and either
+`film/meta.json` (Motion on claude.ai: `film/script.js`, `modules/`, `README.md`) or `film.json` and `cut.js` (the
+Motion type's own **Code** export, `motion-export`'s `source/layout.ts`: also `assets/`, `fonts/`, `README.txt`,
+`index.html`, `score.mid`), and no `.artifact.json`; it is held to the import's limits (`ARTIFACT_IMPORT_LIMITS`,
+`checkZip`). Its files become the film's documents by `@openartifactsai/motion-core/film-store` (a dependency of the
+daemon): `db/film/meta.json` (`{v, title, updatedAt}`, from the meta's `title` and `updatedAt`, or `film.json`'s
+`created`), `db/film/script.json` (`{code}`), `db/modules/<name>.json` (`{kind, text}`, the kind from the name's
+ending by `moduleKindOfFile`; over 200 KiB split as `<name>~1`…`~99` by `splitModule`) and `db/assets/<name>.json`
+(`{ref, mime}`, the mime by `assetMimeOfFile`; the bytes an upload `_blobs/<first 32 hex of sha256>.<ext>`, an SVG a
+`data:` ref inside its document), each one line of JSON checked by `documentProblem`, plus a marker `{type: "motion"}`.
+What an export makes again is left out without a word (`MADE_AGAIN`: the readmes, `index.html`, `score.mid`, and
+`fonts/`), and a computer's own files (dot files, `Thumbs.db`, `desktop.ini`); anything else is left out and named in
+`notes` ("Left out N files of the source ZIP that a Motion film does not keep: …"). No title, a name whose ending
+names no kind, text that is not UTF-8 or a document the store refuses is `invalid_argument`, a module too large even
+in 99 parts `too_large`, a file that cannot be unpacked `bad_archive`, each naming the zip and the file; nothing is
+written. The film's own `check` is left to judge its scenes and code, as for any import. The archive then goes the
+usual way (`readArtifactArchive`, `unpackArtifactArchive`); the audit line adds `(a Motion film's source ZIP)`, and the
+route's answer carries `notes` (the CLI prints them; Desktop's Import… notice does not). Tests:
+`packages/daemon/test/motion-source-import.test.ts` and `e2e/motion-source-import.test.mjs` (a claude.ai-shaped ZIP
+imported by the CLI, a malformed one refused, the film played in Chrome, and the round trip through the page's Export
+(Code)).
 
 ## Harness API & agent-product integration
 

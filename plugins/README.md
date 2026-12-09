@@ -50,10 +50,12 @@ claude.ai (a folder or `.html`). `types enable`, `types disable`, `types trust`,
 (`types publish` puts a type of this computer in a site's catalog, so artifacts of it publish there; `types install
 https://<site>/t/<id>` installs one from its page on a site, through that site's remote when there is one). An agent
 on a site's MCP lists and makes artifacts of the types published there, never publishes or changes one. `open-artifacts import <zip>` brings an artifact's archive in from
-another computer, and `open-artifacts import <copy link>` (or `Artifact {action: "import", source: "<copy link>"}`,
+another computer, or a Motion film's source ZIP (from Motion's Export, or from claude.ai's) in as a motion artifact, and `open-artifacts import <copy link>` (or `Artifact {action: "import", source: "<copy link>"}`,
 an action of kind `write` that needs `create`) makes a local copy of an artifact shared to the web from its copy link
-(`https://openartifacts.net/a/<id>/copy`), or of a design canvas or slide deck shared publicly on claude.ai from its link
-(`https://claude.ai/artifact/<id>`), as a design or slides artifact; a site's MCP does not make copies.
+(`https://openartifacts.net/a/<id>/copy`), or of a design canvas, slide deck, design system or page shared publicly on
+claude.ai from its link (`https://claude.ai/artifact/<id>`), as a design, slides, design-system or page artifact (a
+Claude doc, sheet, whiteboard or dashboard is refused, with how to bring it over instead); a site's MCP does not make
+copies.
 Sharing an artifact to a site (`open-artifacts account login`, `open-artifacts site add | login | remove | default | enable | disable`,
 `open-artifacts share`, with or without `--site`; [Sharing an artifact to the web](../docs/sharing.md)) is the person's
 too: no tool does it, and these commands refuse inside an agent's session (`site list`, `site status`, `share <id> --status`,

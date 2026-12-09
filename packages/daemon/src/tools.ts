@@ -466,9 +466,10 @@ export interface ToolsOptions {
    */
   replyRequest?: (id: string, threadId: string, text: string, options: { acknowledgeDuplicate?: boolean }) => string | null;
   /**
-   * `Artifact import`: downloads the artifact a link names (a copy link of a share, or a design canvas or a slide deck
-   * shared on claude.ai) and adds it the way an import of an artifact archive does (`import-link.ts`, the daemon's
-   * `importArchive`), in the folder and by the adoption {@link SharedImport} gives. Not given: `import` is unsupported.
+   * `Artifact import`: downloads the artifact a link names (a copy link of a share, or a design canvas, a slide deck, a
+   * design system or a page shared on claude.ai) and adds it the way an import of an artifact archive does
+   * (`import-link.ts`, the daemon's `importArchive`), in the folder and by the adoption {@link SharedImport} gives. Not
+   * given: `import` is unsupported.
    */
   importShared?: (source: string, how: SharedImport) => Promise<SharedImported>;
 }
@@ -1819,14 +1820,14 @@ export class Tools {
 
   /**
    * `import {source, folder?, location?, open?}`: a local copy of an artifact shared to the web, from its copy link or
-   * its share page link, or of a design canvas or a slide deck shared on claude.ai, from its link. The daemon downloads and checks
-   * every file and adds the copy the way an import of an artifact archive does; the new artifact is the caller's, in
-   * the folder {@link place} chooses from the title (or `folder`, which must not exist yet), and opens at once unless
-   * `open: "never"`.
+   * its share page link, or of a design canvas, a slide deck, a design system or a page shared on claude.ai, from its
+   * link. The daemon downloads and checks every file and adds the copy the way an import of an artifact archive does;
+   * the new artifact is the caller's, in the folder {@link place} chooses from the title (or `folder`, which must not
+   * exist yet), and opens at once unless `open: "never"`.
    */
   private async importShared(args: ArtifactArgs, caller: SessionRef): Promise<ToolCallResult> {
     const source = typeof args.source === 'string' ? args.source.trim() : '';
-    if (!source) throw new OpenArtifactsError('invalid_argument', 'import takes source: the copy link of an artifact shared to the web, or the link of a design canvas or a slide deck shared on claude.ai.', { fix: IMPORT_LINK_FIX });
+    if (!source) throw new OpenArtifactsError('invalid_argument', 'import takes source: the copy link of an artifact shared to the web, or the link of a design canvas, a slide deck, a design system or a page shared on claude.ai.', { fix: IMPORT_LINK_FIX });
     importLinkOf(source);
     if (args.open !== undefined && args.open !== 'now' && args.open !== 'never') {
       throw new OpenArtifactsError('invalid_argument', 'open: "now" (the default: the copy opens once it is made) or "never".');

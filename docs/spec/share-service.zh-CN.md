@@ -114,7 +114,8 @@
 
 站点的托管 MCP 对 `Artifact import` 回答 `unsupported`：副本要在想要它的那个人的电脑上做。
 
-这两个入口也接受 claude.ai 上分享的设计画布或幻灯片的链接（`https://claude.ai/artifact/<id>`），这和任何分享服务都无关：复制哪些东西见
-[Design](../types/design.zh-CN.md#把-claudeai-上的设计搬过来)和[Slides](../types/slides.zh-CN.md#把-claudeai-上的幻灯片搬过来)，怎么复制见架构参考（`docs/references/architecture.md`）。
+这两个入口也接受 claude.ai 上分享的设计画布、幻灯片、设计系统或网页的链接（`https://claude.ai/artifact/<id>`），这和任何分享服务都无关：复制哪些东西见
+[Design](../types/design.zh-CN.md#把-claudeai-上的设计搬过来)、[Slides](../types/slides.zh-CN.md#把-claudeai-上的幻灯片搬过来)、
+[Design System](../types/design-system.zh-CN.md#把-claudeai-上的设计系统搬过来)和[Page](../types/page.zh-CN.md#把-claudeai-上的网页搬过来)，怎么复制见架构参考（`docs/references/architecture.md`）。
 
 测试使用运行在 `127.0.0.1` 上的假服务（`e2e/lib/fake-share-server.mjs`）；没有任何测试调用真实服务。

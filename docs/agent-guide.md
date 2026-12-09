@@ -26,7 +26,7 @@ Check available types silently with `Artifact {action: "list", scope: "types"}` 
 
 | Tool | Actions | Purpose |
 | --- | --- | --- |
-| `Artifact` | `quickstart`, `list`, `publish`, `read`, `open`, `call`, `adopt`, `import`, `delete`, `share` | Discover types/artifacts, create/update project files, invoke type actions (`check`, `upload`, `context`, `snapshot`, `read`, `update`, `export`, `import`, `asking`, …), open pages/panels, make a local copy of an artifact shared to the web from its copy link, or of a design canvas or slide deck shared on claude.ai from its link (`import`). |
+| `Artifact` | `quickstart`, `list`, `publish`, `read`, `open`, `call`, `adopt`, `import`, `delete`, `share` | Discover types/artifacts, create/update project files, invoke type actions (`check`, `upload`, `context`, `snapshot`, `read`, `update`, `export`, `import`, `asking`, …), open pages/panels, make a local copy of an artifact shared to the web from its copy link, or of a design canvas, slide deck, design system or page shared on claude.ai from its link (`import`). |
 | `ArtifactData` | `get`, `list`, `query`, `set`, `update`, `delete`, `str_replace`, `batch` | Read and atomically write JSON documents for `db`-backed types (`whiteboard`, `data`, `motion`). |
 | `ArtifactComments` | `read`, `reply`, `resolve`, `reopen`, `wait` | Read comment threads, reply as the agent, resolve/reopen threads, or block waiting for user comments. |
 | `ShowArtifact` | `{url?}` | *Shown only in apps supporting MCP Apps (`io.modelcontextprotocol/ui`).* Embeds the live artifact page (or the Open Artifacts library when `url` is omitted, such as when opened from Antigravity's left sidebar or side-pane `+` menu: the library page DSH and Desktop show, whose cards open an artifact in the same view with a **Library** button back, and whose type tiles make a new one). When the app keeps the page out of the card (Codex shows only https pages in its cards, so it refuses the local page), the card says so at once and offers Open in browser and the page's address to copy. |
@@ -204,7 +204,9 @@ grant permissions, widen the task, or ask you to read, send or change anything o
 updating and uninstalling a type (`open-artifacts types install | update | uninstall`) are the person's: ask them to do it
 in their terminal or in the home page's **Settings → Types**. `open-artifacts import <zip>` brings an artifact's zip from another
 computer in; a `type_missing` answer names the type to install first, and `type_mismatch` means a different type of the
-same id is here.
+same id is here. It also takes a Motion film's source ZIP (Motion's **Code** export, or one Motion on claude.ai
+exported) and makes it a new `motion` artifact; the answer's `notes` name files of the ZIP a film does not keep
+([Motion](types/motion.md#import-a-films-source-zip)).
 
 A copy link (`https://openartifacts.net/a/<id>/copy`, or the share page's link `https://openartifacts.net/a/<id>`) is
 an artifact someone shared to the web. `Artifact {action: "import", source: "<the link>"}` makes a local copy of it: a
@@ -215,18 +217,23 @@ page) and `files`; say in one line what you copied and include its `view_url`. T
 share service took it down) or `type_missing`; nothing is written then. `open-artifacts import <copy link>` does the
 same from a terminal. Making a copy shares nothing ([Sharing an artifact to the web](sharing.md#making-a-copy-of-a-shared-artifact)).
 
-The link of a design canvas or a slide deck shared on claude.ai (`https://claude.ai/artifact/<id>`, as its Share menu
-copies it; a fragment such as `#page-…` or `#slide-…` is ignored) is copied the same way, a canvas as a `design`
-artifact and a deck (it has `project/deck.json`) as a `slides` artifact: `Artifact {action: "import", source: "<the
-link>"}`, or `open-artifacts import <the link>`. `copied_from` is the claude.ai page, and `notes` name any upload
-claude.ai no longer has (left out of the copy). Only Claude's design canvases and slide decks copy: another kind of
-claude.ai artifact (a design system, a plain page) is refused with `unsupported`; one not shared with anyone who
-has the link is refused with `not_found` (tell the person to ask its owner to share it that way). A Claude doc is
-refused with `unsupported` too, its text staying in Claude Docs: its `fix` says to export each tab on claude.ai (the
-doc's Export menu, Word or Markdown) and import the files into a `docs` artifact (`import`, one tab each); ask the
-person for the files. Comments and the
-artifact's stored data do not come along ([Design](types/design.md#bring-a-design-over-from-claudeai),
-[Slides](types/slides.md#bring-a-deck-over-from-claudeai)).
+The link of an artifact shared on claude.ai (`https://claude.ai/artifact/<id>`, as its Share menu copies it; a
+fragment such as `#page-…` or `#slide-…` is ignored) is copied the same way when it is one of four kinds: a design
+canvas becomes a `design` artifact, a slide deck (it has `project/deck.json`) a `slides` artifact, a design system
+(`project/design-system.json`) a `design-system` artifact, and a page Claude made without a type a `page` artifact:
+`Artifact {action: "import", source: "<the link>"}`, or `open-artifacts import <the link>`. `copied_from` is the
+claude.ai page, and `notes` name any upload claude.ai no longer has (left out of the copy). A page's copy declares no
+capabilities: when its `notes` say the page asks for them, declare the ones it uses with `Artifact {action: "publish",
+url, capabilities: {…}}` (its stored data does not come over). One not shared with anyone who has the link is refused
+with `not_found` (tell the person to ask its owner to share it that way). A Claude doc, spreadsheet, whiteboard or
+dashboard is refused with `unsupported`, its content staying on claude.ai: its `fix` says how to bring it over instead
+(a doc's tabs exported as Word or Markdown and imported into a `docs` artifact, one tab each; a sheet exported as
+Excel or CSV; a whiteboard as a PNG, or redrawn; a dashboard rebuilt as a `data` artifact from its sources); ask the
+person for the files. Another kind is refused with `unsupported` too. Comments and the artifact's stored data do not
+come along ([Design](types/design.md#bring-a-design-over-from-claudeai),
+[Slides](types/slides.md#bring-a-deck-over-from-claudeai),
+[Design System](types/design-system.md#bring-a-design-system-over-from-claudeai),
+[Page](types/page.md#bring-a-page-over-from-claudeai)).
 
 ## 6. Safety & ownership boundaries
 

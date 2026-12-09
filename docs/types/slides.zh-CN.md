@@ -50,13 +50,13 @@ open-artifacts import https://claude.ai/artifact/<id>                      # 放
 open-artifacts import https://claude.ai/artifact/<id> --folder ./pitch     # 放进你指定的文件夹
 ```
 
-不用 agent 的话，把链接粘贴到首页 **+** 菜单里的**从链接导入…**（`open-artifacts open`；Open Artifacts Desktop 里在标签栏的 **+** 菜单里，或者用**文件 > 从链接导入…**），再点**复制一份**：副本放进你的 Open Artifacts 文件夹并打开。有素材没带过来时，对话框会在打开副本之前先说明是哪个，点**打开**再打开它。别的类型的 claude.ai 作品会在对话框里被拒绝，对话框也会说明 Claude 文档该怎么搬过来（[Docs](docs.zh-CN.md)）。
+不用 agent 的话，把链接粘贴到首页 **+** 菜单里的**从链接导入…**（`open-artifacts open`；Open Artifacts Desktop 里在标签栏的 **+** 菜单里，或者用**文件 > 从链接导入…**），再点**复制一份**：副本放进你的 Open Artifacts 文件夹并打开。有素材没带过来时，对话框会在打开副本之前先说明是哪个，点**打开**再打开它。别的类型的 claude.ai 作品会在对话框里被拒绝，对话框也会说明 Claude 文档、表格、白板和数据看板该怎么搬过来。
 
 - 副本是这台电脑上的一个新 slides 作品，按幻灯片标题命名；交给 agent 做的话，它会为你打开。改它不会改动 claude.ai 上的任何东西。
 - 幻灯片必须公开分享，也就是分享给任何拿到链接的人；否则副本会被拒绝（`not_found`）。请它的所有者这样分享一下。
 - 搬过来的：幻灯片项目里的全部文件（`deck.json`、`project/slides/` 下的每一页、装在 `project/ds/` 下的设计系统，以及有共享样式表时的 `deck.css`），以及这些文件用到的上传素材（图片、字体、视频），它们会变成副本自己的上传。claude.ai 上已经没有的素材会被略过，答复里会写明是哪个。
 - 不搬的：评论、作品存的数据（claude.ai 只给登录的人看）、claude.ai 编辑器自己的文件。
-- 只有幻灯片和[设计画布](design.zh-CN.md#把-claudeai-上的设计搬过来)能这样复制：设计系统或别的 claude.ai 作品会被拒绝（`unsupported`），答复会说明它是什么。Claude 文档也会被拒绝，答复会说明怎么导出它的 tab，再导入这里的一个文档。
+- 能这样复制的有幻灯片、[设计画布](design.zh-CN.md#把-claudeai-上的设计搬过来)、[设计系统](design-system.zh-CN.md#把-claudeai-上的设计系统搬过来)和[网页](page.zh-CN.md#把-claudeai-上的网页搬过来)。Claude 文档、表格、白板和数据看板会被拒绝（`unsupported`）：它们的内容留在 claude.ai 上，链接分享出来的只是 Claude 的编辑器。答复会说明改用什么办法搬过来（见 [Docs](docs.zh-CN.md)、[Sheets](sheets.zh-CN.md)、[Whiteboard](whiteboard.zh-CN.md)、[Data](data.zh-CN.md)）。别的作品也会被拒绝，答复会说明它是什么。
 - `https://claude.ai/code/artifact/<id>` 和幻灯片的内容地址（`https://<uuid>.frame.claudeusercontent.com/…`）也可以；`#` 后面（比如 `#slide-…`）和 `?` 后面的部分会被忽略。
 - 不会发出你的任何东西：不用登录，不带 cookie。任何一步失败都不会写下任何东西。claude.ai 要求做只有浏览器才能通过的验证时，这次就复制不了（`download_failed`），过一会儿再试。
 

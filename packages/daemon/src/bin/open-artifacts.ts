@@ -90,11 +90,12 @@ open-artifacts types update <id> [--yes] | uninstall <id>   fetch an installed t
 open-artifacts types publish <id> [--remote <site>] [--visibility private|site|link] | unpublish <id> [--remote <site>]
                                                      list a type of yours in a site's catalog, or take it off
 open-artifacts import <artifact.zip | link> [--folder <dir>]   an artifact's archive (its Download zip) as an
-                                                     artifact here, its type (the same uid) here too; or a copy of an
-                                                     artifact shared to the web, from its copy link
-                                                     (https://…/a/<id>/copy) or its page link; or a design canvas
-                                                     or a slide deck shared on claude.ai
-                                                     (https://claude.ai/artifact/<id>)
+                                                     artifact here, its type (the same uid) here too; or a Motion
+                                                     film's source ZIP (Motion's Export, or claude.ai's) as a
+                                                     motion artifact; or a copy of an artifact shared to the web,
+                                                     from its copy link (https://…/a/<id>/copy) or its page link;
+                                                     or a design canvas, a slide deck, a design system or a page
+                                                     shared on claude.ai (https://claude.ai/artifact/<id>)
 open-artifacts artifact '<json args>'                 the Artifact tool; also: open-artifacts data '<json>', open-artifacts comments '<json>'
                                                      the JSON from a file (--file <path>) or stdin (-) instead, where the
                                                      shell drops its quotes (Windows PowerShell, cmd)
@@ -877,9 +878,9 @@ async function daemonUpload<T>(name: string, bytes: Uint8Array, query: Record<st
 }
 
 /**
- * `open-artifacts import <zip | link> [--folder <dir>]`: an artifact's archive, or a copy of an artifact shared to the
- * web or of a design canvas or a slide deck shared on claude.ai (the daemon downloads it), made into an artifact of
- * this computer.
+ * `open-artifacts import <zip | link> [--folder <dir>]`: an artifact's archive or a Motion film's source ZIP, or a copy
+ * of an artifact shared to the web or of a design canvas, a slide deck, a design system or a page shared on claude.ai
+ * (the daemon downloads it), made into an artifact of this computer.
  */
 async function importCommand(file: string | undefined): Promise<void> {
   const folder = flag('folder');

@@ -427,8 +427,8 @@ copy also offers the files as a `.zip` to download, for someone without Open Art
 Without an agent, make the copy on the home page (`open-artifacts open`, the library page Open Artifacts Desktop shows
 as its home tab too). **Import from link…** (in the **+** menu at the top of the library; in Desktop in the **+** menu
 of the tab bar, and **File > Import from Link…**) asks for the link, either the copy link or the share page's own address, and **Make a copy** makes the
-copy in your Open Artifacts folder and opens it. It takes the link of a design canvas or a slide deck shared on claude.ai too
-([design](types/design.md#bring-a-design-over-from-claudeai), [slides](types/slides.md#bring-a-deck-over-from-claudeai)). A link pasted on the page
+copy in your Open Artifacts folder and opens it. It takes the link of a design canvas, a slide deck, a design system or a page shared on claude.ai too
+([design](types/design.md#bring-a-design-over-from-claudeai), [slides](types/slides.md#bring-a-deck-over-from-claudeai), [design system](types/design-system.md#bring-a-design-system-over-from-claudeai), [page](types/page.md#bring-a-page-over-from-claudeai)). A link pasted on the page
 outside any field, or dragged onto it, opens the same dialog with the link in it; nothing is copied until you choose
 Make a copy. A copy that cannot be made says why in the dialog, or in a notice when the dialog was closed meanwhile.
 When a copy leaves something out (an upload claude.ai no longer has), the dialog says what before the copy opens, and
@@ -452,10 +452,12 @@ open-artifacts import https://openartifacts.net/a/<id> --folder ./deck    # the 
 - Making a copy needs no account and no sign-in. Only the requests themselves go to the service: no token, no cookie.
   Any `https` share service works; plain `http` only on this computer (`localhost`, `127.0.0.1`).
 
-`open-artifacts import` and the home page's Import from link also take the link of a design canvas or a slide deck
-shared on claude.ai, which does not go through a share service: see
-[Bring a design over from claude.ai](types/design.md#bring-a-design-over-from-claudeai) and
-[Bring a deck over from claude.ai](types/slides.md#bring-a-deck-over-from-claudeai).
+`open-artifacts import` and the home page's Import from link also take the link of a design canvas, a slide deck, a
+design system or a page shared on claude.ai, which does not go through a share service: see
+[Bring a design over from claude.ai](types/design.md#bring-a-design-over-from-claudeai),
+[Bring a deck over from claude.ai](types/slides.md#bring-a-deck-over-from-claudeai),
+[Bring a design system over from claude.ai](types/design-system.md#bring-a-design-system-over-from-claudeai) and
+[Bring a page over from claude.ai](types/page.md#bring-a-page-over-from-claudeai).
 
 ## Settings
 

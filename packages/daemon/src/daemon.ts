@@ -158,6 +158,7 @@ import { badModeVariable, nodeChildren } from './node-children.ts';
 import { readPreset, type CloudPreset } from './preset.ts';
 import { ReleaseGuard, releaseView, writeMarkerRelease } from './release-guard.ts';
 import { ARTIFACT_IMPORT_LIMITS, readArtifactArchive, unpackArtifactArchive, type ReadArchive } from './artifact-import.ts';
+import { motionSourceArchive } from './motion-source.ts';
 import { fetchLinkedCopy } from './import-link.ts';
 import {
   PACKAGE_DOWNLOAD_MAX,
@@ -2520,8 +2521,9 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
    * `types.preview` and `artifacts.import`, whose body is a file: the bytes themselves (`application/octet-stream` or
    * `application/zip`, which only a caller with the daemon token sends, `?name=` for its name), or JSON `{ name, data }`
    * with the bytes in base64 (the home page), or `{ url }`, an address the daemon fetches: for a preview the package's,
-   * for an import the copy link of an artifact shared to the web or the link of a design canvas or a slide deck shared
-   * on claude.ai (`import-link.ts`).
+   * for an import the copy link of an artifact shared to the web or the link of a design canvas, a slide deck, a design
+   * system or a page shared on claude.ai (`import-link.ts`). An import's zip is an artifact's archive or a Motion film's
+   * source ZIP (`motion-source.ts`).
    */
   private async packageCall(req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
     const preview = name === LIBRARY_ROUTES.typesPreview;
@@ -2568,7 +2570,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       return dest;
     };
     if (!bytes && json && typeof body.url === 'string' && body.url) {
-      // A copy link of a share, or the link of a design canvas or a slide deck shared on claude.ai.
+      // A copy link of a share, or the link of a design canvas, a slide deck, a design system or a page shared on claude.ai.
       const copy = await fetchLinkedCopy(body.url);
       const title = copy.title;
       const done = await this.importArchive(copy.archive, {
@@ -2582,21 +2584,24 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       return sendJson(res, 201, { ...this.artifactView(done.record), files: copy.files, bytes: copy.bytes, copied_from: copy.copiedFrom, ...(copy.notes.length ? { notes: copy.notes } : {}) });
     }
     if (!bytes || !bytes.byteLength) {
-      throw new OpenArtifactsError('invalid_argument', 'Send the zip (its bytes, or { name, data } in base64), or { url } with the copy link of an artifact shared to the web or the link of a design canvas or a slide deck shared on claude.ai.');
+      throw new OpenArtifactsError('invalid_argument', "Send the zip (an artifact's archive or a Motion film's source ZIP: its bytes, or { name, data } in base64), or { url } with the copy link of an artifact shared to the web or the link of a design canvas, a slide deck, a design system or a page shared on claude.ai.");
     }
     const done = await this.importArchive(bytes, { label, workspace, where: (read) => where(read.top), adopt: (root) => this.adoptFolder(root), asked: this.askedBy(req, name) });
-    return sendJson(res, 201, { ...this.artifactView(done.record), files: done.files, bytes: done.bytes });
+    return sendJson(res, 201, { ...this.artifactView(done.record), files: done.files, bytes: done.bytes, ...(done.notes.length ? { notes: done.notes } : {}) });
   }
 
   /**
    * Adds an artifact archive as a new artifact (`artifacts.import`, and a copy of an artifact shared to the web): reads
    * and checks it, unpacks it into the folder `where` names (which must not exist yet), adds that folder with `adopt`,
-   * and logs it. `copyOf`: the share page it is a copy of. A failure leaves nothing behind.
+   * and logs it. A Motion film's source ZIP is made into the archive of a `motion` artifact first (`motion-source.ts`),
+   * `notes` saying what of it was left out. `copyOf`: the share page it is a copy of. A failure leaves nothing behind.
    */
   async importArchive(
-    bytes: Uint8Array,
+    zip: Uint8Array,
     o: { label: string; copyOf?: string; workspace: string | null; where: (read: ReadArchive) => string; adopt: (root: string) => Promise<ArtifactRecord | null>; asked: string },
-  ): Promise<{ record: ArtifactRecord; files: number; bytes: number }> {
+  ): Promise<{ record: ArtifactRecord; files: number; bytes: number; notes: string[] }> {
+    const film = await motionSourceArchive(zip, o.label);
+    const bytes = film?.archive ?? zip;
     const read = await readArtifactArchive(bytes, o.label, { registry: this.types, workspace: o.workspace });
     const unpacked = await unpackArtifactArchive(bytes, read, o.where(read));
     let record: ArtifactRecord | null = null;
@@ -2607,8 +2612,8 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
     }
     if (!record) throw new OpenArtifactsError('bad_archive', `${o.label} could not be added as an artifact.`);
     const type = `${read.type.id}${read.marker.typeUid ? `, uid ${read.marker.typeUid}` : ''}`;
-    this.log(`audit: imported ${o.label}${o.copyOf ? ` (a copy of ${o.copyOf})` : ''} as ${record.id} (${type}) at ${record.root}, asked by ${o.asked}`);
-    return { record, files: unpacked.files, bytes: unpacked.bytes };
+    this.log(`audit: imported ${o.label}${o.copyOf ? ` (a copy of ${o.copyOf})` : ''}${film ? " (a Motion film's source ZIP)" : ''} as ${record.id} (${type}) at ${record.root}, asked by ${o.asked}`);
+    return { record, files: unpacked.files, bytes: unpacked.bytes, notes: film?.notes ?? [] };
   }
 
   /**

@@ -874,10 +874,11 @@ export const LIBRARY_ROUTES = {
   typesRestart: 'types.restart',
   /**
    * `POST` a zip (`Content-Type: application/zip`, `?folder=` optional): an artifact archive made into a local artifact,
-   * opened only by a type of the uid its `.artifact.json` names (`type_missing` otherwise). Or JSON `{ url, folder? }`:
-   * a local copy of an artifact shared to the web, from its copy link (`parseWebShareCopyLink`), or of a design canvas
-   * or a slide deck shared on claude.ai, from its link (`https://claude.ai/artifact/<id>`), downloaded, checked and added
-   * the same way.
+   * opened only by a type of the uid its `.artifact.json` names (`type_missing` otherwise), or a Motion film's source
+   * ZIP made into a `motion` artifact (the answer's `notes` name the files of it a film does not keep). Or JSON
+   * `{ url, folder? }`: a local copy of an artifact shared to the web, from its copy link (`parseWebShareCopyLink`), or
+   * of a design canvas, a slide deck, a design system or a page shared on claude.ai, from its link
+   * (`https://claude.ai/artifact/<id>`), downloaded, checked and added the same way.
    * From the CLI or the home page, never from a page.
    */
   import: 'artifacts.import',

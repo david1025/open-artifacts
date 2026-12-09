@@ -166,9 +166,11 @@ The window's page (`renderer/`, a React app bundled into `out/renderer/app.js`) 
   - **Advanced**: the profile folder with Show in Finder, the versions.
 - **Menu bar** (`src/menu.ts`, built again when the language, the types or the tab in front change): the app menu
   (About, Settings… `⌘,`, Services, Hide, Quit); File (New ▸ each type in the new dialog's two groups, New… `⌘N`,
-  Open Folder… `⌘O` adds a folder that holds an artifact (`artifacts.add`), Import… `⇧⌘O` a `.zip` of one
-  (`artifacts.import`), Import from Link… opens the home tab's dialog for the link of an artifact shared to the web
-  or of a design canvas or slide deck shared on claude.ai (the library page's Import from link, as the tab bar's + menu does; the
+  Open Folder… `⌘O` adds a folder that holds an artifact (`artifacts.add`), Import… `⇧⌘O` a `.zip` of one, or a
+  Motion film's source ZIP, which the daemon makes a motion artifact (`artifacts.import`; its notice names what was
+  imported, not the daemon's `notes` on files of the ZIP it left out), Import from Link… opens the home tab's dialog for
+  the link of an artifact shared to the web or of a design canvas, slide deck, design system or page shared on
+  claude.ai (the library page's Import from link, as the tab bar's + menu does; the
   home tab comes to the front first, then the dialog opens with its input taking the keyboard; the page sends `{ url }` to
   `artifacts.import` over IPC as `library:import-link`, the copy goes where the daemon puts new ones, as Import…'s
   does, and the daemon's `notes` on what a copy left out come back with it, for the dialog to say), Show in Finder `⌥⌘R`,
