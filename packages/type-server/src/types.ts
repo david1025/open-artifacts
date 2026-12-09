@@ -98,8 +98,7 @@ export interface TypeDefinition {
 export type TypeName = 'design' | 'design-system' | 'slides' | 'whiteboard' | 'data' | 'sheets' | 'docs' | 'motion';
 
 // The legacy TypeName union is retained for shared protocol types while only Motion is registered.
-export const TYPES = {
-  motion: {
+const motionDefinition: TypeDefinition = {
     name: 'motion',
     title: 'Motion',
     contentDir: 'db',
@@ -111,8 +110,12 @@ export const TYPES = {
     comments: true,
     historyIgnores: motionHistoryIgnores,
     writesProblem: motionTypeWritesProblem,
-  },
-} as Record<TypeName, TypeDefinition>;
+};
+
+// Keep the legacy indexed-access signature until its remaining callers are migrated.
+// The actual registry is sparse; isTypeName and contentDirOf validate it at runtime.
+const registeredTypes: Partial<Record<TypeName, TypeDefinition>> = { motion: motionDefinition };
+export const TYPES = registeredTypes as Record<TypeName, TypeDefinition>;
 
 /** Which documents the version history tracks, for a type that leaves some out (else undefined: all). */
 export function historyTracksOf(type: TypeName): ((path: string) => boolean) | undefined {

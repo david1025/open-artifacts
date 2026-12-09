@@ -52,8 +52,6 @@ import {
   BLOB_PREFIX,
   SHA_HEADER,
   type AgentSendRequest,
-  type DataRefreshRequest,
-  type DataRefreshResponse,
   type FilesResponse,
   type McpCallRequest,
   type McpToolsResponse,
@@ -65,10 +63,6 @@ import {
   type ServerEventName,
   type ServerEvents,
   type SessionResponse,
-  type DataShareRequest,
-  type DataSharedRequest,
-  type DataSharedResponse,
-  type DataSharesResponse,
 } from '@openartifactsai/runtime/http-api';
 import { agentPaths, agentStatus, askedAt, ASKING_MAX_MS, clearAsking, drainFolderInbox, forgetPresence, markAsking, normalizeRequest, readEdits, sendToAgent, settleTaken } from './agent.ts';
 import { runCheck } from './project-check.ts';
@@ -89,7 +83,6 @@ import { indexedUploads, normalizeSystemIndex } from '@openartifactsai/design-sy
 import { sendArchive } from './archive.ts';
 import { ConnectorsHost } from './connectors.ts';
 import { DaemonConnectors, daemonMcpApiOf, type ConnectorsLike } from '@openartifactsai/server-sdk/connectors/daemon';
-import { ConnectorShares, ShareRefusal } from './connector-shares.ts';
 import { McpError } from './mcp-client.ts';
 import { SHEET_API, SHEET_WALKTHROUGH_EVENT, type SheetReadRequest, type SheetSendRequest, type SheetWalkthrough, type WidgetRequest } from '@openartifactsai/runtime/sheet-api';
 import { SheetRefusalError } from '@openartifactsai/sheets-core';
@@ -695,15 +688,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
   const daemonMcp = daemonMcpApiOf(options.daemon);
   const viaDaemon: ConnectorsLike | null = daemonMcp ? new DaemonConnectors(daemonMcp, ownHost) : null;
   const connectors = (): ConnectorsLike => options.connectors ?? viaDaemon ?? ownHost();
-  let ownShares: ConnectorShares | null = null;
-  /** The connectors owners share on their dashboards: kept beside `connectors.json`, run with its connectors. */
-  const connectorShares = (): ConnectorShares =>
-    (ownShares ??= new ConnectorShares({
-      file: join(dirname(connectors().file), 'connector-shares.json'),
-      call: async (server, tool, callArgs, timeoutMs) => ({ ...(await connectors().callTool(server, tool, callArgs, { timeoutMs })) }),
-      log,
-    }));
-
   /* ---------------------------------------------------------------------- */
   /* Events                                                                 */
   /* ---------------------------------------------------------------------- */
@@ -1560,56 +1544,11 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
         return;
       }
 
-      case API.dataShares: {
-        if (artifact.type !== 'data') throw new HttpError(404, 'not_found', 'Only a Data dashboard shares connectors.');
-        if (hosting) throw unsupported('Sharing connector access');
-        const response: DataSharesResponse = { shares: connectorShares().list(artifact.id) };
-        return sendJson(res, 200, response);
-      }
-
-      case API.dataShare: {
-        if (method !== 'POST') throw new HttpError(405, 'invalid', 'POST only.');
-        if (artifact.type !== 'data') throw new HttpError(404, 'not_found', 'Only a Data dashboard shares connectors.');
-        if (hosting) throw unsupported('Sharing connector access');
-        // Only the owner's computer has the connectors, so only the owner shares them.
-        if (who.role !== 'owner') throw new HttpError(403, 'not_granted', 'Only the owner can share connector access.');
-        const body = await readJson<Partial<DataShareRequest>>(req, MAX_MCP_ARGS);
-        if (typeof body.connector !== 'string' || !Array.isArray(body.calls)) throw new HttpError(400, 'invalid', 'connector and calls are required.');
-        try {
-          return sendJson(res, 200, connectorShares().share(artifact.id, body.connector, body.calls, { id: who.id, name: who.name }));
-        } catch (error) {
-          if (error instanceof ShareRefusal) throw new HttpError(400, 'invalid_argument', error.message);
-          throw error;
-        }
-      }
-
-      case API.dataShared: {
-        if (method !== 'POST') throw new HttpError(405, 'invalid', 'POST only.');
-        if (artifact.type !== 'data') throw new HttpError(404, 'not_found', 'Only a Data dashboard shares connectors.');
-        if (hosting) throw unsupported('Shared connector access');
-        const body = await readJson<Partial<DataSharedRequest>>(req, MAX_MCP_ARGS);
-        if (!Array.isArray(body.calls)) throw new HttpError(400, 'invalid', 'calls is required.');
-        const answers = await connectorShares().run(artifact.id, body.calls, {
-          viewerId: who.id,
-          ...(typeof body.reuseMs === 'number' ? { reuseMs: body.reuseMs } : {}),
-          ...(body.refresh === true ? { refresh: true } : {}),
-        });
-        const response: DataSharedResponse = { answers };
-        return sendJson(res, 200, response);
-      }
-
-      case API.dataRefresh: {
-        if (method !== 'POST') throw new HttpError(405, 'invalid', 'POST only.');
-        if (artifact.type !== 'data') throw new HttpError(404, 'not_found', 'Only a Data dashboard has live data to refresh.');
-        const body = await readJson<DataRefreshRequest>(req, 64 * 1024);
-        if (!hosting?.dataRefresh) throw new HttpError(400, 'unsupported', 'Live data is refreshed by the page itself on this computer.');
-        if (!mayAskAgent(artifact.id, who)) throw new HttpError(403, 'not_granted', 'Only the owner (or an editor the owner lets ask their agent) can refresh the live data.');
-        const queries = Array.isArray(body.queries) ? body.queries.filter((q): q is string => typeof q === 'string') : undefined;
-        const answer = await hosting.dataRefresh(artifact.id, who, queries ? { queries } : {});
-        const response: DataRefreshResponse = { queued: true, online: answer.online };
-        log(`${artifact.id}: live data refresh asked by ${who.role} (owner ${answer.online ? 'online' : 'offline'})`);
-        return sendJson(res, 200, response);
-      }
+      case API.dataShares:
+      case API.dataShare:
+      case API.dataShared:
+      case API.dataRefresh:
+        throw new HttpError(404, 'not_found', 'Dashboard connector sharing and refresh are not available in Open Motion.');
 
       case API.agentSend: {
         if (method !== 'POST') throw new HttpError(405, 'invalid', 'POST only.');

@@ -47,3 +47,7 @@ The seven non-Motion editor packages and eight non-Motion built-in type director
 The source type registry itself now registers only Motion, not just the compiled profile. Removed the dashboard refresh implementation, whiteboard-specific database validation, their type-server implementations and legacy dedicated tests, data-core, whiteboard-core, wasm-data-rules and wasm-wb-geom npm workspaces. Removed their package dependencies and build targets. Legacy TypeName and title strings remain temporarily for shared protocol compatibility; explicit hosted type lists are filtered to supported types. Shared docs/sheets routes and other core packages still exist pending further refactoring; Rust crate sources are retained for now, but no longer built into these deleted npm workspaces. CI now also runs Motion type-server, stills and title tests.
 
 中文：删除 Data、Whiteboard 核心及其专属 WASM 工作区和服务端实现，源码注册表只允许 Motion；移除旧刷新路由实现和白板专用 DB 校验。CI 增加真实源码注册表及 Motion Type Server 测试。其他共享模块和 Rust 历史源码暂保留，不宣称所有非视频核心均已删除。
+
+### P0.3c CI repair
+
+Removed the legacy dashboard-only connector-sharing implementation, its routes now return 404, and its dedicated tests. Generic MCP connector access remains. The Motion definition is checked as `TypeDefinition` before the transitional sparse registry is exposed through the existing legacy index signature. Full TypeScript checking remains enabled.
