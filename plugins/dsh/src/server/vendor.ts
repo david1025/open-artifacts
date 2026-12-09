@@ -19,6 +19,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import type { EnsureDaemonOptions } from '@openartifactsai/harness-kit';
 import { PROTOCOL_MAX, PROTOCOL_MIN, type HarnessRuntime } from '@openartifactsai/protocol';
@@ -79,6 +80,20 @@ export function daemonOptions(config: { daemonBin?: string } = {}, root: string 
   folder('OPEN_ARTIFACTS_HOME_DIR', paths.home);
   folder('OPEN_ARTIFACTS_BUILTIN_TYPES', paths.types);
   folder('OPEN_ARTIFACTS_HARNESS_PROFILES', paths.harnesses);
+  if (process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1') {
+    if (!existsSync(paths.bin)) throw new Error('Motion-only runtime is missing. Run npm run build:motion.');
+    const home = env.OPEN_MOTION_HOME || join(homedir(), '.agents', 'open-motion');
+    // Do not let another Open Artifacts runtime replace this edition or share its library.
+    Object.assign(daemonEnv, {
+      OPEN_ARTIFACTS_HOME: home,
+      OPEN_ARTIFACTS_DAEMON_BIN: paths.bin,
+      OPEN_ARTIFACTS_SHELL_DIR: paths.shell,
+      OPEN_ARTIFACTS_HOME_DIR: paths.home,
+      OPEN_ARTIFACTS_BUILTIN_TYPES: paths.types,
+      OPEN_ARTIFACTS_HARNESS_PROFILES: paths.harnesses,
+    });
+    return { home, env: daemonEnv, bin: paths.bin };
+  }
   if (config.daemonBin) return { env: daemonEnv, bin: config.daemonBin };
   if (!existsSync(paths.bin)) return { env: daemonEnv };
   const { dir, version } = runtimeOf(root);

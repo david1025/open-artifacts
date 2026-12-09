@@ -49,6 +49,21 @@ for (const key of Object.keys(env)) {
   const name = `OPEN_ARTIFACTS_${key.slice('OPEN_ARTIFACT_'.length)}`;
   if (env[name] === undefined) env[name] = env[key];
 }
+// A packaged Motion edition is isolated from the normal Open Artifacts daemon and runtime selection.
+let motionOnly = false;
+try {
+  motionOnly = JSON.parse(readFileSync(join(vendor, 'runtime.json'), 'utf8')).edition === 'motion-only';
+} catch { /* a source checkout or an older full edition */ }
+if (motionOnly) {
+  Object.assign(env, {
+    OPEN_ARTIFACTS_HOME: env.OPEN_MOTION_HOME || join(homedir(), '.agents', 'open-motion'),
+    OPEN_ARTIFACTS_DAEMON_BIN: vendoredBin,
+    OPEN_ARTIFACTS_SHELL_DIR: join(vendor, 'shell'),
+    OPEN_ARTIFACTS_HOME_DIR: join(vendor, 'home'),
+    OPEN_ARTIFACTS_BUILTIN_TYPES: join(vendor, 'artifact-types'),
+    OPEN_ARTIFACTS_HARNESS_PROFILES: join(vendor, 'harnesses'),
+  });
+}
 /** Points a daemon variable at a vendored folder, unless the environment already names one. */
 const folder = (name, dir) => {
   if (!env[name] && existsSync(dir)) env[name] = dir;

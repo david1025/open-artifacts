@@ -57,6 +57,7 @@ export function localSkill(options: Omit<InstallSkillOptions, 'dir' | 'force'>):
   const name = options.command || SKILL_COMMAND;
   const render = {
     command: name,
+    ...(process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1' ? { motionOnly: true } : {}),
     ...(options.agentName ? { agentName: options.agentName } : {}),
     ...(options.tools ? { tools: options.tools } : {}),
     ...(options.toolNames ? { toolNames: options.toolNames } : {}),

@@ -51,6 +51,8 @@ const skill = join(repo, 'skills', 'open-artifacts');
 const vendor = join(skill, 'vendor');
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), as the daemon lists no other type from the built-in root.
 const TYPES = selectBuildTypeIds(repo);
+const motionOnly = process.argv.includes('--motion-only');
+if (motionOnly) process.env.OPEN_ARTIFACTS_MOTION_ONLY = '1';
 
 const warn = (message) => console.warn(`open-artifacts skill build: ${message}`);
 const log = (message) => console.log(`open-artifacts skill build: ${message}`);
@@ -84,7 +86,7 @@ function bundleDaemon() {
 /** SKILL.md: the template's default rendering (the same text `open-artifacts skill render` prints). */
 function writeSkillFile() {
   const file = join(skill, 'SKILL.md');
-  const text = renderSkill();
+  const text = renderSkill({ motionOnly });
   if (existsSync(file) && readFileSync(file, 'utf8') === text) return;
   writeFileSync(file, text);
   log('SKILL.md rendered from packages/protocol/src/skill.ts');
@@ -114,7 +116,7 @@ function main() {
   writeLegacyBundle(vendor);
   // What this runtime is, for choosing among the runtimes on a computer (packages/harness-kit/src/runtimes.ts).
   const daemonVersion = JSON.parse(readFileSync(join(repo, 'packages', 'daemon', 'package.json'), 'utf8')).version;
-  writeFileSync(join(vendor, 'runtime.json'), `${JSON.stringify({ version: daemonVersion, protocols: { min: PROTOCOL_MIN, max: PROTOCOL_MAX } }, null, 2)}\n`);
+  writeFileSync(join(vendor, 'runtime.json'), `${JSON.stringify({ version: daemonVersion, ...(motionOnly ? { edition: 'motion-only' } : {}), protocols: { min: PROTOCOL_MIN, max: PROTOCOL_MAX } }, null, 2)}\n`);
   cpSync(join(repo, 'CHANGELOG.md'), join(vendor, 'CHANGELOG.md'));
   vendorCopy(join(repo, 'dist', 'daemon', 'shell'), join(vendor, 'shell'), 'the Shell');
   vendorCopy(join(repo, 'dist', 'daemon', 'home'), join(vendor, 'home'), 'the home page');

@@ -1,0 +1,30 @@
+name: Motion CI
+
+on:
+  push:
+    branches: [motion-only]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motion-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:motion-packaging
+      - run: node --import ./scripts/test-env.mjs --test "packages/motion-*/test/*.test.ts"
+      - run: npm run build:motion
+      - run: npm run test:motion-runtime

@@ -21,7 +21,8 @@
     "test:sea": "node --test e2e/sea/sea.test.mjs",
     "test-artifacts": "node test-artifacts/home.mjs",
     "build:motion": "node scripts/build.mjs --motion-only && node scripts/build-skill.mjs --motion-only",
-    "test:motion-packaging": "node --test scripts/vendor-types.test.mjs"
+    "test:motion-packaging": "node --test scripts/vendor-types.test.mjs",
+    "test:motion-runtime": "node scripts/verify-motion-runtime.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

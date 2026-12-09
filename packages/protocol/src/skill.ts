@@ -34,6 +34,8 @@ export type CommentRoute = 'live' | 'hook' | 'draft' | 'inbox';
 
 /** What the template is rendered with. Every field left out renders today's `SKILL.md`. */
 export interface SkillOptions {
+  /** Video-only distribution: do not route to the other built-in artifact types. */
+  motionOnly?: boolean;
   /** The command (default `open-artifacts`): `/open-artifacts` becomes `/<command>`. */
   command?: string;
   /** What the harness calls its agent, as the page's "Send to agent" button says it. */
@@ -542,12 +544,18 @@ function laterSection(): string {
 
 /** The skill's description (its front matter's), for the command. */
 export function skillDescription(o: SkillOptions = {}): string {
-  return fill(DESCRIPTION, o);
+  return fill(o.motionOnly ? 'Create and edit Motion animated videos, explainers, product promos, walkthroughs and GIFs using a live timeline and exportable film. Use /{{command}} motion for video work.' : DESCRIPTION, o);
 }
 
 /** The skill's text without its front matter, in one of its two forms. No trailing newline. */
 export function renderSkillBody(o: SkillOptions = {}, form: 'entry' | 'full' = 'full'): string {
   const rules = rulesSection(o);
+  if (o.motionOnly) {
+    const motionIntro = '# Motion video studio: `/{{command}} motion <what to make>`\n\nThis edition creates and edits animated films only. Do not create other artifact types. Keep ordinary answers in chat. For a video request, use the Motion type and its own instructions; do not start a second film when editing an existing one.';
+    const create = STEP_CREATE.replace('open-artifacts://type/<type id>', 'open-artifacts://type/motion');
+    const steps = numbered([STEP_MATERIAL, create, STEP_FILL, showStep(o), STEP_TELL]);
+    return fill([motionIntro, rules, callsSection(o), '## Making a film\n\n' + steps, confirmNote(o.confirm), commentsSection(o), '## Later\n\nRead the existing film and follow its Motion instructions before changing it. Preserve scene IDs and manual edits; use the same film for revisions. Export from its player.'].filter((part): part is string => !!part).join('\n\n'), o);
+  }
   const parts =
     form === 'entry'
       ? [HEADING, rules, callsSection(o), ENTRY_STEPS.replace(/<oa>/g, typesCli(o)), confirmNote(o.confirm)]

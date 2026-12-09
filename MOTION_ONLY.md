@@ -21,3 +21,11 @@ Use a separate Open Artifacts home (`OPEN_ARTIFACTS_HOME`) for testing so an exi
 P0.1 增加视频专用构建配置，仅打包 Motion 类型及编辑器，保留共用运行时。执行 `npm ci`、`npm run test:motion-packaging`、`npm run build:motion`。通过 DSH 本地插件目录安装测试，不使用上游 npm 包名发布。使用独立的 `OPEN_ARTIFACTS_HOME`，避免复用原版 daemon。后续继续拆除无关源码、完善独立品牌、Skill 路由、安装包和视频导出验收。
 
 Upstream: https://github.com/openartifactsai/open-artifacts — Apache-2.0; retain LICENSE and NOTICE.
+
+## P0.2: CI, runtime isolation and video-specific Skill
+
+The Motion CI workflow runs on pushes to motion-only and by manual dispatch. It verifies the TypeScript workspace, packaging and Motion unit tests, builds both distributions and starts each vendored daemon in a temporary home to check that only Motion is registered. It checks the actual rendered Skill as well. Full upstream release workflows are not used to publish this edition.
+
+Video builds now carry edition=motion-only in vendor/runtime.json. Their DSH adapter and standalone launcher default to ~/.agents/open-motion, with OPEN_MOTION_HOME as the explicit override, and pin startup to their own daemon. Do not set OPEN_MOTION_HOME to the upstream home. The DSH plugin package name is still unchanged; install only one version in the same DSH profile until the rename. The video-specific skill keeps the existing /open-artifacts motion command and no longer routes to slides, sheets or other artifact types. The full upstream source remains for the next dependency-pruning phase.
+
+中文：新增 Motion CI，验证构建、Motion 单测、两个发行目录及实际运行时类型列表。视频版独立运行目录默认 ~/.agents/open-motion，可用 OPEN_MOTION_HOME 指定；不再自动选用上游运行时。视频版 Skill 仅处理视频需求。DSH 包名尚未独立，请勿同一 profile 混装原版与视频版。源码裁剪和实际成片导出测试仍待完成。

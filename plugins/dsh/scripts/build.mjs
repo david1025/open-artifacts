@@ -41,6 +41,8 @@ const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-
 const warn = (message) => console.warn(`dsh-open-artifacts build: ${message}`);
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), which the daemon and a site share.
 const BUILTIN_TYPES = selectBuildTypeIds(repo);
+const motionOnly = process.argv.includes('--motion-only');
+if (motionOnly) process.env.OPEN_ARTIFACTS_MOTION_ONLY = '1';
 const log = (message) => console.log(`dsh-open-artifacts build: ${message}`);
 
 // ---------------------------------------------------------------- bundles
@@ -52,6 +54,7 @@ function buildServer() {
     bundle: true,
     platform: 'node',
     format: 'esm',
+    ...(motionOnly ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
     target: 'node22',
     charset: 'utf8',
     legalComments: 'none',
@@ -159,7 +162,7 @@ function buildRuntimeFolder(vendor) {
   const [legacyEntry] = LEGACY_RUNTIME_FILES;
   cpSync(join(repo, 'skills', 'open-artifacts', legacyEntry), join(root, legacyEntry));
   writeLegacyBundle(vendor);
-  writeFileSync(join(vendor, 'runtime.json'), `${JSON.stringify({ version: pkg.version, protocols: { min: PROTOCOL_MIN, max: PROTOCOL_MAX } }, null, 2)}\n`);
+  writeFileSync(join(vendor, 'runtime.json'), `${JSON.stringify({ version: pkg.version, ...(motionOnly ? { edition: 'motion-only' } : {}), protocols: { min: PROTOCOL_MIN, max: PROTOCOL_MAX } }, null, 2)}\n`);
   cpSync(join(repo, 'CHANGELOG.md'), join(vendor, 'CHANGELOG.md'));
 }
 
