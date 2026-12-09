@@ -36,6 +36,13 @@ export const PAGE_CSS = `
 .oa-search input::-webkit-search-cancel-button{display:none}
 .oa-search button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-right:-4px;padding:0;border:0;border-radius:6px;background:none;color:inherit;cursor:pointer}
 .oa-search button:hover{background:var(--oa-page-hover-bg)}
+.oa-motion-start{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 28px;padding:20px;border:1px solid var(--oa-page-border,rgba(128,128,128,.22));border-radius:16px;background:var(--oa-page-hover-bg);min-width:0}
+.oa-motion-symbol{display:grid;place-items:center;flex:0 0 60px;height:60px;border-radius:14px;background:var(--oa-wash);color:var(--oa-ink)}
+.oa-motion-start-text{flex:1;min-width:155px}
+.oa-motion-start-text h2{font-size:17px;line-height:24px;font-weight:600;margin:0 0 4px}
+.oa-motion-start-text p{font-size:13px;line-height:20px;margin:0;color:var(--oa-page-text-secondary)}
+.oa-motion-start .oa-btn{display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap}
+@media(max-width:480px){.oa-motion-start{padding:16px;gap:12px}.oa-motion-start .oa-btn{width:100%}}
 .oa-section-title{margin:0 0 12px;font-size:13px;font-weight:400;line-height:20px;color:var(--oa-page-text-tertiary)}
 .oa-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 10px;margin:0 0 36px;padding:0;list-style:none}
 .oa-tile-groups{display:flex;flex-wrap:wrap;gap:20px 28px;margin:0 0 36px}

@@ -65,3 +65,7 @@ Removed Docs/Sheets host, stores, HTTP and agent action dispatch, CLI commands, 
 ### P0.3d.2 CI repair
 
 Removed the Cloudflare-only Sheets WASM adapter and its bundler alias and asset copy. The Cloudflare build no longer assumes the removed Page type or artboard support.js exists. Added a packaging regression assertion. Cloudflare deployment itself is not covered by Motion CI and has not been verified.
+
+## P0.4: video studio library
+
+The DSH sidebar, local library and site library opt into Motion-only presentation: only video projects and Motion creation, a responsive New video start panel, video-oriented Chinese/English copy, no generic new-session or shared-link import entry, no type management or upstream release/update sections in that view. Folder management, search, sharing, grid/list and existing film editing remain. These are presentation changes; the generic backend import and settings APIs have not been removed, and independent updater/identity work is still pending. No browser screenshot or manual DSH acceptance has been performed.

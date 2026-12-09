@@ -98,6 +98,7 @@ class SectionBoundary extends Component<{ t: Translate; children: ReactNode }, {
 
 /** Props of {@link SettingsView}. */
 export interface SettingsViewProps {
+  motionOnly?: boolean;
   /** The sections, in order (default {@link DEFAULT_SETTINGS_SECTIONS}). */
   sections?: readonly SettingsSectionEntry[];
   /** The page can start a session (the Types section's "New" buttons). */
@@ -105,11 +106,11 @@ export interface SettingsViewProps {
 }
 
 /** The view. It shows the store's section (`settings`), the first one when that names none of them. */
-export function SettingsView({ sections = DEFAULT_SETTINGS_SECTIONS, canCreate }: SettingsViewProps) {
+export function SettingsView({ sections = DEFAULT_SETTINGS_SECTIONS, canCreate, motionOnly = false }: SettingsViewProps) {
   const { t, settings } = usePageEnv();
   const at = usePage((s) => s.settings);
   const openSettings = usePage((s) => s.openSettings);
-  const entries = sections.map((entry) => resolve(entry, t, canCreate, !!settings?.browserKeys)).filter((entry): entry is Resolved => entry !== null);
+  const entries = sections.filter((entry) => !motionOnly || (entry !== 'types' && entry !== 'about')).map((entry) => resolve(entry, t, canCreate, !!settings?.browserKeys)).filter((entry): entry is Resolved => entry !== null);
   const current = entries.find((entry) => entry.id === at) ?? entries[0];
   const root = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);

@@ -128,7 +128,7 @@ function FilterMenu({ anchor, filters, setFilters, types, counts, projects, site
           <ChoiceItem key={sort} label={t(`sort.${sort}`)} on={filters.sort === sort} onPick={() => setFilters({ ...filters, sort })} />
         ))}
       </SubMenu>
-      <div className="oa-menu-rule" role="separator" />
+      {types.length > 1 && <><div className="oa-menu-rule" role="separator" />
       <SubMenu id="type" label={t('filter.type')} value={typeValue} open={open} setOpen={setOpen}>
         {types.map(({ id }) => {
           const on = filters.types.includes(id);
@@ -149,7 +149,7 @@ function FilterMenu({ anchor, filters, setFilters, types, counts, projects, site
             </button>
           );
         })}
-      </SubMenu>
+      </SubMenu></>}
       {projects.length > 0 && (
         <SubMenu id="project" label={t('filter.project')} value={projectValue} open={open} setOpen={setOpen}>
           {projects.map((choice) => {
@@ -832,6 +832,8 @@ function groupTiles(tiles: readonly TypeTile[], groups: readonly TileGroup[]): {
 
 /** Props of {@link ArtifactsPage}. */
 export interface ArtifactsPageProps {
+  /** The local video studio exposes only Motion projects and creation. */
+  motionOnly?: boolean;
   /** The app can start a session from here: the type tiles and the New button. */
   canCreate: boolean;
   /** The search button in the heading (default `true`). Without it the search box shows only when the host asks for it (`focusSearch`) or while there is a query. */
@@ -870,16 +872,20 @@ export interface ArtifactsPageProps {
 }
 
 /** The page. */
-export function ArtifactsPage({ canCreate, theme, platform, searchButton = true, createButton = true, createSession = true, tileGroups, headingTools, cardActions, settingsSections, pinToSidebar = false }: ArtifactsPageProps) {
+export function ArtifactsPage({ motionOnly = false, canCreate, theme, platform, searchButton = true, createButton = true, createSession = true, tileGroups, headingTools, cardActions, settingsSections, pinToSidebar = false }: ArtifactsPageProps) {
   const { t, api, settings: settingsRoutes } = usePageEnv();
-  const canImport = typeof api.importLink === 'function';
+  // The generic shared-link importer accepts other artifact formats; keep it out of the video UI.
+  const canImport = !motionOnly && typeof api.importLink === 'function';
   const sessionTitle = useSessionTitle();
   const status = usePage((s) => s.status);
-  const artifacts = usePage((s) => s.artifacts);
-  const types = usePage((s) => s.types);
+  const allArtifacts = usePage((s) => s.artifacts);
+  const allTypes = usePage((s) => s.types);
+  const artifacts = useMemo(() => motionOnly ? allArtifacts.filter((a) => a.type === 'motion') : allArtifacts, [allArtifacts, motionOnly]);
+  const types = useMemo(() => motionOnly ? allTypes.filter((a) => a.id === 'motion') : allTypes, [allTypes, motionOnly]);
   const error = usePage((s) => s.error);
   const opening = usePage((s) => s.opening);
-  const filters = usePage((s) => s.filters);
+  const savedFilters = usePage((s) => s.filters);
+  const filters = useMemo(() => motionOnly ? { ...savedFilters, types: [] } : savedFilters, [savedFilters, motionOnly]);
   const query = usePage((s) => s.query);
   const layout = usePage((s) => s.layout);
   const dialog = usePage((s) => s.dialog);
@@ -1408,7 +1414,7 @@ export function ArtifactsPage({ canCreate, theme, platform, searchButton = true,
           <div className="oa-heading" data-tabs={settingsRoutes !== undefined}>
             <div className="oa-title">
               <h1>{t('title')}</h1>
-              <VersionBadge />
+              {!motionOnly && <VersionBadge />}
             </div>
             {settingsRoutes === undefined && tools}
           </div>
@@ -1428,14 +1434,20 @@ export function ArtifactsPage({ canCreate, theme, platform, searchButton = true,
           </>
           )}
           {inSettings ? (
-            <SettingsView sections={settingsSections} canCreate={canCreate} />
+            <SettingsView sections={settingsSections} canCreate={canCreate} motionOnly={motionOnly} />
           ) : inFolder && current === undefined ? null : (
             <>
-              {!inFolder && <UpdatePanel />}
-              {!inFolder && <WhatsNewPanel />}
+              {!motionOnly && !inFolder && <UpdatePanel />}
+              {!motionOnly && !inFolder && <WhatsNewPanel />}
               {!inFolder && canCreate && tiles.length > 0 && (
                 <>
-                  {tileGroups === undefined ? (
+                  {motionOnly ? (
+                    <section className="oa-motion-start" data-testid="motion-start" aria-label={t('motion.start')}>
+                      <span className="oa-motion-symbol" style={typeStyle('motion')}><TypeIcon type="motion" size={32} /></span>
+                      <div className="oa-motion-start-text"><h2>{t('motion.start')}</h2><p>{t('motion.startBody')}</p></div>
+                      <button type="button" className="oa-btn" data-primary="true" data-testid="new-video" onClick={() => tileAct('motion')}><Icon d={ICON.plus} size={16} />{t('motion.new')}</button>
+                    </section>
+                  ) : tileGroups === undefined ? (
                     <>
                       <h2 className="oa-section-title">{t('create.heading')}</h2>
                       <ul className="oa-tiles">{tiles.map(tileItem)}</ul>
@@ -1517,7 +1529,7 @@ export function ArtifactsPage({ canCreate, theme, platform, searchButton = true,
                   ))}
                 </ul>
               )}
-              {!inFolder && <ChangelogFooter />}
+              {!motionOnly && !inFolder && <ChangelogFooter />}
             </>
           )}
         </div>
@@ -1541,7 +1553,7 @@ export function ArtifactsPage({ canCreate, theme, platform, searchButton = true,
           anchor={popup.anchor}
           tiles={tiles}
           canCreate={newArtifacts}
-          session={createSession}
+          session={!motionOnly && createSession}
           canImport={canImport}
           {...(newFolders ? { folder: inFolder ? ('in' as const) : ('top' as const) } : {})}
           t={t}
@@ -1553,7 +1565,7 @@ export function ArtifactsPage({ canCreate, theme, platform, searchButton = true,
           }}
           create={(type) => {
             setPopup(null);
-            create(type);
+            create(motionOnly ? 'motion' : type);
           }}
           importLink={() => {
             importAnchor.current = popup.anchor;

@@ -291,6 +291,7 @@ export function SiteHome() {
         <StoreProvider store={siteStore}>
           <DropZone>
             <ArtifactsPage
+              motionOnly
               canCreate={false}
               createSession={false}
               theme={theme}

@@ -158,7 +158,7 @@ function Page() {
   return (
     <EnvProvider env={env}>
       <StoreProvider store={store}>
-        <ArtifactsPage canCreate theme={theme} createSession={false} />
+        <ArtifactsPage motionOnly canCreate theme={theme} createSession={false} />
       </StoreProvider>
     </EnvProvider>
   );
