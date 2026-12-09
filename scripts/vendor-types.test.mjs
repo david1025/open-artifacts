@@ -56,6 +56,12 @@ function makeFakeRepo({ builtEditors = ['design', 'whiteboard', 'motion'] } = {}
 }
 
 describe('vendor-types completeness checks', () => {
+  it('does not retain removed design, slide or artboard workspaces', () => {
+    for (const name of ["design-core","slides-core","dc","canvas-engine","wasm-canvas","export-kit"]) {
+      assert.equal(existsSync(join(REPO, 'packages', name)), false, name);
+    }
+  });
+
   it('the fork registers only the Motion built-in type', () => {
     assert.deepEqual(readBuiltinTypeIds(REPO), ['motion']);
     assert.deepEqual(serverTypeIds(REPO), ['motion']);

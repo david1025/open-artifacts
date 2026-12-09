@@ -15,7 +15,7 @@
     "desktop": "node scripts/dev-desktop.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --import ./scripts/test-env.mjs --test \"packages/motion-*/test/*.test.ts\" \"packages/type-server/test/motion.test.ts\" \"packages/type-server/test/stills-cli.test.ts\" \"packages/type-server/test/title.test.ts\" \"scripts/vendor-types.test.mjs\" \"scripts/type-skills.test.mjs\"",
+    "test": "node --import ./scripts/test-env.mjs --test \"packages/motion-*/test/*.test.ts\" \"packages/type-server/test/motion.test.ts\" \"packages/type-server/test/stills-cli.test.ts\" \"packages/type-server/test/title.test.ts\" \"packages/type-server/test/upgrade.test.ts\" \"scripts/vendor-types.test.mjs\" \"scripts/type-skills.test.mjs\"",
     "check": "npm run typecheck && npm test",
     "e2e": "node e2e/run.mjs --only motion",
     "test:sea": "node --test e2e/sea/sea.test.mjs",

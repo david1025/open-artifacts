@@ -4,7 +4,6 @@
  *
  *   dist/server/cli.mjs                 the `open-artifacts-type-server` CLI and type server (one file, Node ≥ 22)
  *   dist/server/motion-tools.html       the page the CLI's `stills` draws a motion artifact's stills in (headless Chromium)
- *   dist/server/support.js              the board runtime loaded by every artboard
  *   dist/server/editors/<type>/         each editor page (Vite)
  *   dist/server/pdf-reader.mjs          PDF.js, loaded only when a PDF is imported into a doc
  *   dist/server/pdf-cmaps/              its character maps
@@ -21,7 +20,7 @@
  *                                           browser scripts in client/
  *   plugins/dsh/lib, vendor/                the DSH plugin and its vendored daemon
  *
- * Usage: node scripts/build.mjs [--only cli|support|editors|types|shell|frame|dsh]
+ * Usage: node scripts/build.mjs [--only cli|editors|types|shell|frame|dsh]
  *        node scripts/build.mjs --only sea [--node <file>]   the single executable (scripts/build-sea.mjs), never by default
  */
 
@@ -55,23 +54,6 @@ const only = (() => {
   return index > 0 ? process.argv[index + 1] : null;
 })();
 const wants = (part) => !only || only === part;
-
-/** The board runtime: one classic script, React included. */
-async function buildSupport() {
-  await esbuild({
-    entryPoints: [join(ROOT, 'packages/dc/src/runtime/index.ts')],
-    outfile: join(OUT, 'support.js'),
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    target: 'es2022',
-    jsx: 'automatic',
-    minify: true,
-    legalComments: 'none',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    logLevel: 'warning',
-  });
-}
 
 /** The CLI and server, bundled with the workspace packages it imports. */
 async function buildCli() {
@@ -214,11 +196,10 @@ const started = Date.now();
 if (motionOnly) {
   for (const name of NON_MOTION_SERVER_ASSETS) await rm(join(OUT, name), { recursive: true, force: true });
 }
-if (wants('support') && !motionOnly) await buildSupport();
 if (wants('cli')) await buildCli();
 if (wants('cli') && !motionOnly) await buildPdfReader();
 if (wants('editors')) await buildEditors();
-const copyTypes = wants('types') || ['editors', 'cli', 'support'].includes(only);
+const copyTypes = wants('types') || ['editors', 'cli'].includes(only);
 if (wants('shell') || (copyTypes && !existsSync(join(OUT, 'shell/index.html')))) {
   await buildShell();
   await rm(join(OUT, 'shell'), { recursive: true, force: true });
