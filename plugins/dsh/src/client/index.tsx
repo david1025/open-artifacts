@@ -27,11 +27,12 @@ import {
   type Translate,
 } from '@openartifactsai/library-page';
 import { useSyncExternalStore, type ComponentType } from 'react';
+import { AssetCenter, ASSET_CSS } from './components/AssetCenter.tsx';
 import { httpApi, httpSettings, readChangelog } from './api.ts';
 import { cardDefinition, threadUrl, type CardData } from './cards.ts';
 import { EventCards, type EventCardsProps } from './components/EventCards.tsx';
 import { followHostOpens } from './host-open.ts';
-import { isStore, service, sidebarBrowser, toDisposer, type ClientContext, type SessionsSnapshot } from './host.ts';
+import { isStore, service, sidebarBrowser, toDisposer, type ClientContext, type SessionsSnapshot, type UiWorkspace } from './host.ts';
 import { pageHost } from './page-host.ts';
 import { onAnotherDevice, pendingWindow } from './remote.ts';
 import { CARD_CSS, TOKEN_CSS } from './styles.ts';
@@ -131,7 +132,7 @@ function joinPage(ctx: ClientContext, t: Translate, words: DshTranslate): void {
     return (
       <EnvProvider env={env}>
         <StoreProvider store={store}>
-          <ArtifactsPage motionOnly canCreate={host.canCreate()} theme={theme} platform={platform} />
+          <ArtifactsPage motionOnly canCreate={host.canCreate()} theme={theme} platform={platform} assetsPanel={{ label: words('assets.title'), content: <AssetCenter t={props.t ? dshTranslator(props.t) : words} onCreate={host.canCreate() ? (id) => service<UiWorkspace>(ctx, 'uiWorkspace')?.startSession?.(undefined, { prompt: '/open-motion motion ' + words('assets.prompt', { id }), whenDraftExists: 'append' }) : undefined} /> }} />
         </StoreProvider>
       </EnvProvider>
     );
@@ -157,7 +158,7 @@ function ArtifactsEntry({ size = 16 }: { size?: number }) {
 
 /** Applies the browser half. */
 export function apply(ctx: ClientContext): void {
-  ctx.effect(() => injectStyles(`${PLUGIN}/page.css`, TOKEN_CSS + PAGE_CSS), `${PLUGIN}: page styles`);
+  ctx.effect(() => injectStyles(`${PLUGIN}/page.css`, TOKEN_CSS + PAGE_CSS + ASSET_CSS), `${PLUGIN}: page styles`);
   ctx.effect(() => injectStyles(`${PLUGIN}/cards.css`, CARD_CSS), `${PLUGIN}: card styles`);
   ctx.effect(() => toDisposer(ctx.locale.register(NS, { zh, en })), `${PLUGIN}: dictionaries`);
   const bound = ctx.locale.bind?.(NS);

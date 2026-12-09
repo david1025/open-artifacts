@@ -19,3 +19,7 @@ Use Node >=22.18. Run `npm ci`, `npm run build:dsh`, `npm run pack:dsh` (require
 Default runtime home: ~/.agents/open-motion. Default project workspace: <runtime home>/workspace; override using OPEN_MOTION_HOME and OPEN_MOTION_WORKSPACE. A DSH session may choose its own explicit workspace. Existing projects are never migrated or removed automatically.
 
 No standalone release, web deployment, or registry publish for V1. Internal shell/home browser pages are still part of the DSH runtime.
+
+## P2.1 asset library
+
+DSH library gains an Assets tab. Uploaded binary assets are stored by SHA-256 with atomic metadata files under OPEN_MOTION_HOME/assets (20 MB/file, 1 GB and 1000 unique items, archived included). No arbitrary host filesystem path upload. Search, preview, project import history, recent-used filter, archive/restore and create-with-asset. The native MotionAssets tool lists metadata and copies the chosen file through the existing Artifact upload permission path, staging within the agent workspace; the Agent then writes the corresponding Motion asset document. No direct global-path references in film. Archived originals are retained, and completed film uploads remain independently stored. Project association records successful upload, not proof that a scene actually uses the asset. SVG, large media, physical purge, tags, full project lifecycle/brand memory, and host capability discovery are later work. DSH real-host acceptance remains outstanding.

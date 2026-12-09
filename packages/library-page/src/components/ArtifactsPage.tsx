@@ -834,6 +834,8 @@ function groupTiles(tiles: readonly TypeTile[], groups: readonly TileGroup[]): {
 export interface ArtifactsPageProps {
   /** The local video studio exposes only Motion projects and creation. */
   motionOnly?: boolean;
+  /** Optional DSH-hosted asset library tab. */
+  assetsPanel?: { label: string; content: ReactNode };
   /** The app can start a session from here: the type tiles and the New button. */
   canCreate: boolean;
   /** The search button in the heading (default `true`). Without it the search box shows only when the host asks for it (`focusSearch`) or while there is a query. */
@@ -872,8 +874,9 @@ export interface ArtifactsPageProps {
 }
 
 /** The page. */
-export function ArtifactsPage({ motionOnly = false, canCreate, theme, platform, searchButton = true, createButton = true, createSession = true, tileGroups, headingTools, cardActions, settingsSections, pinToSidebar = false }: ArtifactsPageProps) {
+export function ArtifactsPage({ motionOnly = false, assetsPanel, canCreate, theme, platform, searchButton = true, createButton = true, createSession = true, tileGroups, headingTools, cardActions, settingsSections, pinToSidebar = false }: ArtifactsPageProps) {
   const { t, api, settings: settingsRoutes } = usePageEnv();
+  const [showAssets, setShowAssets] = useState(false);
   // The generic shared-link importer accepts other artifact formats; keep it out of the video UI.
   const canImport = !motionOnly && typeof api.importLink === 'function';
   const sessionTitle = useSessionTitle();
@@ -1421,21 +1424,22 @@ export function ArtifactsPage({ motionOnly = false, canCreate, theme, platform, 
           {settingsRoutes !== undefined && (
             <div className="oa-tabbar">
               <nav className="oa-tabs" aria-label={t('tab.label')}>
-                <button type="button" className="oa-tab" data-testid="tab-artifacts" aria-current={inSettings ? undefined : 'page'} onClick={() => inSettings && closeSettings()}>
+                <button type="button" className="oa-tab" data-testid="tab-artifacts" aria-current={inSettings || showAssets ? undefined : 'page'} onClick={() => { setShowAssets(false); if (inSettings) closeSettings(); }}>
                   {t('tab.artifacts')}
                 </button>
-                <button type="button" className="oa-tab" data-testid="tab-settings" aria-current={inSettings ? 'page' : undefined} onClick={() => !inSettings && openSettings()}>
+                {assetsPanel && <button type="button" className="oa-tab" data-testid="tab-assets" aria-current={showAssets && !inSettings ? 'page' : undefined} onClick={() => { if (inSettings) closeSettings(); setShowAssets(true); }}>{assetsPanel.label}</button>}
+                <button type="button" className="oa-tab" data-testid="tab-settings" aria-current={inSettings ? 'page' : undefined} onClick={() => { setShowAssets(false); if (!inSettings) openSettings(); }}>
                   {t('settings')}
                 </button>
               </nav>
-              {tools}
+              {!showAssets && tools}
             </div>
           )}
           </>
           )}
           {inSettings ? (
             <SettingsView sections={settingsSections} canCreate={canCreate} motionOnly={motionOnly} />
-          ) : inFolder && current === undefined ? null : (
+          ) : showAssets && assetsPanel && !inFolder ? assetsPanel.content : inFolder && current === undefined ? null : (
             <>
               {!motionOnly && !inFolder && <UpdatePanel />}
               {!motionOnly && !inFolder && <WhatsNewPanel />}
