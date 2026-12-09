@@ -6,7 +6,12 @@ import { ASSET_PATHS, MAX_ASSET_BYTES, type StudioAsset, type AssetKind } from '
 import type { DshRoute } from './dsh.ts';
 
 export class AssetError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
+  readonly status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = 'AssetError';
+    this.status = status;
+  }
 }
 
 const types: Record<string, { mime: string; kind: AssetKind; valid: (b: Buffer) => boolean }> = {
