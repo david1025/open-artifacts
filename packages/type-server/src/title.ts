@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseTitleFrom, titleInJson, valueAtPointer } from '@openartifactsai/protocol';
-import { contentDirOf, TYPES, type TypeName } from './types.ts';
+import type { TypeName } from './types.ts';
 
 /**
  * Each built-in type's `titleFrom` (the same text as in `artifact-types/<type>/artifact-type.json`; a test keeps them
@@ -15,7 +15,7 @@ import { contentDirOf, TYPES, type TypeName } from './types.ts';
  */
 export const TITLE_FROM: Record<TypeName, string> = {
   design: 'project/canvas.json#/title',
-  'design-system': `${contentDirOf('design-system')}/${TYPES['design-system'].marker}#/title`,
+  'design-system': 'project/design-system.json#/title',
   slides: 'project/deck.json#/title',
   whiteboard: 'db/board/meta.json#/title',
   data: 'db/dash/meta.json#/title',

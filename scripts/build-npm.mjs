@@ -60,8 +60,6 @@ const LIBRARIES = [
   'design-system-core',
   'slides-core',
   'live-store',
-  'whiteboard-core',
-  'data-core',
   'sheets-core',
   'docs-core',
   'motion-core',
@@ -70,8 +68,6 @@ const LIBRARIES = [
   'motion-export',
   'wasm-canvas',
   'wasm-export',
-  'wasm-wb-geom',
-  'wasm-data-rules',
   'wasm-sheets',
   'wasm-motion',
 ];

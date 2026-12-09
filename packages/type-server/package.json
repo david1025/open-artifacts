@@ -3,7 +3,7 @@
   "version": "0.26.2",
   "private": true,
   "type": "module",
-  "description": "Local type server and command line of the Design, Design System, Slides, Whiteboard, Data, Docs, Sheets and Motion artifact types.",
+  "description": "Local Motion video type server and command line.",
   "bin": {
     "open-artifacts-type-server": "./src/cli.ts"
   },
@@ -18,8 +18,6 @@
     "@openartifactsai/design-core": "0.26.2",
     "@openartifactsai/design-system-core": "0.26.2",
     "@openartifactsai/slides-core": "0.26.2",
-    "@openartifactsai/whiteboard-core": "0.26.2",
-    "@openartifactsai/data-core": "0.26.2",
     "@openartifactsai/docs-core": "0.26.2",
     "@openartifactsai/sheets-core": "0.26.2",
     "@openartifactsai/wasm-sheets": "0.26.2",

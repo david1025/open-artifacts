@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { detectType, main } from '../src/index.ts';
-import { TYPES } from '../src/types.ts';
+import { TYPES, isTypeName } from '../src/types.ts';
 import { DbHost } from '../src/db-host.ts';
 import { HttpError } from '../src/http.ts';
 import { motionHistoryIgnores, motionSyntaxError, motionUploadNext, motionUploadProblem } from '../src/motion.ts';
@@ -17,6 +17,14 @@ import { motionHistoryIgnores, motionSyntaxError, motionUploadNext, motionUpload
 const none = (): unknown => undefined;
 
 describe('motion type', () => {
+  it('source and bundled registries support only Motion', () => {
+    assert.deepEqual(Object.keys(TYPES), ['motion']);
+    assert.equal(isTypeName('motion'), true);
+    for (const type of ['design', 'design-system', 'slides', 'whiteboard', 'data', 'sheets', 'docs']) {
+      assert.equal(isTypeName(type), false, type);
+    }
+  });
+
   it('scaffolds the marker and is detected by it', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oa-motion-'));
     try {

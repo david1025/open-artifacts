@@ -35,7 +35,6 @@
  */
 
 import { ARTIFACT_ID, DATA_REFRESH_ACTION, SHELL_PARAMS, shellComputer, shellPath, type ShellBoot } from '@openartifactsai/protocol';
-import { refreshDataSnapshot } from './data.ts';
 import { groupUploadRecord, prepareSystemUpload, systemUploadLimit } from './design-system-upload.ts';
 import type { StoredBlob } from './store.ts';
 import { syncSystems } from './ds-sync.ts';
@@ -143,9 +142,6 @@ function mcpHttpError(error: unknown): HttpError {
 }
 
 /** The operations the agent can `call` (`GET /__open-artifacts/actions`). */
-/** How long one live query of a snapshot refresh may take, ms. */
-const DATA_REFRESH_CALL_MS = 120_000;
-
 export const SERVER_ACTIONS = [
   {
     name: 'check',
@@ -638,7 +634,7 @@ export async function detectType(root: string, files?: WorkspaceDirectory): Prom
 
 /** Creates the server. Call `listen()` to start it. */
 export function createTypeServer(options: TypeServerOptions): TypeServer {
-  const hosted = new Set<TypeName>(options.types ?? (Object.keys(TYPES) as TypeName[]));
+  const hosted = new Set<TypeName>((options.types ?? Object.keys(TYPES)).filter(isTypeName));
   const daemon = options.daemon ?? null;
   const log = options.log ?? (() => undefined);
   const hosting = options.hosting ?? null;
@@ -1772,7 +1768,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     if (!name.startsWith('open-artifacts.comments.') && TYPES[type].store !== 'db') throw new HttpError(404, 'unknown_action', `No action ${name}: this type keeps no document store.`);
     const args = body.args && typeof body.args === 'object' ? body.args : {};
     const host = open?.db ?? new DbHost({ root, documents: TYPES[type].store === 'db', ...(TYPES[type].writesProblem ? { writesProblem: TYPES[type].writesProblem } : {}), viewerName: ownerOf(open?.id ?? opened?.id).name, commentLock, emit: () => undefined, log });
-    if (name === DATA_REFRESH_ACTION) return sendJson(res, 200, await refreshData(type, host, open, args));
+    if (name === DATA_REFRESH_ACTION) throw new HttpError(404, 'unknown_action', 'Live dashboard refresh is not available in Open Motion.');
     const run = () => host.runReserved(name, args);
     try {
       return sendJson(res, 200, await (open ? open.run(run) : run()));
@@ -1780,46 +1776,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       if (error instanceof HttpError) throw error;
       throw toHttpError(error);
     }
-  };
-
-  /**
-   * `open-artifacts.data.refresh` (the daemon's, never the agent's): a Data dashboard's live queries run through this
-   * computer's connectors, their answers kept as the snapshot a published page shows (`refreshDataSnapshot`). Written
-   * as the agent's db writes, so open pages hear them and Link pushes them. A hosted server has no connectors.
-   */
-  const refreshData = async (type: TypeName, host: DbHost, open: OpenArtifacts | undefined, args: Record<string, unknown>): Promise<unknown> => {
-    if (hosting) throw unsupported('Refreshing live data');
-    if (type !== 'data') throw new HttpError(404, 'unknown_action', `No action ${DATA_REFRESH_ACTION}: only a Data dashboard has live data.`);
-    const write = async (writes: unknown[]): Promise<void> => {
-      const run = () => host.runReserved('open-artifacts.db.write', { writes });
-      try {
-        await (open ? open.run(run) : run());
-      } catch (error) {
-        if (error instanceof HttpError) throw error;
-        throw toHttpError(error);
-      }
-    };
-    return refreshDataSnapshot(
-      {
-        get: (path) => {
-          try {
-            return host.get(path);
-          } catch {
-            return null;
-          }
-        },
-        list: (collection) => {
-          try {
-            return host.list(collection);
-          } catch {
-            return [];
-          }
-        },
-        write,
-        call: async (server, tool, callArgs) => ({ ...(await connectors().callTool(server, tool, callArgs, { timeoutMs: DATA_REFRESH_CALL_MS })) }),
-      },
-      args,
-    );
   };
 
   /** The `snapshot` action: the page in headless Chrome, under a read-only token, saved as a PNG in `_agent/snapshots/`. */

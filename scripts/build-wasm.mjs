@@ -3,10 +3,8 @@
  * Builds the Rust crates under `crates/` into the WebAssembly packages the
  * TypeScript code imports:
  *
- *   crates/open-artifacts-wb-geom   → packages/wasm-wb-geom/generated/   Whiteboard geometry
  *   crates/open-artifacts-export    → packages/wasm-export/generated/    export packing (zip, PDF, PNG), run in a Worker
  *   crates/open-artifacts-canvas    → packages/wasm-canvas/generated/    the WebGL2 canvas engine
- *   crates/open-artifacts-data-rules → packages/wasm-data-rules/generated/ Data rule patterns (linear-time matching)
  *   crates/open-artifacts-sheets    → packages/wasm-sheets/generated/    the Sheets workbook engine, run in a Worker
  *   crates/open-artifacts-motion    → packages/wasm-motion/generated/    Motion GIF and MOV encoding, flash analysis
  *
@@ -36,10 +34,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Crate → the package folder it is built into, and how wasm-opt optimizes it. */
 const CRATES = {
-  'open-artifacts-wb-geom': { pkg: 'packages/wasm-wb-geom', opt: '-O3' },
   'open-artifacts-export': { pkg: 'packages/wasm-export', opt: '-O3' },
   'open-artifacts-canvas': { pkg: 'packages/wasm-canvas', opt: '-O3' },
-  'open-artifacts-data-rules': { pkg: 'packages/wasm-data-rules', opt: '-Oz' },
   'open-artifacts-sheets': { pkg: 'packages/wasm-sheets', opt: '-O3', file: true },
   'open-artifacts-motion': { pkg: 'packages/wasm-motion', opt: '-O3' },
 };

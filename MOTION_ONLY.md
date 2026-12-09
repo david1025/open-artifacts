@@ -41,3 +41,9 @@ Motion builds no longer compile or ship the artboard support runtime, the Sheets
 The seven non-Motion editor packages and eight non-Motion built-in type directories are removed from this fork. The package lock removes their workspace links and dependency records reachable only through the removed editors; versions of retained packages are unchanged. The default build now selects Motion, not the full upstream product. The default unit and E2E commands target Motion; the full upstream test suite and publishing workflows are not supported on this branch. Shared core packages and server implementations are intentionally retained for the next separation step, including the design-system core used by editor-kit. Do not publish under upstream npm names.
 
 中文：物理删除七个非视频编辑器和八个非视频类型目录，清理它们独占的 lockfile 依赖。默认构建与测试均面向 Motion。保留共享服务端仍引用的核心包和公共组件，下一阶段再拆除；不宣称已经完成所有非视频核心源码删除。原版 main 分支保留。
+
+## P0.3c: remove dashboard and whiteboard server implementations
+
+The source type registry itself now registers only Motion, not just the compiled profile. Removed the dashboard refresh implementation, whiteboard-specific database validation, their type-server implementations and legacy dedicated tests, data-core, whiteboard-core, wasm-data-rules and wasm-wb-geom npm workspaces. Removed their package dependencies and build targets. Legacy TypeName and title strings remain temporarily for shared protocol compatibility; explicit hosted type lists are filtered to supported types. Shared docs/sheets routes and other core packages still exist pending further refactoring; Rust crate sources are retained for now, but no longer built into these deleted npm workspaces. CI now also runs Motion type-server, stills and title tests.
+
+中文：删除 Data、Whiteboard 核心及其专属 WASM 工作区和服务端实现，源码注册表只允许 Motion；移除旧刷新路由实现和白板专用 DB 校验。CI 增加真实源码注册表及 Motion Type Server 测试。其他共享模块和 Rust 历史源码暂保留，不宣称所有非视频核心均已删除。

@@ -25,6 +25,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:motion-packaging
-      - run: node --import ./scripts/test-env.mjs --test "packages/motion-*/test/*.test.ts"
+      - run: npm test
       - run: npm run build:motion
       - run: npm run test:motion-runtime
