@@ -47,7 +47,7 @@ and how to check it.
 | 4. The library | Cards or a list from artifact events | Cards under messages, or your own artifact list | As above |
 
 The shipped integrations sit at these levels: Claude Code, Codex, Cursor, Copilot, Antigravity, Grok Build, ZCode,
-Devin and WorkBuddy are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
+Devin, WorkBuddy and Kimi Work are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
 Hermes Agent (`plugins/hermes`) is a full adapter in Python over `open-artifacts harness --stdio`; Doubao Work
 (`plugins/doubao`) is level 0, a skill whose launcher runs the command line.
 [`plugins/README.md`](../plugins/README.md) lists them.
@@ -106,7 +106,7 @@ agent's; name it on the command line instead: `mcp --harness my-agent --session-
 Comments reach an MCP-only agent in the `messages` of its next tool result. If your app has hooks, run
 `open-artifacts hook <event> --harness my-agent` from them and comments arrive at session start, with the person's next
 message, and at the end of a turn. The hook reads your app's hook input on stdin and answers in your app's format; the
-profile's `hookDialect` says which (`claude-code`, `cursor`, `copilot`, `antigravity`, `grok`, or a mapping of your own,
+profile's `hookDialect` says which (`claude-code`, `cursor`, `copilot`, `antigravity`, `grok`, `kimi`, or a mapping of your own,
 [profile reference](spec/profile.md)).
 
 If your app's MCP client takes Claude Code's channel notices (`notifications/claude/channel`) and starts a turn on one,

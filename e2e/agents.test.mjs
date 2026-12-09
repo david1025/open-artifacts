@@ -41,6 +41,13 @@
 //      (DOUBAO_OFFICE_AGENT_NAME, MCP_VM_CONVERSATION_ID), `update doubao` runs (the guard's one exception), finds the
 //      plugin by its display name and uploads its next version, while `install claude-code` and `prepare doubao` are
 //      refused there.
+//  (l) Kimi Work (macOS; elsewhere it is not looked for), whose command line is only the one inside its `.app` (a fake
+//      `Kimi.app` with `kimi-daimon` and the Node.js it runs with): install from an older runtime registers
+//      <home>/agent-plugins/kimi in Kimi's Personal market (the fake runs only with DAIMON_BUNDLE_NODE_BIN; pending
+//      until the person installs it there), the person's click installs it (current for that runtime), the list from
+//      the built one says outdated, update registers it again at the built version (pending until Update is clicked),
+//      and the copy Kimi then runs is the built plugin: kimi.plugin.json and the skill at its root, no `skills/`. No
+//      uninstall is offered; inside a Kimi Work chat (KIMI_CODE_SESSION_ID) an install is refused.
 //
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +56,7 @@ import { after, before, describe, it } from 'node:test';
 import { doubaoZipBytes, doubaoZipProblems } from '../packages/daemon/src/doubao-package.ts';
 import { unpackEntrySync, zipEntries } from '../packages/server-sdk/src/zip.ts';
 import { run } from './lib/cli.mjs';
-import { approveDbxSignIn, readDbxState } from './lib/fake-agent-apps.mjs';
+import { approveDbxSignIn, clickKimiInstall, readDbxState } from './lib/fake-agent-apps.mjs';
 import { removeTmp, repoRoot, tmpDir } from './lib/target.mjs';
 
 const T = { timeout: 180000 };
@@ -108,7 +115,7 @@ describe('open-artifacts agents', { skip }, () => {
     fs.cpSync(path.join(SKILL, 'vendor', 'agent-plugins'), path.join(oldRuntime, 'vendor', 'agent-plugins'), { recursive: true });
     fs.writeFileSync(path.join(oldRuntime, 'vendor', 'runtime.json'), JSON.stringify({ version: '0.24.0' }));
     fs.copyFileSync(path.join(SKILL, 'SKILL.md'), path.join(oldRuntime, 'SKILL.md'));
-    for (const [wrapper, manifest] of [['claude-code', '.claude-plugin/plugin.json'], ['codex', 'plugin.json'], ['copilot', 'plugin.json'], ['grok', '.grok-plugin/plugin.json'], ['workbuddy', '.codebuddy-plugin/plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['antigravity', 'plugin.json']]) {
+    for (const [wrapper, manifest] of [['claude-code', '.claude-plugin/plugin.json'], ['codex', 'plugin.json'], ['copilot', 'plugin.json'], ['grok', '.grok-plugin/plugin.json'], ['workbuddy', '.codebuddy-plugin/plugin.json'], ['kimi', 'kimi.plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['antigravity', 'plugin.json']]) {
       const file = path.join(oldRuntime, 'vendor', 'agent-plugins', wrapper, manifest);
       fs.writeFileSync(file, JSON.stringify({ ...readJson(file), version: '0.24.0' }, null, 2));
     }
@@ -136,7 +143,7 @@ describe('open-artifacts agents', { skip }, () => {
     assert.equal(result.code, 0, result.stderr);
     const report = result.json;
     assert.equal(report.version, version);
-    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao']);
+    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao', 'kimi']);
     for (const id of ['claude-code', 'codex', 'copilot', 'grok']) {
       const app = appOf(report, id);
       assert.equal(app.app.by, 'cli', id);
@@ -772,5 +779,94 @@ describe('open-artifacts agents', { skip }, () => {
     assert.deepEqual([updated.json.app.plugin.state, updated.json.app.plugin.version], ['current', version]);
     // In another agent's session, the same command is refused, as before.
     assert.equal((await agents(['update', 'doubao'], { ...withDbx, CLAUDECODE: '1' })).code, 1);
+  });
+
+  it('(l) Kimi Work: registered in its Personal market, installed and updated there by the person', T, async () => {
+    if (process.platform !== 'darwin') {
+      // Where Kimi Work keeps its files elsewhere is not known: it is not looked for.
+      const app = appOf((await agents(['list', '--json'])).json, 'kimi');
+      assert.deepEqual([app.app.found, app.method, app.actions], [false, 'cli', ['guide']]);
+      assert.deepEqual(app.notes.map(n => n.code), ['detection-other-system']);
+      return;
+    }
+    // A `kimi` on PATH is Kimi Code's own command line, not Kimi Work's.
+    const kimiCode = path.join(root, 'bin-kimi');
+    fs.mkdirSync(kimiCode, { recursive: true });
+    fs.writeFileSync(path.join(kimiCode, 'kimi'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)} kimi-daimon "$@"\n`);
+    fs.chmodSync(path.join(kimiCode, 'kimi'), 0o755);
+    assert.equal(appOf((await agents(['list', '--json'], { PATH: [kimiCode, env.PATH].join(path.delimiter) })).json, 'kimi').app.found, false);
+
+    // The fake laid out as the real one is in the app: daimon-bundle/bin/kimi-daimon, and runtime/node beside it.
+    const apps = path.join(root, 'Applications-kimi');
+    const resources = path.join(apps, 'Kimi.app', 'Contents', 'Resources', 'resources');
+    const cli = path.join(resources, 'daimon-bundle', 'bin', 'kimi-daimon');
+    const node = path.join(resources, 'runtime', 'node');
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.writeFileSync(cli, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)} kimi-daimon "$@"\n`);
+    fs.chmodSync(cli, 0o755);
+    fs.mkdirSync(path.dirname(node), { recursive: true });
+    fs.writeFileSync(node, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`);
+    fs.chmodSync(node, 0o755);
+    const share = path.join(home, 'Library', 'Application Support', 'kimi-desktop', 'daimon-share');
+    const folder = path.join(market(), 'kimi');
+    const registration = () => readJson(path.join(share, 'daimon', 'plugin-market', 'personal', 'open-artifacts.json'));
+    const withApp = { OPEN_ARTIFACTS_AGENTS_APP_DIRS: apps };
+    const old = { ...withApp, OPEN_ARTIFACTS_AGENTS_RUNTIME: oldRuntime };
+
+    const listed = appOf((await agents(['list', '--json'], withApp)).json, 'kimi');
+    assert.deepEqual([listed.title, listed.app.by, listed.app.cli, listed.plugin.state], ['Kimi Work', 'cli', cli, 'absent']);
+    assert.deepEqual(listed.actions, ['install', 'guide', 'prepare']);
+
+    // Install (from an older runtime): registered, not installed; the fake refuses to run without a Node.js named.
+    clearCalls();
+    const installed = await agents(['install', 'kimi', '--json'], old);
+    assert.equal(installed.code, 0, installed.stdout + installed.stderr);
+    assert.deepEqual(callLines(), [`kimi-daimon kimi-plugin register-personal ${folder} --share-dir ${share} --json`]);
+    assert.ok(installed.json.steps.at(-1).command.startsWith(`DAIMON_BUNDLE_NODE_BIN=${node} ${cli} kimi-plugin register-personal `), installed.json.steps.at(-1).command);
+    assert.deepEqual([installed.json.app.plugin.state, installed.json.app.plugin.version, installed.json.app.plugin.source], ['current', '0.24.0', 'managed']);
+    assert.ok(installed.json.app.notes.some(n => n.code === 'kimi-install-pending'));
+    assert.deepEqual(installed.json.next, [{ code: 'kimi-install-in-app' }]);
+    assert.deepEqual([registration().sourcePath, registration().pluginVersion], [fs.realpathSync(folder), '0.24.0']);
+    const text = await agents(['list'], old);
+    assert.match(text.stdout, /Kimi Work \[kimi\]/);
+
+    // The person installs it in Plugins → Personal: current for that runtime; the built one is newer.
+    clickKimiInstall(share);
+    const runs = appOf((await agents(['list', '--json'], old)).json, 'kimi');
+    assert.deepEqual([runs.plugin.state, runs.notes], ['current', []]);
+    const behind = appOf((await agents(['list', '--json'], withApp)).json, 'kimi');
+    assert.equal(behind.plugin.state, 'outdated');
+    assert.deepEqual(behind.actions, ['update', 'guide'], 'no uninstall: that is done in the app');
+
+    clearCalls();
+    const updated = await agents(['update', 'kimi', '--json'], withApp);
+    assert.equal(updated.code, 0, updated.stdout + updated.stderr);
+    assert.deepEqual(callLines(), [`kimi-daimon kimi-plugin register-personal ${folder} --share-dir ${share} --json`]);
+    assert.deepEqual([updated.json.app.plugin.state, updated.json.app.plugin.version], ['current', version]);
+    assert.deepEqual(updated.json.app.notes, [{ code: 'kimi-update-pending', args: { version, installed: '0.24.0' } }]);
+    assert.deepEqual(updated.json.next, [{ code: 'kimi-update-in-app' }]);
+    assert.equal(registration().pluginVersion, version);
+
+    // The person clicks Update: the copy Kimi runs is the built plugin, its skill at the root.
+    const copy = clickKimiInstall(share);
+    const done = appOf((await agents(['list', '--json'], withApp)).json, 'kimi');
+    assert.deepEqual([done.plugin.state, done.plugin.version, done.plugin.path, done.notes], ['current', version, copy, []]);
+    assert.equal(fs.readFileSync(path.join(copy, 'kimi.plugin.json'), 'utf8'), fs.readFileSync(path.join(SKILL, 'vendor', 'agent-plugins', 'kimi', 'kimi.plugin.json'), 'utf8'));
+    assert.equal(readJson(path.join(copy, 'vendor', 'runtime.json')).version, version);
+    assert.equal(fs.readFileSync(path.join(copy, 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8'));
+    assert.ok(fs.existsSync(path.join(copy, 'scripts', 'open-artifacts.mjs')));
+    assert.ok(fs.existsSync(path.join(copy, 'icon.png')), 'the Personal market reads the icon at the root');
+    assert.equal(fs.existsSync(path.join(copy, 'skills')), false, 'no skills/ folder: the root SKILL.md is its only skill');
+
+    // Nothing removes it from here; the guide says how in the app.
+    assert.equal((await agents(['uninstall', 'kimi', '--json'], withApp)).json.error.code, 'not_available');
+    const guide = (await agents(['guide', 'kimi', '--json'], withApp)).json;
+    assert.deepEqual(guide.steps.map(s => s.code), ['guide-kimi-register', 'guide-run', 'guide-kimi-install', 'guide-kimi-remove']);
+    assert.ok(guide.steps[1].command.includes(`${cli} kimi-plugin register-personal`));
+
+    // Inside a Kimi Work chat (its shell commands carry KIMI_CODE_SESSION_ID): changes are refused.
+    const inKimi = await agents(['install', 'claude-code'], { ...withApp, KIMI_CODE_SESSION_ID: 'kimi-1' });
+    assert.equal(inKimi.code, 1);
+    assert.match(inKimi.stderr, /runs inside an agent session \(kimi: KIMI_CODE_SESSION_ID is set\)/);
   });
 });

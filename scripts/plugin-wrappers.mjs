@@ -3,8 +3,8 @@
  * Shared by the two builds that write them, so a plugin assembled on a person's computer from the skill's copy is the
  * same, byte for byte, as the one `dist/plugins/` holds:
  *
- *   scripts/build-plugins.mjs   dist/plugins/<name>/ = the wrapper + skills/open-artifacts/ (the skill; WorkBuddy's at
- *                               the plugin's root, `SKILL_AT`)
+ *   scripts/build-plugins.mjs   dist/plugins/<name>/ = the wrapper + skills/open-artifacts/ (the skill; WorkBuddy's and
+ *                               Kimi Work's at the plugin's root, `SKILL_AT`)
  *   scripts/build-skill.mjs     skills/open-artifacts/vendor/agent-plugins/<name>/ = the wrapper alone, and
  *                               vendor/agent-plugins/marketplace/ = plugins/_marketplace/ (the marketplace files)
  *
@@ -33,9 +33,10 @@ export const NO_SKILL = new Set(['orca']);
 /**
  * Per plugin, where it carries the skill when not in `skills/open-artifacts/`: `.`, the plugin's root. WorkBuddy loads
  * every `SKILL.md` under a plugin's `skills/`, the type skills in the skill's `vendor/artifact-types/` too, and at the
- * root only `SKILL.md` (the daemon's WorkBuddy driver says the same, `skillAt`).
+ * root only `SKILL.md` (the daemon's WorkBuddy driver says the same, `skillAt`). Kimi Work takes a plugin's root
+ * `SKILL.md` as its only skill when its manifest names no `skills` (its driver, `skillAt`).
  */
-export const SKILL_AT = { workbuddy: '.' };
+export const SKILL_AT = { workbuddy: '.', kimi: '.' };
 
 /** Where plugin `name` carries the skill, inside the plugin folder (`/`-separated): `skills/open-artifacts`, or `.`. */
 export const skillPathOf = (name) => SKILL_AT[name] ?? 'skills/open-artifacts';
@@ -55,7 +56,7 @@ export const LIGHT_SKILL = { doubao: { harness: 'doubao', launcher: 'src/launche
  * The wrappers the skill carries (`vendor/agent-plugins/<name>/`): the plugins a person's computer can install from a
  * local folder. Not Orca or ChatGPT (neither installs a local folder), nor DSH, Pi and OMP (npm packages).
  */
-export const AGENT_PLUGIN_WRAPPERS = ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'zcode', 'devin', 'hermes', 'workbuddy', 'doubao'];
+export const AGENT_PLUGIN_WRAPPERS = ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'zcode', 'devin', 'hermes', 'workbuddy', 'doubao', 'kimi'];
 /** The folder of marketplace files inside `vendor/agent-plugins/`. */
 export const AGENT_PLUGINS_MARKETPLACE = 'marketplace';
 

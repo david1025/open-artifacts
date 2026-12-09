@@ -31,6 +31,7 @@ export const WRAPPER_MANIFESTS: Record<string, string> = {
   devin: 'plugin.json',
   zcode: join('.zcode-plugin', 'plugin.json'),
   workbuddy: join('.codebuddy-plugin', 'plugin.json'),
+  kimi: 'kimi.plugin.json',
 };
 
 const MARKETPLACES: Record<string, (wrapper: string) => unknown> = {

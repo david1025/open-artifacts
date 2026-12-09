@@ -151,7 +151,7 @@ test('every code has an English sentence; arguments fill it', () => {
   for (const [code, text] of Object.entries(AGENT_CODES)) assert.ok(text.length > 5, code);
   assert.equal(agentText({ code: 'app-not-found', args: { title: 'Cursor' } }), 'Cursor was not found on this computer.');
   const ids = AGENT_DRIVERS.map((driver) => driver.id);
-  assert.deepEqual(ids, ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao']);
+  assert.deepEqual(ids, ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao', 'kimi']);
 });
 
 test('a plugin that carries the skill at its root: assembled beside its own files, its version read there; a clash refused', async () => {
@@ -160,7 +160,8 @@ test('a plugin that carries the skill at its root: assembled beside its own file
   const ctx: AgentsContext = { ...w.ctx, runtimeDir: runtime, copyTree: (from, to) => cp(from, to, { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false }) };
   const driver = AGENT_DRIVERS.find((d) => d.id === 'workbuddy')!;
   assert.equal(driver.skillAt, '.');
-  assert.ok(AGENT_DRIVERS.filter((d) => d.id !== 'workbuddy').every((d) => d.skillAt === undefined), 'every other plugin carries it in skills/');
+  assert.equal(AGENT_DRIVERS.find((d) => d.id === 'kimi')!.skillAt, '.', 'Kimi Work’s too');
+  assert.ok(AGENT_DRIVERS.filter((d) => d.id !== 'workbuddy' && d.id !== 'kimi').every((d) => d.skillAt === undefined), 'every other plugin carries it in skills/');
 
   const root = join(w.userHome, 'assembled', 'workbuddy');
   await assemblePlugin(ctx, 'workbuddy', root, driver.skillAt);
@@ -190,12 +191,14 @@ const built = existsSync(join(SKILL, 'vendor', 'agent-plugins', 'claude-code')) 
 test('a plugin assembled from the skill is dist/plugins/<name>/, byte for byte', { skip: !built && 'needs npm run build, node scripts/build-skill.mjs and node scripts/build-plugins.mjs' }, async () => {
   const w = world();
   const ctx: AgentsContext = { ...w.ctx, runtimeDir: SKILL, copyTree: (from, to) => cp(from, to, { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false }) };
-  for (const name of ['claude-code', 'cursor', 'workbuddy']) {
+  for (const name of ['claude-code', 'cursor', 'workbuddy', 'kimi']) {
     const dest = join(w.userHome, 'assembled', name);
     await assemblePlugin(ctx, name, dest, AGENT_DRIVERS.find((driver) => driver.wrapper === name)?.skillAt);
     assert.deepEqual(digest(dest), digest(join(REPO, 'dist', 'plugins', name)), name);
   }
-  // WorkBuddy's carries the skill at its root, and no skills/ folder.
-  assert.ok(existsSync(join(REPO, 'dist', 'plugins', 'workbuddy', 'SKILL.md')));
-  assert.equal(existsSync(join(REPO, 'dist', 'plugins', 'workbuddy', 'skills')), false);
+  // WorkBuddy's and Kimi Work's carry the skill at their root, and no skills/ folder.
+  for (const name of ['workbuddy', 'kimi']) {
+    assert.ok(existsSync(join(REPO, 'dist', 'plugins', name, 'SKILL.md')), name);
+    assert.equal(existsSync(join(REPO, 'dist', 'plugins', name, 'skills')), false, name);
+  }
 });

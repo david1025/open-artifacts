@@ -23,6 +23,7 @@ import { doubao } from './drivers/doubao.ts';
 import { dsh } from './drivers/dsh.ts';
 import { grok } from './drivers/grok.ts';
 import { hermes } from './drivers/hermes.ts';
+import { kimi } from './drivers/kimi.ts';
 import { omp } from './drivers/omp.ts';
 import { orca } from './drivers/orca.ts';
 import { pi } from './drivers/pi.ts';
@@ -45,6 +46,7 @@ export const AGENT_DRIVERS: readonly AgentDriver[] = [
   orca,
   zcode,
   doubao,
+  kimi,
 ];
 
 /** The driver of app `id`, or `null`. */

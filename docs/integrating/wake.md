@@ -381,7 +381,9 @@ declared, doctor lists it as `sessions start models (starts new sessions, lists 
 
 A harness without an adapter gets wakes through its hooks: `open-artifacts hook <event> --harness <name>`, with the
 events `SessionStart`, `UserPromptSubmit` and `Stop` mapped by the profile's `hookDialect`. `Stop` keeps the turn going
-when messages arrived while it ran.
+when messages arrived while it ran. Kimi Work keeps a turn going once: it ignores what a `Stop` answers when its input
+says `stop_hook_active: true`, so in the `kimi` dialect that `Stop` takes nothing, and the messages wait for the
+person's next message (`UserPromptSubmit`).
 
 When the harness cannot run a hook in an idle session, the profile may give a `nudge`: a program and its arguments, with
 `${session}` and `${text}` filled in, run without a shell. The daemon reads `nudge` only from a profile file that ships

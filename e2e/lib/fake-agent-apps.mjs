@@ -1,7 +1,7 @@
 /**
  * Stand-ins for the command lines of Claude Code, Codex, GitHub Copilot CLI, Grok Build, WorkBuddy, Hermes Agent, Pi,
- * OMP, Devin, Orca, DeepSeek Harness and Doubao's Dev CLI (`dbx`, also through `npx`), as far as their plugin commands
- * go, and for `node` rendering a skill (and saying its version) and `ps`: each writes
+ * OMP, Devin, Orca, DeepSeek Harness, Doubao's Dev CLI (`dbx`, also through `npx`) and Kimi Work (`kimi-daimon`), as far
+ * as their plugin commands go, and for `node` rendering a skill (and saying its version) and `ps`: each writes
  * its registry the way the real one does (the shapes and the exit codes measured on macOS where the app was there,
  * `packages/daemon/test/fixtures/agent-apps/`), under the home folder it is given, and nothing else.
  *
@@ -47,11 +47,18 @@
  *            upload and status as measured (signed out: exit 1); upload gives a new plugin an id and version 1.0.0,
  *            and an existing one its next version; with ~/.fake-dbx/refuse, upload prints Doubao's refusal and exits 1
  *   npx      `npx -y @doubao-dev/cli@1 <args>`: dbx with those args (anything else exits 1)
+ *   kimi-daimon  Kimi Work's command line (Kimi.app 3.2.31): runs only with a Node.js named (DAIMON_BUNDLE_NODE_BIN or
+ *            --node; else exits 127 with the launcher's sentence); `kimi-plugin register-personal <folder> --share-dir
+ *            <share> --json` writes <share>/daimon/plugin-market/personal/<name>.json (`sourcePath` the folder's real
+ *            path; again from another folder, it is replaced) and prints `{"ok": true, …}`; a folder without
+ *            kimi.plugin.json or its version, or a name installed with no registration (`kimi-plugin install`), prints
+ *            `{"ok": false, "error"}` (Kimi's Chinese sentence) and exits 1. Installing and updating are the person's
+ *            clicks in the app ({@link clickKimiInstall})
  *   ps       the lines of ~/.fake-ps
  */
 
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, join, relative, resolve, sep } from 'node:path';
 
 const readJson = (file, fallback) => {
@@ -725,7 +732,102 @@ function npx(args, home, env) {
   return dbx(args.slice(2), home, env);
 }
 
-const APPS = { claude, codex, copilot, grok, workbuddy, hermes, node, pi, omp, devin, orca, dsh, 'dsh-cli': dshCli, dbx, npx, ps };
+// ---- Kimi Work
+
+const kimiMarket = (share, id) => join(share, 'daimon', 'plugin-market', 'personal', `${id}.json`);
+const kimiInstalledFile = (share) => join(share, 'daimon', 'runtime', 'kimi-code', 'home', 'plugins', 'installed.json');
+const realOf = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+/**
+ * What the person's click on + (Install) or Update in Kimi Work's Plugins → Personal does: the registered folder of
+ * `id` copied whole into Kimi's plugins and listed in its `installed.json` (the version it then runs). Returns the copy.
+ */
+export function clickKimiInstall(share, id = 'open-artifacts') {
+  const entry = readJson(kimiMarket(share, id), null);
+  if (!entry?.sourcePath) throw new Error(`${id} is not registered in ${share}`);
+  const root = join(share, 'daimon', 'runtime', 'kimi-code', 'home', 'plugins', 'managed', id);
+  rmSync(root, { recursive: true, force: true });
+  cpSync(entry.sourcePath, root, { recursive: true });
+  const installed = readJson(kimiInstalledFile(share), { version: 1, plugins: [] });
+  const had = installed.plugins.find((plugin) => plugin.id === id);
+  const at = now();
+  installed.plugins = [
+    ...installed.plugins.filter((plugin) => plugin.id !== id),
+    { id, root, source: 'local-path', origin: 'custom', enabled: true, installedAt: had?.installedAt ?? at, updatedAt: at, originalSource: entry.sourcePath },
+  ];
+  writeJsonFile(kimiInstalledFile(share), installed);
+  return root;
+}
+
+/** `kimi-plugin install <folder>`: installed with no registration, as plugin-builder or a GitHub link leaves it. */
+export function installKimiDirectly(share, folder, id = 'open-artifacts') {
+  const root = join(share, 'daimon', 'runtime', 'kimi-code', 'home', 'plugins', 'managed', id);
+  rmSync(root, { recursive: true, force: true });
+  cpSync(folder, root, { recursive: true });
+  const installed = readJson(kimiInstalledFile(share), { version: 1, plugins: [] });
+  installed.plugins = [...installed.plugins.filter((plugin) => plugin.id !== id), { id, root, source: 'local-path', origin: 'custom', enabled: true, installedAt: now(), updatedAt: now(), originalSource: realOf(folder) }];
+  writeJsonFile(kimiInstalledFile(share), installed);
+  return root;
+}
+
+function kimiDaimon(args, home, env) {
+  let rest = args;
+  let node = env.DAIMON_BUNDLE_NODE_BIN || env.DAIMON_NODE_BIN || '';
+  if (rest[0] === '--node' || rest[0] === '--node-bin') {
+    node = rest[1] ?? '';
+    rest = rest.slice(2);
+  }
+  if (!node) return fail('Daimon bundle requires Node v24.15.0. Pass --node <path> or set DAIMON_BUNDLE_NODE_BIN.', 127);
+  const flag = (name) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : undefined);
+  const [group, sub, source] = rest;
+  const share = flag('share-dir');
+  if (group !== 'kimi-plugin' || sub !== 'register-personal' || !source || !share || !rest.includes('--json')) return fail(`fake kimi-daimon: not a fake for ${rest.join(' ')}`, 64);
+  const refuse = (error) => ({ code: 1, stdout: JSON.stringify({ ok: false, error }, null, 2), stderr: `${now()} ERROR standalone-runtime ${error}` });
+  const manifest = readJson(join(source, 'kimi.plugin.json'), null);
+  if (!manifest) return refuse('manifest 校验未通过：No manifest at kimi.plugin.json or .kimi-plugin[本地路径]。');
+  if (!manifest.version) return refuse('manifest 缺少 version。市场依赖版本号检测更新');
+  const id = manifest.name;
+  const installed = readJson(kimiInstalledFile(share), { version: 1, plugins: [] }).plugins.find((plugin) => plugin.id === id);
+  const had = readJson(kimiMarket(share, id), null);
+  if (installed && !had) return refuse(`插件「${id}」已通过其他来源安装。为避免覆盖，请先卸载已有同名插件后重试。`);
+  const path = realOf(source);
+  const itf = manifest.interface ?? {};
+  const at = now();
+  writeJsonFile(kimiMarket(share, id), {
+    schemaVersion: 1,
+    id,
+    market: 'personal',
+    sourcePath: path,
+    approvedWorkspaceRoot: path,
+    displayName: itf.displayName ?? id,
+    pluginVersion: manifest.version,
+    description: manifest.description ?? '',
+    developerName: itf.developerName ?? '',
+    defaultLocale: itf.defaultLocale ?? 'en-US',
+    skillNames: [id],
+    mcpServerNames: Object.keys(manifest.mcpServers ?? {}),
+    agentNames: [],
+    hookEvents: [...new Set((manifest.hooks ?? []).map((hook) => hook.event))].sort(),
+    commandNames: [],
+    sessionStartSkill: null,
+    hasSystemPrompt: false,
+    registeredBy: 'cli',
+    registeredAt: had?.registeredAt ?? at,
+    updatedAt: at,
+  });
+  const runs = installed ? versionOf(installed.root, 'kimi.plugin.json') : null;
+  const status = !installed ? 'not_installed' : runs === manifest.version ? 'installed' : 'updatable';
+  const actions = status === 'not_installed' ? ['installPlugin', 'purgePlugin'] : status === 'updatable' ? ['updatePlugin', 'uninstallPlugin'] : ['uninstallPlugin'];
+  return ok(JSON.stringify({ ok: true, link: `kimi-work://plugin?id=${id}`, id, market: 'personal', displayName: itf.displayName ?? id, sourceVersion: manifest.version, status, health: 'ok', actions }, null, 2));
+}
+
+const APPS = { claude, codex, copilot, grok, workbuddy, hermes, node, pi, omp, devin, orca, dsh, 'dsh-cli': dshCli, dbx, npx, ps, 'kimi-daimon': kimiDaimon };
 
 /** Runs app `app`'s fake command line with `args` against the home folder `home`. */
 export function fakeAgentApp({ app, args, home, env = {} }) {

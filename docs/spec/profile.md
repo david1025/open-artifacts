@@ -241,6 +241,7 @@ What the person can choose for each in Settings → Models:
 | `copilot` | GitHub Copilot |
 | `antigravity` | Antigravity |
 | `grok` | Grok Build (Claude Code's format; `PostToolUse` carries the messages, `SessionStart` and the Stop sent as a session closes only register) |
+| `kimi` | Kimi Work (Claude Code's event names and context answer; `Stop` answers `hookSpecificOutput.permissionDecision: "deny"` with the messages as `permissionDecisionReason`, and a `Stop` whose input says `stop_hook_active: true` only registers, since Kimi Work ignores what it answers) |
 
 Or a mapping: `{ events: { <their event>: "SessionStart" | "UserPromptSubmit" | "Stop" }, answer: { <their event>: {
 field, wrap? } }, session?: [<input field names>], workspace?: [<input field names>] }`.
@@ -282,13 +283,14 @@ mapping, `sessionWorkspace` a known name. A bad field is refused with a sentence
 | `dsh` | L3 | harness-api | live, inbox | — | — | — |
 | `grok` | L2 | mcp | inbox (`wakesIdle: false`) | `grok` | — | `GROK_SESSION_ID` |
 | `hermes` | L3 | harness-api | live, inbox | — | — | `HERMES_SESSION_KEY` |
+| `kimi` | L2 | mcp | inbox (`wakesIdle: false`) | `kimi` | — | `KIMI_CODE_SESSION_ID` |
 | `omp` | L3 | harness-api | live, inbox | — | — | `OMP_BASH_SESSION` |
 | `orca` | L1 | mcp | live, inbox | — | — | — (`--session-env ORCA_PANE_KEY`) |
 | `pi` | L3 | harness-api | live, inbox | — | — | `PI_SESSION_ID` |
 | `workbuddy` | L2 | mcp | inbox (`wakesIdle: false`) | `claude-code` | — | `CODEBUDDY_SESSION_ID` |
 | `zcode` | L2 | mcp | inbox (`wakesIdle: false`) | `claude-code` | — | — |
 
-Every shipped profile but `chatgpt`, `dsh` and `workbuddy` says `"open": "browser"`. Every shipped profile but `pi`, `omp` and `hermes` says
+Every shipped profile but `chatgpt`, `dsh`, `kimi` and `workbuddy` says `"open": "browser"`. Every shipped profile but `pi`, `omp` and `hermes` says
 `"policy": { "artifacts": "workspace" }`.
 
 `doubao` (Doubao Work, whose personal plugins carry only skills) has `entry: "cli"`: its agent runs the skill's
@@ -299,6 +301,12 @@ artifact belongs to the task that made it and its comments go back to that task.
 so no command of theirs carries it. Nothing can start a turn there, so its `rules` have the agent say, whenever it gives
 a `view_url`, that the person comes back to the task and says 「看评论」 after sending from the page, and start no
 background `wait`.
+
+`kimi` (Kimi Work) has no `open`: `Artifact {action: "open"}` gives Kimi Work's agent the page's link, which it can
+open in Kimi Work's built-in browser. Its `sessionEnv`, `KIMI_CODE_SESSION_ID`, is set in the agent's own shell
+commands. Kimi Work gives MCP servers no session variable, so the session reaches the daemon through the hooks
+(`session_id`, with the chat's folder as `cwd`), and the bridge's calls go to the Kimi Work session registered most
+recently ([the Kimi Work plugin](../../plugins/kimi/README.md#send-to-agent)).
 
 `orca` (the MCP server added in Orca's settings for agents that have no Open Artifacts plugin of their own; see the [Orca plugin](../../plugins/orca/README.md)) has no
 `sessionEnv`: Orca sets `ORCA_PANE_KEY` in every terminal, the person's own commands included, so as a `sessionEnv` it would mark them as

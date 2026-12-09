@@ -88,7 +88,7 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const COMMAND_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const TOOL_ALIAS = /^[A-Za-z0-9_.-]{1,64}$/;
 const HOOK_EVENTS = new Set(['SessionStart', 'UserPromptSubmit', 'Stop']);
-const HOOK_DIALECTS = new Set(['claude-code', 'cursor', 'copilot', 'antigravity', 'grok']);
+const HOOK_DIALECTS = new Set(['claude-code', 'cursor', 'copilot', 'antigravity', 'grok', 'kimi']);
 const ACTION_KINDS = new Set<ActionKind>(['read', 'write', 'ui', 'remove', 'person']);
 /** Fields an adapter may never set. */
 const NEVER_FROM_ADAPTER = new Set(['nudge', 'start', 'generate', 'mcp', 'skillsDir', 'sessionWorkspace', 'source', 'name']);

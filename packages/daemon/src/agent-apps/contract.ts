@@ -225,6 +225,9 @@ export const AGENT_CODES = {
   'detection-recorded': 'Shown as Open Artifacts installed it: whether {title} still has the plugin cannot be read from its files.',
   'detection-other-system': 'Where {title} keeps its files on this system is not known, so it is not looked for here: check in the app whether it has the plugin.',
   'doubao-upload-pending': 'Version {version} was uploaded to Doubao Work: Doubao Work loads it when the next task starts.',
+  'kimi-install-pending': 'Version {version} is in Kimi Work’s Personal plugins but not installed yet: in Kimi Work, open Plugins, the Personal tab, and install Open Artifacts.',
+  'kimi-update-pending': 'Version {version} is in Kimi Work’s Personal plugins, and Kimi Work still runs {installed}: in Kimi Work, open Plugins, the Personal tab, and click Update on Open Artifacts.',
+  'kimi-installed-elsewhere': 'Kimi Work has Open Artifacts installed from {path}, not from its Personal plugins: uninstall it in Kimi Work (Plugins, the Installed tab) before Open Artifacts can register its own.',
   // ---- next steps
   'claude-reload': 'In Claude Code, run /reload-plugins or start a new session.',
   'codex-restart': 'Restart Codex.',
@@ -239,6 +242,8 @@ export const AGENT_CODES = {
   'devin-new-session': 'Start a new Devin session.',
   'workbuddy-new-task': 'Start a new task in WorkBuddy to load the plugin.',
   'doubao-new-task': 'Start a new 本地电脑 (Local computer) task in Doubao Work: it loads the plugin when a task starts.',
+  'kimi-install-in-app': 'In Kimi Work, open Plugins, the Personal tab, and install Open Artifacts (+): chats use it without a restart.',
+  'kimi-update-in-app': 'In Kimi Work, open Plugins, the Personal tab, and click Update on Open Artifacts.',
   'pi-reload': 'In Pi, run /reload or start a new session.',
   'omp-new-session': 'Start a new OMP session.',
   'dsh-restart': 'If DeepSeek Harness is open, quit it and open it again.',
@@ -283,6 +288,9 @@ export const AGENT_CODES = {
   'guide-doubao-runtime': 'The first use downloads the Open Artifacts runtime (about 26 MB), unless this computer has one already (Open Artifacts Desktop or another plugin brought it).',
   'guide-doubao-comments': 'Comments sent from a page are read when you say 「看评论」 (read the comments) in that task: Open Artifacts cannot wake Doubao Work for them.',
   'guide-doubao-remove': 'To remove it: in 插件 · 技能 (Plugins · Skills), the 插件 tab, open 管理 (Manage) and remove Open Artifacts.',
+  'guide-kimi-register': 'Register the folder {path} in Kimi Work’s Personal plugins with the command line inside Kimi Work, in a terminal:',
+  'guide-kimi-install': 'In Kimi Work, open Plugins, the Personal tab, and install Open Artifacts (+); when a newer version is registered, click Update there. While a chat runs, Kimi Work defers it: try again when the chat finishes.',
+  'guide-kimi-remove': 'To remove it: in Kimi Work’s Plugins, the Personal tab, uninstall Open Artifacts, then Delete it to take it off the list (its folder stays).',
   // ---- step labels
   'step-assemble': 'Assemble the plugin folder.',
   'step-zip': 'Zip the plugin.',
@@ -321,6 +329,7 @@ export const AGENT_CODES = {
   'step-dbx-files': 'Put the plugin this Open Artifacts carries in place.',
   'step-dbx-upload': 'Upload the plugin to Doubao.',
   'step-dbx-status': 'Check the upload with Doubao’s command line.',
+  'step-kimi-register': 'Register the plugin folder in Kimi Work’s Personal plugins.',
   // ---- errors
   unknown_app: 'No app is called {app}.',
   not_available: '{action} is not offered for {title} now ({state}).',
@@ -342,6 +351,8 @@ export const AGENT_CODES = {
   needs_approval: '{title} asks you to approve what the plugin may do ({access}): run again with --approve {fingerprint}.',
   doubao_sign_in: 'Sign in to the Doubao open platform: open {url}, check that it shows {code} and approve, then run this again within 10 minutes.',
   doubao_refused: 'Doubao did not take the plugin: {detail}',
+  kimi_refused: 'Kimi Work did not register the plugin: {detail}',
+  kimi_installed_elsewhere: 'Kimi Work has Open Artifacts installed from {path}: uninstall it in Kimi Work (Plugins, the Installed tab), then run again.',
 } as const;
 
 /** A code the engine says. */
