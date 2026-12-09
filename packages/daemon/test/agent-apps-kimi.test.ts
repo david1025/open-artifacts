@@ -74,8 +74,16 @@ const managedAt = (w: World, version: string): void => writeJsonAt(join(w.market
 // ---- where it is
 
 test('kimi: its command line is only the one inside Kimi.app (or the one OPEN_ARTIFACTS_KIMI_BIN names), on macOS', async () => {
-  // A `kimi` on PATH is Kimi Code's own command line, and nothing is called kimi-daimon there.
-  const none = world({ programs: ['kimi', 'kimi-daimon'] });
+  // Give the simulated Mac a POSIX PATH even when the test runs on Windows.
+  const bin = '/test-bin';
+  const file = posix.join(bin, 'kimi-daimon');
+  const none = world({
+    overrides: {
+      platform: 'darwin',
+      env: { PATH: bin },
+      exists: (path) => path === file || path === posix.join(bin, 'kimi') || existsSync(path),
+    },
+  });
   const missing = await statusOf(none.ctx);
   assert.equal(missing.app.found, false);
   assert.equal(missing.app.cli, null);
@@ -94,9 +102,8 @@ test('kimi: its command line is only the one inside Kimi.app (or the one OPEN_AR
   assert.deepEqual(w.calls, [], 'the list runs nothing of Kimi’s');
 
   // Named by its variable.
-  const named = world();
-  const file = named.install('kimi-daimon');
-  assert.equal((await statusOf({ ...onMac(named, { cli: false }), env: { ...named.ctx.env, OPEN_ARTIFACTS_KIMI_BIN: file } })).app.cli, file);
+  const named = { ...onMac(none, { cli: false }), env: { ...none.ctx.env, OPEN_ARTIFACTS_KIMI_BIN: file } };
+  assert.equal((await statusOf(named)).app.cli, file);
 
   // The .app without its command line, and the app's folder alone: found, nothing to run.
   const bare = world();
@@ -117,12 +124,11 @@ test('kimi: its command line is only the one inside Kimi.app (or the one OPEN_AR
     assert.equal(there.app.found, false, platform);
     assert.deepEqual(codes(there), ['detection-other-system'], platform);
   }
-  const linux = world();
-  const elsewhere = { ...linux.ctx, platform: 'linux' as const, env: { ...linux.ctx.env, OPEN_ARTIFACTS_KIMI_BIN: linux.install('kimi-daimon') } };
+  const elsewhere = { ...named, platform: 'linux' as const };
   const notThere = await runAgentAction(elsewhere, 'kimi', 'install');
   assert.equal(notThere.error?.code, 'not_available');
-  assert.deepEqual(linux.calls, []);
-  assert.equal(existsSync(join(linux.market, 'kimi')), false);
+  assert.deepEqual(none.calls, []);
+  assert.equal(existsSync(join(none.market, 'kimi')), false);
 });
 
 test('kimi: its share folder is $KIMI_SHARE_DIR, else the one daimon-storage.json names, else daimon-share', async () => {
