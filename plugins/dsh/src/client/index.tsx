@@ -132,7 +132,7 @@ function joinPage(ctx: ClientContext, t: Translate, words: DshTranslate): void {
     return (
       <EnvProvider env={env}>
         <StoreProvider store={store}>
-          <ArtifactsPage motionOnly canCreate={host.canCreate()} theme={theme} platform={platform} assetsPanel={{ label: words('assets.title'), content: <AssetCenter t={props.t ? dshTranslator(props.t) : words} onCreate={host.canCreate() ? (id) => service<UiWorkspace>(ctx, 'uiWorkspace')?.startSession?.(undefined, { prompt: '/open-motion motion ' + words('assets.prompt', { id }), whenDraftExists: 'append' }) : undefined} /> }} />
+          <ArtifactsPage motionOnly cardActions={host.canCreate() ? [{id:'resume-motion',label:words('project.resume'),run: a => service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt:'/open-motion motion '+words('project.resumePrompt',{url:'open-artifacts://artifact/'+a.id}),whenDraftExists:'append'})},{id:'brief-motion',label:words('project.brief'),run:a=>service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt:'/open-motion motion '+words('project.briefPrompt',{url:'open-artifacts://artifact/'+a.id}),whenDraftExists:'append'})}] : []} canCreate={host.canCreate()} theme={theme} platform={platform} assetsPanel={{ label: words('assets.title'), content: <AssetCenter t={props.t ? dshTranslator(props.t) : words} onCreate={host.canCreate() ? (id) => service<UiWorkspace>(ctx, 'uiWorkspace')?.startSession?.(undefined, { prompt: '/open-motion motion ' + words('assets.prompt', { id }), whenDraftExists: 'append' }) : undefined} /> }} />
         </StoreProvider>
       </EnvProvider>
     );

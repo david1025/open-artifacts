@@ -1,3 +1,4 @@
+import { STUDIO_BRIEF_PATH, briefProblem } from './studio-brief.ts';
 import { clipCharacters, formatKib, isFiniteNumber, isPlainObject, storeBytes } from './json.ts';
 import {
   FILM_SCHEMA_VERSION,
@@ -158,6 +159,7 @@ export function documentProblem(segments: readonly string[], data: Record<string
   const bytes = storeBytes(data);
   if (bytes > MAX_DOC_BYTES)
     return `${path} would be ${formatKib(bytes)}; the store refuses a document over 200 KiB. Split a module as name~1 … name~n (joined in order on read).`;
+  if (path === STUDIO_BRIEF_PATH) return briefProblem(data);
   if (segments.length !== 2) return null;
   const [collection, id] = segments as [string, string];
   switch (collection) {

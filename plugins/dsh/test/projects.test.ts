@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { test } from 'node:test';
+import { emptyBrief, briefProblem, STUDIO_BRIEF_PATH } from '@openartifactsai/motion-core/studio-brief';
+import { projectAction } from '../src/server/projects.ts';
+import { DbHost } from '../../../packages/type-server/src/db-host.ts';
+import { TYPES } from '../../../packages/type-server/src/types.ts';
+
+const url='open-artifacts://artifact/a1';
+type Reply={revision:string;brief:ReturnType<typeof emptyBrief>;saved?:boolean};
+test('project context survives reopening the real Motion document store, supports partial edits, and rejects stale writes', async t=>{
+  const root=mkdtempSync(join(tmpdir(),'open-motion-brief-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const open=()=>new DbHost({root,viewerName:'Ada',emit:()=>undefined,writesProblem:TYPES.motion.writesProblem!});
+  let db=open();
+  const call=async(tool:string,args:Record<string,unknown>):Promise<unknown>=>{
+    assert.equal(args.url,url);
+    if(tool==='Artifact') return {type:'motion'};
+    assert.equal(tool,'ArtifactData');
+    assert.equal(args.path,STUDIO_BRIEF_PATH);
+    if(args.action==='get') return db.runReserved('open-artifacts.db.read',{path:args.path});
+    assert.equal(args.action,'set');
+    return db.runReserved('open-artifacts.db.write',{writes:[{op:'set',path:args.path,data:args.data,if_match:args.if_match}],require_if_match:true});
+  };
+  const read=()=>projectAction({action:'read',project:url},call) as Promise<Reply>;
+  const save=(revision:string,fields:Record<string,unknown>)=>projectAction({action:'save',project:url,revision,...fields},call) as Promise<Reply>;
+  assert.equal((await read()).revision,'new');
+  const saved=await save('new',{goal:'30秒产品宣传片',visualStyle:'黑金风格',constraints:'保留原始产品截图'});
+  assert.equal(saved.saved,true);
+  assert.match(saved.revision,/^[a-f0-9]{64}$/);
+  db=open();
+  assert.deepEqual((await read()).brief,saved.brief);
+  const edited=await save(saved.revision,{nextSteps:'完善开场'});
+  assert.equal(edited.brief.goal,'30秒产品宣传片');
+  assert.equal(edited.brief.nextSteps,'完善开场');
+  await assert.rejects(save(saved.revision,{goal:'stale'}),/changed/i);
+  assert.equal((await read()).revision,edited.revision);
+  await assert.rejects(save(edited.revision,{goal:'x'.repeat(4001)}),/4000/);
+  assert.equal((await read()).brief.goal,'30秒产品宣传片');
+  assert.equal(briefProblem({...edited.brief,secret:'unexpected'}),'Unexpected project brief field.');
+  assert.ok(TYPES.motion.writesProblem!([{op:'set',path:STUDIO_BRIEF_PATH,data:{v:1}}],()=>undefined));
+  const findings=TYPES.motion.check(new Map([[STUDIO_BRIEF_PATH,JSON.stringify(edited.brief)]]));
+  assert.ok(!findings.some(f=>f.file==='db/studio/brief.json'));
+});
+test('refuses remote, non-Motion and unverified writes',async()=>{
+  await assert.rejects(projectAction({action:'read',project:'https://remote.invalid'},async()=>{throw new Error('unexpected call');}),/local Motion/);
+  await assert.rejects(projectAction({action:'read',project:url},async()=>({type:'docs'})),/accessible local Motion/);
+  await assert.rejects(projectAction({action:'read',project:url},async()=>({type:'motion',cloud:{}})),/accessible local Motion/);
+  await assert.rejects(projectAction({action:'save',project:url,revision:'*',goal:'bad'},async(tool)=>tool==='Artifact'?{type:'motion'}:{exists:false}),/changed/);
+});

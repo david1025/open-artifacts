@@ -25,7 +25,7 @@
     "test:motion-runtime": "node scripts/verify-motion-runtime.mjs",
     "build:dsh": "npm run build:motion",
     "pack:dsh": "node scripts/pack-motion-dsh.mjs",
-    "test:dsh-identity": "node --import ./scripts/test-env.mjs --test plugins/dsh/test/skill.test.ts plugins/dsh/test/client.test.ts plugins/dsh/test/assets.test.ts"
+    "test:dsh-identity": "node --import ./scripts/test-env.mjs --test plugins/dsh/test/skill.test.ts plugins/dsh/test/client.test.ts plugins/dsh/test/assets.test.ts plugins/dsh/test/projects.test.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

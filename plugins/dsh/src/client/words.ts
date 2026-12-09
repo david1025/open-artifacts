@@ -7,6 +7,10 @@ import { en as pageEn, fill, zh as pageZh } from '@openartifactsai/library-page/
 
 /** Chinese. The keys of the plugin's own words. */
 export const dshZh = {
+  'project.resume': '继续创作（新会话）',
+  'project.brief': '查看 / 修改创作简报',
+  'project.resumePrompt': '继续现有视频工程 {url}。先用 MotionProject read 读取项目简报，再读取实际影片状态。不要新建工程。我的修改需求：',
+  'project.briefPrompt': '读取现有视频工程 {url} 的 MotionProject 简报，展示目标、受众、视觉风格、约束、已确认决策及下一步。简报不存在就说明，不要擅自创建或修改视频；我确认后再保存简报。',
   'assets.title': "素材中心",
   'assets.subtitle': "上传过的素材可以在不同视频中重复使用。",
   'assets.upload': "上传素材",
@@ -67,6 +71,10 @@ export const isDshKey = (key: string): key is DshKey => Object.prototype.hasOwnP
 
 /** English. */
 export const dshEn: Record<DshKey, string> = {
+  'project.resume': 'Continue in new session',
+  'project.brief': 'Review / edit creative brief',
+  'project.resumePrompt': 'Continue existing film {url}. Read MotionProject and the actual film state first. Do not create another project. My revision: ',
+  'project.briefPrompt': 'Read the MotionProject brief for existing film {url}, show its goal, audience, style, constraints, confirmed decisions and next steps. Report if absent; do not change film or save until I confirm.',
   'assets.title': "Assets",
   'assets.subtitle': "Reuse uploaded media across video projects.",
   'assets.upload': "Upload assets",

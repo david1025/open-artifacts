@@ -1,3 +1,4 @@
+import { STUDIO_BRIEF_PATH } from './studio-brief.ts';
 import { documentProblem } from './documents.ts';
 import { joinModule } from './film/split.ts';
 import { formatKib, formatMib, isPlainObject, parseJsonRecord, storeBytes, type JsonObject } from './json.ts';
@@ -86,7 +87,7 @@ export function checkFilm(files: ReadonlyMap<string, string>, context: FilmCheck
     const segments = path.split('/');
     const collection = segments.slice(0, -1).join('/');
     totals.set(collection, (totals.get(collection) ?? 0) + storeBytes(data));
-    const unread = !READ_COLLECTIONS.includes(collection) && !LOOK_PATHS.includes(path);
+    const unread = !READ_COLLECTIONS.includes(collection) && !LOOK_PATHS.includes(path) && path !== STUDIO_BRIEF_PATH;
     if (unread) report.warn(path, 'is in a collection the player does not read.');
     const problem = documentProblem(segments, data, context.blobExists !== undefined ? { blobExists: context.blobExists } : {});
     if (problem !== null) report.error(path, problem.startsWith(path) ? problem.slice(path.length).replace(/^:\s*/, '') : problem);

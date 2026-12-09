@@ -53,6 +53,7 @@
     "@openartifactsai/harness-kit": "0.26.2",
     "@openartifactsai/library-page": "0.26.2",
     "@openartifactsai/protocol": "0.26.2",
-    "@openartifactsai/ui": "0.26.2"
+    "@openartifactsai/ui": "0.26.2",
+    "@openartifactsai/motion-core": "0.26.2"
   }
 }
