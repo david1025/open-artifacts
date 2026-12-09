@@ -48,12 +48,20 @@
 //      the built one says outdated, update registers it again at the built version (pending until Update is clicked),
 //      and the copy Kimi then runs is the built plugin: kimi.plugin.json and the skill at its root, no `skills/`. No
 //      uninstall is offered; inside a Kimi Work chat (KIMI_CODE_SESSION_ID) an install is refused.
+//  (m) MiniMax Code (copy), found by a fake `MiniMax Code.app` (macOS) or its data folder `~/.minimax`: install from an
+//      older runtime copies the light plugin into ~/.minimax/plugins/open-artifacts, the list from the built one says
+//      outdated, update puts the built plugin there (the skill's `vendor/agent-plugins/minimax`, which is
+//      `dist/plugins/minimax`, byte for byte, plus the install mark, with no MiniMax problem), and uninstall removes it; the folders built and set aside go in ~/.minimax, never in
+//      plugins/ (MiniMax Code loads every folder there), and none is left. A data folder named by MINIMAX_DATA_DIR is
+//      used instead.
 //
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { doubaoZipBytes, doubaoZipProblems } from '../packages/daemon/src/doubao-package.ts';
+import { miniMaxPluginProblems } from '../packages/daemon/src/minimax-package.ts';
 import { unpackEntrySync, zipEntries } from '../packages/server-sdk/src/zip.ts';
 import { run } from './lib/cli.mjs';
 import { approveDbxSignIn, clickKimiInstall, readDbxState } from './lib/fake-agent-apps.mjs';
@@ -66,7 +74,7 @@ const FAKE = path.join(repoRoot, 'e2e', 'lib', 'fake-agent-bin.mjs');
 const skip =
   process.platform === 'win32'
     ? 'the fake command lines are shell scripts'
-    : !fs.existsSync(CLI) || !fs.existsSync(path.join(SKILL, 'vendor', 'agent-plugins', 'claude-code'))
+    : !fs.existsSync(CLI) || !['claude-code', 'minimax'].every(name => fs.existsSync(path.join(SKILL, 'vendor', 'agent-plugins', name)))
       ? 'not built (npm run build, node scripts/build-skill.mjs)'
       : false;
 
@@ -76,6 +84,13 @@ const writeJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(value, null, 2));
 };
+/** Every file under `dir` (relative, `/`-separated) with its bytes' sha256, sorted. */
+const treeOf = dir =>
+  fs
+    .readdirSync(dir, { recursive: true })
+    .filter(file => fs.lstatSync(path.join(dir, file)).isFile())
+    .map(file => `${file.split(path.sep).join('/')} ${createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex')}`)
+    .sort();
 
 describe('open-artifacts agents', { skip }, () => {
   let root;
@@ -115,7 +130,7 @@ describe('open-artifacts agents', { skip }, () => {
     fs.cpSync(path.join(SKILL, 'vendor', 'agent-plugins'), path.join(oldRuntime, 'vendor', 'agent-plugins'), { recursive: true });
     fs.writeFileSync(path.join(oldRuntime, 'vendor', 'runtime.json'), JSON.stringify({ version: '0.24.0' }));
     fs.copyFileSync(path.join(SKILL, 'SKILL.md'), path.join(oldRuntime, 'SKILL.md'));
-    for (const [wrapper, manifest] of [['claude-code', '.claude-plugin/plugin.json'], ['codex', 'plugin.json'], ['copilot', 'plugin.json'], ['grok', '.grok-plugin/plugin.json'], ['workbuddy', '.codebuddy-plugin/plugin.json'], ['kimi', 'kimi.plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['antigravity', 'plugin.json']]) {
+    for (const [wrapper, manifest] of [['claude-code', '.claude-plugin/plugin.json'], ['codex', 'plugin.json'], ['copilot', 'plugin.json'], ['grok', '.grok-plugin/plugin.json'], ['workbuddy', '.codebuddy-plugin/plugin.json'], ['kimi', 'kimi.plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['antigravity', 'plugin.json'], ['minimax', '.minimax-plugin/plugin.json']]) {
       const file = path.join(oldRuntime, 'vendor', 'agent-plugins', wrapper, manifest);
       fs.writeFileSync(file, JSON.stringify({ ...readJson(file), version: '0.24.0' }, null, 2));
     }
@@ -143,7 +158,7 @@ describe('open-artifacts agents', { skip }, () => {
     assert.equal(result.code, 0, result.stderr);
     const report = result.json;
     assert.equal(report.version, version);
-    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao', 'kimi']);
+    assert.deepEqual(report.apps.map(a => a.id), ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao', 'kimi', 'minimax']);
     for (const id of ['claude-code', 'codex', 'copilot', 'grok']) {
       const app = appOf(report, id);
       assert.equal(app.app.by, 'cli', id);
@@ -151,6 +166,7 @@ describe('open-artifacts agents', { skip }, () => {
       assert.deepEqual(app.actions, ['install'], id);
     }
     assert.equal(appOf(report, 'cursor').app.found, false);
+    assert.equal(appOf(report, 'minimax').app.found, false);
     assert.equal(report.node.ok, true);
     assert.deepEqual(calls(), [], 'no app command line runs for the list');
     assert.equal(fs.existsSync(oaHome), false, 'the Open Artifacts home is not made');
@@ -868,5 +884,76 @@ describe('open-artifacts agents', { skip }, () => {
     const inKimi = await agents(['install', 'claude-code'], { ...withApp, KIMI_CODE_SESSION_ID: 'kimi-1' });
     assert.equal(inKimi.code, 1);
     assert.match(inKimi.stderr, /runs inside an agent session \(kimi: KIMI_CODE_SESSION_ID is set\)/);
+  });
+
+  it('(m) MiniMax Code (copy): the light plugin in its plugins folder, built and set aside outside it', T, async () => {
+    // The fake laid out as the real one: MiniMax Code.app (looked for on macOS), and its data folder ~/.minimax.
+    const apps = path.join(root, 'Applications-minimax');
+    fs.mkdirSync(path.join(apps, 'MiniMax Code.app', 'Contents'), { recursive: true });
+    const withApp = { OPEN_ARTIFACTS_AGENTS_APP_DIRS: apps };
+    const old = { ...withApp, OPEN_ARTIFACTS_AGENTS_RUNTIME: oldRuntime };
+    const data = path.join(home, '.minimax');
+    const plugins = path.join(data, 'plugins');
+    const folder = path.join(plugins, 'open-artifacts');
+    const carried = path.join(SKILL, 'vendor', 'agent-plugins', 'minimax');
+    const built = path.join(repoRoot, 'dist', 'plugins', 'minimax');
+    /** The folders an install builds and sets aside, left in the data folder or in plugins/. */
+    const staged = () => [data, plugins].flatMap(dir => (fs.existsSync(dir) ? fs.readdirSync(dir) : [])).filter(name => name.startsWith('.open-artifacts.'));
+    const mac = process.platform === 'darwin';
+    if (!mac) fs.mkdirSync(data, { recursive: true });
+
+    const listed = appOf((await agents(['list', '--json'], withApp)).json, 'minimax');
+    assert.deepEqual([listed.title, listed.method, listed.app.by, listed.plugin.state, listed.actions], ['MiniMax Code', 'copy', mac ? 'bundle' : 'config', 'absent', ['install']]);
+    assert.equal(fs.existsSync(data), !mac, 'the list makes nothing');
+
+    // Install from an older runtime: its plugin, whole (the light skill with it), and the install mark.
+    clearCalls();
+    const installed = await agents(['install', 'minimax', '--json'], old);
+    assert.equal(installed.code, 0, installed.stdout + installed.stderr);
+    assert.deepEqual(installed.json.steps.map(step => step.label), ['step-swap']);
+    assert.deepEqual(installed.json.next, [{ code: 'minimax-new-session' }]);
+    const plugin = installed.json.app.plugin;
+    assert.deepEqual([plugin.state, plugin.version, plugin.path, plugin.source], ['current', '0.24.0', folder, 'managed']);
+    assert.equal(readJson(path.join(folder, '.minimax-plugin', 'plugin.json')).version, '0.24.0');
+    assert.equal(readJson(path.join(folder, '.open-artifacts-install.json')).version, '0.24.0');
+    assert.deepEqual(fs.readdirSync(plugins), ['open-artifacts']);
+    assert.deepEqual(staged(), []);
+    assert.deepEqual(callLines(), [], 'nothing of MiniMax Code’s runs');
+    assert.match((await agents(['list'], withApp)).stdout, /MiniMax Code \[minimax\]/);
+
+    // The built runtime: outdated; update puts the built plugin in its place.
+    const behind = appOf((await agents(['list', '--json'], withApp)).json, 'minimax');
+    assert.deepEqual([behind.plugin.state, behind.actions], ['outdated', ['update', 'uninstall', 'repair']]);
+    const updated = await agents(['update', 'minimax'], withApp);
+    assert.equal(updated.code, 0, updated.stdout + updated.stderr);
+    assert.match(updated.stdout, /Next: Start a new session in MiniMax Code/);
+    const now = appOf((await agents(['list', '--json'], withApp)).json, 'minimax');
+    assert.deepEqual([now.plugin.state, now.plugin.version, now.notes], ['current', version, []]);
+    const mark = treeOf(folder).filter(line => line.startsWith('.open-artifacts-install.json '));
+    assert.deepEqual(treeOf(folder), [...treeOf(carried), ...mark].sort(), 'the plugin the skill carries, byte for byte, and the mark');
+    if (fs.existsSync(built)) assert.deepEqual(treeOf(carried), treeOf(built), 'which is the build’s dist/plugins/minimax');
+    assert.equal(readJson(path.join(folder, '.open-artifacts-install.json')).version, version);
+    assert.deepEqual(miniMaxPluginProblems(folder), [], 'MiniMax Code loads it as it is');
+    assert.equal(fs.existsSync(path.join(folder, 'skills', 'open-artifacts', 'vendor')), false, 'a light plugin: no runtime in it');
+    assert.deepEqual(fs.readdirSync(plugins), ['open-artifacts']);
+    assert.deepEqual(staged(), []);
+
+    const removed = await agents(['uninstall', 'minimax', '--json'], withApp);
+    assert.equal(removed.code, 0, removed.stdout + removed.stderr);
+    assert.equal(removed.json.app.plugin.state, 'absent');
+    assert.deepEqual(removed.json.next, [{ code: 'minimax-new-session' }]);
+    assert.deepEqual(fs.readdirSync(plugins), []);
+    assert.deepEqual(staged(), []);
+    assert.equal(readJson(path.join(market(), 'installs.json')).apps.minimax, undefined);
+
+    // A data folder MINIMAX_DATA_DIR names (as MiniMax Code's own processes have it) is used instead.
+    const moved = path.join(root, 'minimax-data');
+    fs.mkdirSync(moved, { recursive: true });
+    const there = await agents(['install', 'minimax', '--json'], { ...withApp, MINIMAX_DATA_DIR: moved });
+    assert.equal(there.code, 0, there.stdout + there.stderr);
+    assert.equal(there.json.app.plugin.path, path.join(moved, 'plugins', 'open-artifacts'));
+    assert.deepEqual(fs.readdirSync(moved), ['plugins']);
+    assert.deepEqual(fs.readdirSync(plugins), []);
+    assert.equal((await agents(['uninstall', 'minimax', '--json'], { ...withApp, MINIMAX_DATA_DIR: moved })).code, 0);
   });
 });

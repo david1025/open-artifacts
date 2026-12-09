@@ -203,8 +203,10 @@ Open Artifacts runtime this computer runs.`) when the daemon does not list the f
 
 ## A launcher that downloads its runtime
 
-A plugin that cannot carry the runtime (Doubao Work's: its plugins hold only skills, at most 16 MB) carries a launcher
-instead, `scripts/open-artifacts.mjs` in its skill (`plugins/doubao/src/`). On each call it runs the highest runtime
+A plugin that cannot carry the runtime (Doubao Work's: its plugins hold only skills, at most 16 MB; MiniMax Code's: it
+loads no plugin of more than 1024 files or with names beyond plain ASCII) carries a launcher instead,
+`scripts/open-artifacts.mjs` in its skill: `packages/daemon/src/light-launcher.ts` bundled with the plugin's own
+settings (`plugins/doubao/src/`, `plugins/minimax/src/`), which MiniMax Code's MCP server and hooks run too. On each call it runs the highest runtime
 here, registered or shared, whose version is at least the plugin's (its SKILL.md was rendered by that version) and
 whose Harness API versions meet its own, within the pin. When there is none, it downloads exactly the plugin's version,
 never the latest, with the same code as an update (`packages/daemon/src/runtime-download.ts`: the npm configuration,
@@ -217,6 +219,10 @@ installing the plugin, fetched late. It never changes the pin or the policy. It 
 switches updates off, or when the pin keeps out the plugin's version and every newer one; the command then says how to
 install a runtime by hand. `node "<skill>/scripts/open-artifacts.mjs" runtime-path` prints the choice as JSON without
 downloading or starting anything.
+
+A `hook` never downloads: an app gives a hook seconds (MiniMax Code stops one after 10), so with no runtime here the
+launcher exits 0 at once, saying nothing. The session is registered by its next hook, once something else (the MCP
+server's first start, which has 10 minutes in MiniMax Code) has downloaded the runtime.
 
 ## Commands
 

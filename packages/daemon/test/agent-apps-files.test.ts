@@ -9,7 +9,7 @@ import { fakeRuntime, filesUnder, REPO, world, writeJsonAt } from './agent-apps-
 import { tempDir } from './helpers.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -132,6 +132,48 @@ test('replaceFolder: the new folder takes the place; rollback puts the old back;
   assert.deepEqual(filesUnder(target), ['new.txt']);
 });
 
+test('replaceFolder and removeFolder with aside: the new folder is built and the old one set aside there, never beside it', async () => {
+  const w = world();
+  const data = join(w.userHome, '.minimax');
+  const plugins = join(data, 'plugins');
+  const target = join(plugins, 'open-artifacts');
+  touch(join(target, 'old.txt'));
+  const listed = (dir: string): string[] => readdirSync(dir).sort();
+  const during: string[][] = [];
+  const swap = await replaceFolder(
+    w.ctx,
+    target,
+    async (dir) => {
+      touch(join(dir, 'new.txt'));
+      during.push(listed(plugins), listed(data));
+    },
+    { aside: data },
+  );
+  assert.deepEqual(during[0], ['open-artifacts'], 'nothing beside it while it is built');
+  assert.match(during[1]!.join(), /^\.open-artifacts\.next-\w+,plugins$/);
+  assert.deepEqual(listed(plugins), ['open-artifacts']);
+  assert.match(listed(data).join(), /^\.open-artifacts\.old-\w+,plugins$/, 'the old one waits in the data folder');
+  swap.rollback();
+  assert.deepEqual(filesUnder(data), ['plugins/open-artifacts/old.txt']);
+  // A failed build leaves nothing there either.
+  await assert.rejects(replaceFolder(w.ctx, target, async () => Promise.reject(new Error('copy failed')), { aside: data }));
+  assert.deepEqual(filesUnder(data), ['plugins/open-artifacts/old.txt']);
+  (await replaceFolder(w.ctx, target, async (dir) => void touch(join(dir, 'new.txt')), { aside: data })).commit();
+  assert.deepEqual(filesUnder(data), ['plugins/open-artifacts/new.txt']);
+
+  const removed = removeFolder(w.ctx, target, { aside: data });
+  assert.deepEqual(listed(plugins), []);
+  assert.match(listed(data).join(), /^\.open-artifacts\.old-\w+,plugins$/);
+  removed.rollback();
+  assert.deepEqual(filesUnder(data), ['plugins/open-artifacts/new.txt']);
+  removeFolder(w.ctx, target, { aside: data }).commit();
+  assert.deepEqual(listed(data), ['plugins']);
+  // The aside folder is made when it is not there.
+  const elsewhere = join(w.userHome, 'aside', 'here');
+  (await replaceFolder(w.ctx, target, async (dir) => void touch(join(dir, 'x.txt')), { aside: elsewhere })).commit();
+  assert.deepEqual([filesUnder(plugins), listed(elsewhere)], [['open-artifacts/x.txt'], []]);
+});
+
 test('the daemon’s runtime from its command line, a path with spaces included', () => {
   const dir = tempDir('open-artifacts-runtime ');
   const bundle = touch(join(dir, 'my skills', 'open-artifacts', 'vendor', 'open-artifacts.mjs'));
@@ -151,7 +193,7 @@ test('every code has an English sentence; arguments fill it', () => {
   for (const [code, text] of Object.entries(AGENT_CODES)) assert.ok(text.length > 5, code);
   assert.equal(agentText({ code: 'app-not-found', args: { title: 'Cursor' } }), 'Cursor was not found on this computer.');
   const ids = AGENT_DRIVERS.map((driver) => driver.id);
-  assert.deepEqual(ids, ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao', 'kimi']);
+  assert.deepEqual(ids, ['claude-code', 'codex', 'copilot', 'grok', 'workbuddy', 'cursor', 'antigravity', 'hermes', 'devin', 'pi', 'omp', 'dsh', 'orca', 'zcode', 'doubao', 'kimi', 'minimax']);
 });
 
 test('a plugin that carries the skill at its root: assembled beside its own files, its version read there; a clash refused', async () => {
@@ -186,12 +228,12 @@ function digest(dir: string): string[] {
 }
 
 const SKILL = join(REPO, 'skills', 'open-artifacts');
-const built = existsSync(join(SKILL, 'vendor', 'agent-plugins', 'claude-code')) && existsSync(join(REPO, 'dist', 'plugins', 'claude-code'));
+const built = ['claude-code', 'minimax'].every((name) => existsSync(join(SKILL, 'vendor', 'agent-plugins', name)) && existsSync(join(REPO, 'dist', 'plugins', name)));
 
-test('a plugin assembled from the skill is dist/plugins/<name>/, byte for byte', { skip: !built && 'needs npm run build, node scripts/build-skill.mjs and node scripts/build-plugins.mjs' }, async () => {
+test('a plugin assembled from the skill is dist/plugins/<name>/, byte for byte', { skip: !built && 'needs npm run build, node scripts/build-skill.mjs and node scripts/build-plugins.mjs (with MiniMax Code’s plugin)' }, async () => {
   const w = world();
   const ctx: AgentsContext = { ...w.ctx, runtimeDir: SKILL, copyTree: (from, to) => cp(from, to, { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false }) };
-  for (const name of ['claude-code', 'cursor', 'workbuddy', 'kimi']) {
+  for (const name of ['claude-code', 'cursor', 'workbuddy', 'kimi', 'minimax']) {
     const dest = join(w.userHome, 'assembled', name);
     await assemblePlugin(ctx, name, dest, AGENT_DRIVERS.find((driver) => driver.wrapper === name)?.skillAt);
     assert.deepEqual(digest(dest), digest(join(REPO, 'dist', 'plugins', name)), name);
@@ -201,4 +243,6 @@ test('a plugin assembled from the skill is dist/plugins/<name>/, byte for byte',
     assert.ok(existsSync(join(REPO, 'dist', 'plugins', name, 'SKILL.md')), name);
     assert.equal(existsSync(join(REPO, 'dist', 'plugins', name, 'skills')), false, name);
   }
+  // MiniMax Code's is a light plugin: its wrapper is the whole plugin, with no runtime (no vendor/ in its skill).
+  assert.equal(existsSync(join(REPO, 'dist', 'plugins', 'minimax', 'skills', 'open-artifacts', 'vendor')), false);
 });

@@ -81,7 +81,40 @@ export function fakeDoubaoPlugin(dir: string, version: string): void {
   writeFileSync(join(skill, 'scripts', 'open-artifacts.mjs'), '// the launcher\n');
 }
 
-/** A runtime (skill) folder carrying plugin version `version`, with every wrapper (Doubao Work's too) and marketplace file. */
+/**
+ * MiniMax Code's plugin at `version`, whole as the skill build writes it (`vendor/agent-plugins/minimax/`): its native
+ * manifest (`.minimax-plugin/plugin.json`) with the files it names, and a light skill of its own (SKILL.md and the
+ * launcher).
+ */
+export function fakeMiniMaxPlugin(dir: string, version: string): void {
+  writeJsonAt(join(dir, '.minimax-plugin', 'plugin.json'), {
+    schemaVersion: 1,
+    name: 'open-artifacts',
+    displayName: 'Open Artifacts',
+    version,
+    description: 'Slides on this computer.',
+    author: 'Open Artifacts',
+    icon: 'assets/icon.png',
+    category: 'Productivity',
+    exampleQueries: ['Make a deck'],
+    apps: [],
+    mcpServers: ['open-artifacts.mcp.json'],
+    skills: ['skills/open-artifacts/SKILL.md'],
+    hooks: ['hooks/hooks.json'],
+  });
+  const launcher = './skills/open-artifacts/scripts/open-artifacts.mjs';
+  writeJsonAt(join(dir, 'open-artifacts.mcp.json'), { schemaVersion: 1, mcpServers: { 'open-artifacts': { type: 'stdio', command: 'node', args: [launcher, 'mcp', '--harness', 'minimax'], timeout: 600000 } } });
+  writeJsonAt(join(dir, 'hooks', 'hooks.json'), { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `node "\${MINIMAX_PLUGIN_ROOT}/${launcher.slice(2)}" hook SessionStart --harness minimax`, timeout: 10 }] }] } });
+  mkdirSync(join(dir, 'assets'), { recursive: true });
+  writeFileSync(join(dir, 'assets', 'icon.png'), pngHeader(512));
+  writeFileSync(join(dir, 'README.md'), 'minimax\n');
+  const skill = join(dir, 'skills', 'open-artifacts');
+  mkdirSync(join(skill, 'scripts'), { recursive: true });
+  writeFileSync(join(skill, 'SKILL.md'), '---\nname: open-artifacts\ndescription: Make artifacts.\n---\n\nThe light skill.\n');
+  writeFileSync(join(skill, 'scripts', 'open-artifacts.mjs'), '// the launcher\n');
+}
+
+/** A runtime (skill) folder carrying plugin version `version`, with every wrapper (Doubao Work's and MiniMax Code's too) and marketplace file. */
 export function fakeRuntime(dir: string, version: string): string {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'SKILL.md'), '---\nname: open-artifacts\n---\n\nThe skill.\n');
@@ -98,6 +131,7 @@ export function fakeRuntime(dir: string, version: string): string {
     writeFileSync(join(plugins, wrapper, 'README.md'), `${wrapper}\n`);
   }
   fakeDoubaoPlugin(join(plugins, 'doubao'), version);
+  fakeMiniMaxPlugin(join(plugins, 'minimax'), version);
   for (const [file, make] of Object.entries(MARKETPLACES)) writeJsonAt(join(plugins, 'marketplace', file), make(file));
   return dir;
 }

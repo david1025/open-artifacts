@@ -16,8 +16,8 @@
  * (plugins/zcode's extension, which imports @openartifactsai/harness-kit and which ZCode loads as it is; plugins/orca's
  * `src/main.mjs` into `dist/main.mjs`), and the repository's LICENSE and NOTICE.
  *
- * A plugin in `LIGHT_SKILL` (plugins/doubao) is whole as its wrapper: it carries a light skill of its own instead of
- * the skill, so the copy in `vendor/agent-plugins/` is the complete plugin.
+ * A plugin in `LIGHT_SKILL` (plugins/doubao, plugins/minimax) is whole as its wrapper: it carries a light skill of its
+ * own instead of the skill, so the copy in `vendor/agent-plugins/` is the complete plugin.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -41,22 +41,24 @@ export const SKILL_AT = { workbuddy: '.', kimi: '.' };
 /** Where plugin `name` carries the skill, inside the plugin folder (`/`-separated): `skills/open-artifacts`, or `.`. */
 export const skillPathOf = (name) => SKILL_AT[name] ?? 'skills/open-artifacts';
 /** Per plugin, folders and files (inside the plugin folder) left out of the build besides `test/`. */
-export const LEFT_OUT = { orca: ['src'], doubao: ['src', 'README.md', 'README.zh-CN.md'] };
+export const LEFT_OUT = { orca: ['src'], doubao: ['src', 'README.md', 'README.zh-CN.md'], minimax: ['src'] };
 
 /**
- * Plugins that carry a light skill instead of the whole one: apps whose plugins hold only skills, under a size limit
- * the runtime does not fit in (Doubao Work: a 16 MB ZIP). Their `skills/open-artifacts/` holds SKILL.md rendered for
- * `harness` (front matter by the app's rules, `packages/daemon/src/doubao-package.ts`), the skill's `reference/`, and
- * `scripts/open-artifacts.mjs` bundled from the plugin's `launcher`, which runs a runtime of the computer and downloads
- * the plugin's own version the first time. No copy of the whole skill is added.
+ * Plugins that carry a light skill instead of the whole one: apps whose plugins the runtime does not fit in (Doubao
+ * Work: only skills, in a 16 MB ZIP; MiniMax Code: at most 1024 files, all with plain ASCII names). Their
+ * `skills/open-artifacts/` holds SKILL.md, the skill's `reference/`, and `scripts/open-artifacts.mjs` bundled from the
+ * plugin's `launcher` (with `packages/daemon/src/light-launcher.ts`), which runs a runtime of the computer and downloads
+ * the plugin's own version the first time. SKILL.md is rendered for `harness` when the plugin names one (Doubao: front
+ * matter by its rules, `packages/daemon/src/doubao-package.ts`), else the skill's own, as it is (MiniMax, whose MCP
+ * server and hooks run the same launcher). No copy of the whole skill is added.
  */
-export const LIGHT_SKILL = { doubao: { harness: 'doubao', launcher: 'src/launcher.ts' } };
+export const LIGHT_SKILL = { doubao: { harness: 'doubao', launcher: 'src/launcher.ts' }, minimax: { launcher: 'src/launcher.ts' } };
 
 /**
  * The wrappers the skill carries (`vendor/agent-plugins/<name>/`): the plugins a person's computer can install from a
  * local folder. Not Orca or ChatGPT (neither installs a local folder), nor DSH, Pi and OMP (npm packages).
  */
-export const AGENT_PLUGIN_WRAPPERS = ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'zcode', 'devin', 'hermes', 'workbuddy', 'doubao', 'kimi'];
+export const AGENT_PLUGIN_WRAPPERS = ['claude-code', 'codex', 'copilot', 'grok', 'cursor', 'antigravity', 'zcode', 'devin', 'hermes', 'workbuddy', 'doubao', 'kimi', 'minimax'];
 /** The folder of marketplace files inside `vendor/agent-plugins/`. */
 export const AGENT_PLUGINS_MARKETPLACE = 'marketplace';
 
@@ -127,7 +129,8 @@ function renderLightSkill(repo, harness) {
 function writeLightSkill({ repo, name, target: dir }) {
   const { harness, launcher } = LIGHT_SKILL[name];
   mkdirSync(join(dir, 'scripts'), { recursive: true });
-  writeFileSync(join(dir, 'SKILL.md'), renderLightSkill(repo, harness));
+  if (harness) writeFileSync(join(dir, 'SKILL.md'), renderLightSkill(repo, harness));
+  else cpSync(join(repo, 'skills', 'open-artifacts', 'SKILL.md'), join(dir, 'SKILL.md'));
   cpSync(join(repo, 'skills', 'open-artifacts', 'reference'), join(dir, 'reference'), { recursive: true });
   const entry = join(dir, 'scripts', 'open-artifacts.mjs');
   buildSync({

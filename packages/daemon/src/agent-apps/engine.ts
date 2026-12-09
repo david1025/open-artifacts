@@ -621,23 +621,30 @@ async function runCopy(ctx: AgentsContext, before: Inspection, action: AgentActi
   const copy = driver.copy!;
   const target = copy.target(ctx);
   const legacyTarget = copy.legacyTarget(ctx);
+  // Where the new folder is built and the old one set aside: beside it, unless the app would load them there.
+  const aside = copy.aside ? { aside: copy.aside(ctx) } : {};
   const place = async (): Promise<void> => {
     swaps.push(
       await fileStep(
         steps,
         'step-swap',
         () =>
-          replaceFolder(ctx, target, async (dest) => {
-            await assemblePlugin(ctx, driver.wrapper!, dest, driver.skillAt);
-            writeFileSync(join(dest, INSTALL_MARK), `${JSON.stringify({ by: 'open-artifacts agents', version: ctx.version, at: ctx.now().toISOString() }, null, 2)}\n`);
-          }),
+          replaceFolder(
+            ctx,
+            target,
+            async (dest) => {
+              await assemblePlugin(ctx, driver.wrapper!, dest, driver.skillAt);
+              writeFileSync(join(dest, INSTALL_MARK), `${JSON.stringify({ by: 'open-artifacts agents', version: ctx.version, at: ctx.now().toISOString() }, null, 2)}\n`);
+            },
+            aside,
+          ),
         'copy_failed',
       ),
     );
   };
   const removeLegacy = async (): Promise<void> => {
     if (!hasLegacy(detection.legacy)) return;
-    swaps.push(await fileStep(steps, 'step-remove-legacy-folder', () => removeFolder(ctx, legacyTarget)));
+    swaps.push(await fileStep(steps, 'step-remove-legacy-folder', () => removeFolder(ctx, legacyTarget, aside)));
   };
   switch (action) {
     case 'install':
@@ -648,7 +655,7 @@ async function runCopy(ctx: AgentsContext, before: Inspection, action: AgentActi
       await place();
       return removeLegacy().catch(() => undefined);
     case 'uninstall':
-      swaps.push(await fileStep(steps, 'step-remove-folder', () => removeFolder(ctx, target)));
+      swaps.push(await fileStep(steps, 'step-remove-folder', () => removeFolder(ctx, target, aside)));
       return;
     case 'remove-legacy':
       return removeLegacy();

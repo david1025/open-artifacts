@@ -17,6 +17,7 @@ every type, with each type's own editor and comments inside. `/open-artifacts sl
 | [`devin/`](devin/README.md) | Devin (the `devin` CLI, Devin Desktop's local agent) | MCP tools, skill, hooks | at session start, with the person's next message, at the end of a turn (the turn goes on) |
 | [`workbuddy/`](workbuddy/README.md) | WorkBuddy (WorkBuddy AI desktop app) | MCP tools, skill (at the plugin's root), hooks | with the person's next message, at the start of a turn, and at the end of a turn (the turn goes on); an idle task gets them on its next turn |
 | [`kimi/`](kimi/README.md) | Kimi Work (Moonshot AI's desktop app, macOS) | MCP tools, skill (at the plugin's root), hooks | at session start, with the person's next message, and at the end of a turn (the turn goes on, once per turn); an idle chat gets them on its next turn |
+| [`minimax/`](minimax/README.md) | MiniMax Code (MiniMax's desktop agent app) | MCP tools, skill, hooks, through a launcher that runs the computer's runtime (downloading it the first time) | at session start, with the person's next message, and at the end of a turn (the turn goes on); an idle session gets them on its next turn |
 | [`doubao/`](doubao/README.md) | Doubao Work (豆包工作), in its local-computer tasks | skill, the command line (a launcher that downloads the runtime the first time) | when the person tells the agent to check them (「看评论」), or in the result of its next call: no hooks, and Doubao Work cannot be woken |
 | [`orca/`](orca/README.md) | Orca (the agents in its terminals, on the computer its desktop runs on; a paired Orca server uses the Open Artifacts installed there, see [Remote Orca servers](orca/README.md#remote-orca-servers-ssh-and-wsl)) | pages as tabs in Orca's browser, a sidebar panel, a status bar item; for agents with no plugin of their own, an MCP server you add in Orca's settings | through each agent's own plugin; when the agent is done (idle), the plugin also types one fixed line into its terminal so the turn starts (a worker on `harness-kit` that answers `held`) |
 | [`dsh/`](dsh/README.md) | DeepSeek Harness | native tools, the Open Artifacts sidebar page, comment cards, `/open-artifacts`, a new session started from an artifact's page with the model and reasoning effort you pick | right away: a new turn when the session idles, added to the running turn otherwise (a full adapter, L3) |
@@ -82,7 +83,7 @@ person picks that app in the consent dialog. The daemon reaches each app by the 
 | Claude Code, GitHub Copilot CLI | its command line (`generate` in the shipped profile, run with no tools) | listed only when `claude` / `copilot` is found on this computer |
 | Codex, Cursor | its command line (`generate`, run read-only) | listed only when `codex` / `cursor-agent` is found; the dialog says the command line can still read files while it writes |
 | any MCP client that declares `sampling` | MCP sampling (`sampling/createMessage`) | the answer arrives in one piece; through `open-artifacts mcp` or HTTP MCP |
-| Antigravity, ZCode, Devin, Grok Build, WorkBuddy, Kimi Work, ChatGPT | MCP sampling only, if their MCP client declares it | no adapter that declares `caps.sample` and no `generate` in their profiles |
+| Antigravity, ZCode, Devin, Grok Build, WorkBuddy, Kimi Work, MiniMax Code, ChatGPT | MCP sampling only, if their MCP client declares it | no adapter that declares `caps.sample` and no `generate` in their profiles |
 | Doubao Work | none | its agent runs the command line: no MCP client, no adapter and no `generate` in its profile |
 
 How far each row was checked: the adapters' rows (Pi, OMP, DeepSeek Harness, Hermes Agent) are what their code and
@@ -135,7 +136,7 @@ someone who already has Open Artifacts Desktop or the command line. The plugin i
   release updates the repository, and the plugin updates through the app's own plugin update.
 - **From the ZIP** (`open-artifacts-plugins.zip` on GitHub Releases), the offline fallback: each guide has the steps.
 
-Doubao Work and Kimi Work are the exceptions: their plugins have no repository. `open-artifacts agents install doubao`
+Doubao Work, Kimi Work and MiniMax Code are the exceptions: their plugins have no repository. `open-artifacts agents install doubao`
 uploads Doubao Work's as a personal plugin with Doubao's developer command line (`dbx`), or a prompt pasted into a
 Doubao task has Doubao's agent run that command; by hand, you upload `open-artifacts-doubao.zip`, which each GitHub
 release has and `open-artifacts agents prepare doubao` writes ([its guide](doubao/README.md#install)).
@@ -143,7 +144,10 @@ release has and `open-artifacts agents prepare doubao` writes ([its guide](douba
 command line inside the app, and you install it there with one click; Kimi Work reads that folder's version each time
 it lists its plugins, so after `agents update kimi` it offers **Update**. By hand, you register the `kimi/` folder of
 `open-artifacts-plugins.zip` with the same command ([its guide](kimi/README.md#install)). A repository would bring no
-updates: Kimi Work does not check a plugin installed from GitHub for them.
+updates: Kimi Work does not check a plugin installed from GitHub for them. `open-artifacts agents install minimax`
+copies the plugin into MiniMax Code's plugins folder, `~/.minimax/plugins/open-artifacts`, and by hand you copy the
+`minimax/` folder of `open-artifacts-plugins.zip` there ([its guide](minimax/README.md#install)); MiniMax Code imports
+a plugin from GitHub as a copy of one commit and never updates it.
 
 Keep to one way per computer. If the plugin was installed from a repository, the ZIP or a checkout and you then use
 **Install** or **Update** in Desktop or `agents install | update`, Open Artifacts says the plugin came from elsewhere
@@ -159,7 +163,8 @@ terminal:
 ```bash
 open-artifacts agents list                  # each app found, its plugin's state and version, and what can be done
 open-artifacts agents install claude-code   # install: also codex, copilot, grok, cursor, antigravity, hermes,
-                                            # devin, pi, omp, dsh, orca, workbuddy, doubao, kimi
+                                            # devin, pi, omp, dsh, orca, workbuddy, doubao, kimi,
+                                            # minimax
 open-artifacts agents update --all          # update every app whose plugin is older than this one
 open-artifacts agents install orca --approve <fingerprint>   # Orca asks once what the plugin may do
 open-artifacts agents guide zcode           # the steps to do it by hand (for ZCode, the only way)
@@ -179,6 +184,7 @@ and you run `update`.
 | Devin | `devin plugins install --local -y <home>/agent-plugins/devin` (Devin reads the folder, so an update replaces it). Signed out, it stops with `sign_in_first`: run `devin auth login` first | A new session |
 | WorkBuddy (macOS) | The app's own command line, `WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy`, run with `CODEBUDDY_FORCE_LITE_WB_BUNDLE=1` and `CODEBUDDY_CONFIG_DIR=~/.workbuddy-ai`: `plugin marketplace add <home>/agent-plugins`, then `plugin install open-artifacts@open-artifacts --scope user`; an update runs `plugin update`. Only the command line inside the app is used: a `codebuddy` on PATH is CodeBuddy Code itself, with its own folder (`~/.codebuddy`). Signed out of WorkBuddy, it stops with `app_signed_out`: open the app and sign in first. On Windows and Linux, the steps by hand (`agents guide workbuddy`) | A new task |
 | Kimi Work (macOS) | The app's own command line, `Kimi.app/Contents/Resources/resources/daimon-bundle/bin/kimi-daimon`, run with `DAIMON_BUNDLE_NODE_BIN` set to the Node.js the app carries (`…/resources/runtime/node`): `kimi-plugin register-personal <home>/agent-plugins/kimi --share-dir <share> --json` registers the folder in Kimi Work's Personal plugins, without installing it. `<share>` is `KIMI_SHARE_DIR`, else the one Kimi Work's `daimon-storage.json` names, else `~/Library/Application Support/kimi-desktop/daimon-share`. `install` and `update` both run it (an update assembles the folder again first); there is no `uninstall`. It needs no sign-in, and Kimi Work need not be running. Only the command line inside the app is used: a `kimi` on PATH is Kimi Code's own (`OPEN_ARTIFACTS_KIMI_BIN` names another `kimi-daimon`). On other systems Kimi Work is not looked for | In Kimi Work, **Plugins**, the **Personal** tab: install **Open Artifacts** (+), or after an update click **Update** (while a chat runs, Kimi Work defers it); chats use it without a restart. To remove it: uninstall it there, then **Delete** |
+| MiniMax Code | The plugin folder is copied into MiniMax Code's plugins folder, `<data>/plugins/open-artifacts`, with `.open-artifacts-install.json`. `<data>` is `MINIMAX_DATA_DIR`, else `MAVIS_DATA_DIR`, else the folder MiniMax Code's settings moved its data to (`localRuntimeDataParentDir` in its desktop settings store, then `<it>/.minimax`), else `~/.minimax`. MiniMax Code loads every folder of `plugins/`, dot folders too, and only one plugin of a name, so the new folder is built, and the old one set aside, in `<data>`, beside `plugins/`. Found by `MiniMax Code.app` on macOS, and by `<data>` on any system. No MiniMax command is run, and MiniMax Code need not be running | A new session: MiniMax Code loads the folder by itself, with no restart. A plugin turned off in MiniMax Code stays off after an update |
 | Pi | `pi install npm:pi-open-artifacts@<this version>` (Pi fetches it from npm; pinned, so Pi's own `pi update` leaves it) | `/reload` or a new session |
 | OMP | `omp plugin install omp-open-artifacts@<this version>` (from npm) | A new session |
 | DeepSeek Harness | `dsh plugin --profile <profile> add dsh-open-artifacts@<this version>` (from npm). The app's own command line first (`DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, macOS, or a `dsh` on PATH linked to it): the `desktop` profile, the app open or not. Else npm's `dsh` on PATH, any system: the `web` profile, `pnpm` needed on PATH, never the `desktop` profile (`dsh_desktop_profile`) | If the app (or `dsh web`) is running, start it again |
@@ -203,7 +209,11 @@ the registration in its Personal plugins, `daimon/plugin-market/personal/open-ar
 version registered), and the install, `daimon/runtime/kimi-code/home/plugins/installed.json` (the copy Kimi Work runs,
 whose `kimi.plugin.json` gives the version). A version registered that Kimi Work has not installed yet is shown with a
 note that says what to click in the app (install it, or **Update**); Open Artifacts installed in Kimi Work with no
-registration came from elsewhere, and a note says to uninstall it in the app first. OMP is found by its configuration folder
+registration came from elsewhere, and a note says to uninstall it in the app first. MiniMax Code's is read from its
+folder, as Cursor's and Antigravity's are (the manifest `.minimax-plugin/plugin.json` and `.open-artifacts-install.json`);
+a note says when another folder of its plugins folder holds Open Artifacts too, which MiniMax Code would not load beside
+it (`minimax-name-taken`: the ZIP's `minimax/` folder copied under its own name, or the Claude Code or Codex plugin copied
+there, whose manifests MiniMax Code reads too), and when ours is a link, which MiniMax Code skips (`minimax-link-skipped`). OMP is found by its configuration folder
 (`~/.omp`) and its plugin package file; that detection, and OMP's install commands, have not been confirmed against a
 real OMP install. Orca is set up only on macOS, through the command line inside its `.app`; DeepSeek Harness through the
 one inside its `.app` (macOS), else npm's `dsh` on PATH (its `web` profile, on any system).
@@ -269,7 +279,7 @@ Things to know:
   Personal plugins): the command stops with `kimi_installed_elsewhere` before Kimi Work's command line runs; uninstall that one in Kimi
   Work (**Plugins**, the **Installed** tab) and run it again. Any other refusal is `kimi_refused`, with what Kimi Work
   said.
-- Each app's own files are changed only through its command line (Doubao Work's plugin only through `dbx`); only Cursor's and Antigravity's plugin folders,
+- Each app's own files are changed only through its command line (Doubao Work's plugin only through `dbx`); only Cursor's, Antigravity's and MiniMax Code's plugin folders,
   Hermes's link in `~/.hermes/plugins` (and the skill its runtime renders in `~/.hermes/skills`), and our own folder
   inside a skills folder are written directly. Open Artifacts never changes another app's permission settings (Hermes's
   `llm.model_override` stays yours to grant). `<home>/agent-plugins/installs.json` records only what this command
@@ -312,7 +322,9 @@ GitHub Releases also includes `open-artifacts-plugins.zip` with the same prebuil
 connector and the local marketplace catalogs, for a computer that cannot reach those repositories; each guide has the
 ZIP steps. Doubao Work's plugin has no repository: `agents install doubao` uploads it, and `open-artifacts-doubao.zip`,
 a release asset of its own, is the file to upload in Doubao Work by hand. Kimi Work's has none either:
-`agents install kimi` registers it, and by hand you register the ZIP's `kimi/` folder. The [quick start](../README.md#1-as-a-plugin-in-your-agent-app-recommended) covers installation from npm for
+`agents install kimi` registers it, and by hand you register the ZIP's `kimi/` folder. Nor has MiniMax Code's:
+`agents install minimax` copies it, and by hand you copy the ZIP's `minimax/` folder to
+`~/.minimax/plugins/open-artifacts`. The [quick start](../README.md#1-as-a-plugin-in-your-agent-app-recommended) covers installation from npm for
 DeepSeek Harness, Pi and OMP.
 
 ### For any other agent: the skill
@@ -428,7 +440,20 @@ most 300 characters; no hooks, no `com.doubao/cli.json`, no MCP server that is n
 same plugin in `vendor/agent-plugins/doubao/`, whole, for `agents prepare doubao`. It goes to no repository: each
 release's Publish to npm run attaches the ZIP to the GitHub release, after npm has the version its launcher downloads.
 
-Every agent plugin but the npm ones, Doubao Work's and Kimi Work's also goes to a repository of its own, whose root is the plugin folder
+`minimax/` (MiniMax Code) is a `LIGHT_SKILL` plugin too, since MiniMax Code loads no plugin of more than 1024 files or
+64 MiB, nor one whose paths use more than ASCII letters, digits, `.`, `_` and `-`. Its skill is
+`skills/open-artifacts/SKILL.md` and `reference/` as they are, with `scripts/open-artifacts.mjs` the launcher bundled
+from `plugins/minimax/src/` and `packages/daemon/src/light-launcher.ts` (the launcher it shares with Doubao Work's);
+beside it are MiniMax's own manifest, `.minimax-plugin/plugin.json`, the MCP file `open-artifacts.mcp.json`,
+`hooks/hooks.json` and `assets/icon.png`. Its `src/` stays out. `build-plugins.mjs` writes `dist/plugins/minimax/` and
+fails when it breaks one of the rules MiniMax Code loads a plugin by (`miniMaxPluginProblems` in
+`packages/daemon/src/minimax-package.ts`: at most 1024 files, 2048 entries, 16 MiB a file and 64 MiB in all, no links;
+portable ASCII paths; the manifest's fields; the MCP file's schema and its `./` arguments inside the plugin; known
+hook events, `type: "command"` and a timeout of 1 to 10 seconds; each skill's `name` and `description`), and
+`build-skill.mjs` checks the copy the skill carries in `vendor/agent-plugins/minimax/`, which `agents install minimax`
+copies whole, the same way. It is in no marketplace file and goes to no repository: it is in `open-artifacts-plugins.zip`.
+
+Every agent plugin but the npm ones, Doubao Work's, Kimi Work's and MiniMax Code's also goes to a repository of its own, whose root is the plugin folder
 (`openartifactsai/open-artifacts-claude-code`, `-codex`, `-copilot`, `-cursor`, `-devin`, `-zcode`, `-hermes`, `-agy` for
 Antigravity, `-grok` and `-workbuddy`): each release's Publish to npm run commits `dist/plugins/<name>` there and tags it, with
 `node scripts/publish-plugin-repo.mjs --all` (the table of repositories is in that script;
@@ -472,6 +497,7 @@ already running keeps what it started with (`open-artifacts daemon stop`, and th
 | Grok Build | `OPEN_ARTIFACTS_REMOTE` in the environment `grok` starts in (the plugin's `.mcp.json` forwards the five variables with `${NAME:-}`, since Grok passes no other environment to MCP servers), or `preset.json`. No install-time setting in the plugin format. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Grok Build 2.0.9 with a probe in the installed `.mcp.json`: `${GROK_PLUGIN_ROOT}` and `${NAME:-}` expand (an unset variable arrives empty, which the daemon treats as unset), and no variable it does not name reaches the server. |
 | WorkBuddy | The plugin's `remote` setting (`userConfig.remote`, as in the Claude Code plugin; reaches the daemon as `OPEN_ARTIFACTS_PLUGIN_REMOTE`, used only when `OPEN_ARTIFACTS_REMOTE` is unset). WorkBuddy showed no place to set it: it is `pluginConfigs["open-artifacts@open-artifacts"].options.remote` in `~/.workbuddy-ai/settings.json`. Or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Where the setting is kept was read from WorkBuddy AI 5.12.3's files; a value set there reaching the daemon was not tried. |
 | Kimi Work | `preset.json`. Kimi Work has no plugin settings, so the plugin has no `remote` setting. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Read from Kimi Work 3.2.31's code; not run. |
+| MiniMax Code | `preset.json`. The plugin has no settings. MiniMax Code starts its MCP server with its own environment but gives the hooks only a short list of variables (no `OPEN_ARTIFACTS_*`), and either may start the daemon first. | `OPEN_ARTIFACTS_PUBLISH: "auto"` in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Read from MiniMax Code 3.1.24's code; not run. |
 | DeepSeek Harness (`dsh/`) | `OPEN_ARTIFACTS_REMOTE` in the environment DeepSeek Harness runs in (the plugin starts the daemon with its whole environment), or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`, or the Share panel. | Read from the plugin's code (`daemonOptions` copies `process.env`). Not run. Its `cordis.patch.yml` config has no server setting: whether DeepSeek Harness shows a plugin's config to the person could not be confirmed. |
 | ChatGPT on the web | The environment of `open-artifacts chatgpt`, or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`. | Read from the code (the command starts the daemon with its own environment). Not run. |
 | Any agent using the skill | The environment the agent runs `open-artifacts` in, or `preset.json`. | `OPEN_ARTIFACTS_PUBLISH=auto` there or in `preset.json`; or `open-artifacts remote auto on`. | Read from the code, as above. Not run. |
@@ -485,7 +511,7 @@ auto off`, `open-artifacts remote default <name>`, or their newer spellings `con
 
 - **Where:** `preset.json` in the Open Artifacts folder, `~/.agents/open-artifacts/preset.json` on macOS and Linux and
   `%USERPROFILE%\.agents\open-artifacts\preset.json` on Windows (or `$OPEN_ARTIFACTS_HOME/preset.json` when that is
-  set; Codex, Cursor and Grok Build do not pass `OPEN_ARTIFACTS_HOME` to the plugin either, so keep the default folder there). It is
+  set; Codex, Cursor and Grok Build do not pass `OPEN_ARTIFACTS_HOME` to the plugin either, nor MiniMax Code to its hooks, so keep the default folder there). It is
   read when the daemon starts. A management tool can drop it before the person first uses an agent app.
 - **Precedence:** what the person set wins (`settings.json`, `remotes.json`, `open-artifacts remote …`, the Share
   panel), then the environment, then `preset.json`, then the defaults. A preset adds its site once: a site the person
@@ -517,7 +543,7 @@ A call that names no folder leaves the choice to the daemon. With nothing set, i
 | Codex | `<workspace>/artifacts/<slug>` | `codex --add-dir ~/OpenArtifacts`, or `sandbox_workspace_write.writable_roots` in `config.toml` |
 | GitHub Copilot CLI | `<workspace>/artifacts/<slug>` | `copilot --add-dir ~/OpenArtifacts` |
 | Cursor | `<workspace>/artifacts/<slug>` | none found for `cursor-agent` short of `--force` |
-| Antigravity, ZCode, Devin, Grok Build, WorkBuddy, Kimi Work, DeepSeek Harness, the `orca` MCP server | `<workspace>/artifacts/<slug>` | not measured |
+| Antigravity, ZCode, Devin, Grok Build, WorkBuddy, Kimi Work, MiniMax Code, DeepSeek Harness, the `orca` MCP server | `<workspace>/artifacts/<slug>` | not measured |
 | Doubao Work | `<task folder>/artifacts/<slug>`, the task folder being `~/DoubaoWork/chats/<date>/<slug>` | not measured |
 | ChatGPT on the web | `<workspace>/artifacts/<slug>` | keep the workspace: the connector knows its artifacts by that path |
 | Pi, the skill's command line, an app without a profile | `~/OpenArtifacts/<project>/<slug>` | nothing to set |
@@ -534,7 +560,9 @@ told it may write the Open Artifacts folder. The whole of it, with what was meas
 
 - **MCP server:** `node <plugin>/skills/open-artifacts/scripts/open-artifacts.mjs mcp --harness <name>` (WorkBuddy's
   and Kimi Work's skill is at the plugin's root: `<plugin>/scripts/open-artifacts.mjs`), a stdio bridge to the daemon's `/mcp`, which
-  it starts when none runs.
+  it starts when none runs. In MiniMax Code's plugin that `scripts/open-artifacts.mjs` is the light launcher, which runs
+  the computer's runtime with the same arguments (for the hooks too; a hook never downloads one), and the server is
+  started with `--no-workspace` (below).
   The `--harness` it names wins over the session variables of other agent apps (`CLAUDECODE`, `CODEX_THREAD_ID`), which
   an app started from inside another agent's session inherits.
 - **Hooks:** `… open-artifacts.mjs hook <event> --harness <name>` registers the session (and its processes, so the MCP
@@ -548,17 +576,26 @@ told it may write the Open Artifacts folder. The whole of it, with what was meas
   WorkBuddy runs `command` through the shell and ignores `args`; Kimi Work
   `hookSpecificOutput.additionalContext` and Stop `hookSpecificOutput.permissionDecision: "deny"` with the messages as
   `permissionDecisionReason` (a Stop whose input says `stop_hook_active: true` only registers, since Kimi Work ignores
-  its answer), the folder from the input's `cwd`, and each hook one shell command run in the plugin's folder.
+  its answer), the folder from the input's `cwd`, and each hook one shell command run in the plugin's folder; MiniMax
+  Code Claude Code's shape and input, the folder from the input's `cwd`, each hook one command run through the system
+  shell once `${MINIMAX_PLUGIN_ROOT}` is filled in from the hook's environment (a read-only copy of the plugin MiniMax
+  Code keeps by its content, `<data>/v2/plugin-hook-cache/`), with a timeout of 10 seconds, the longest MiniMax Code
+  allows.
 - **Command line:** Doubao Work's plugin has neither: its agent runs `node "<skill>/scripts/open-artifacts.mjs"
   <command> '<json>'`, a launcher that runs a runtime of this computer (downloading the plugin's version the first time)
   with `OPEN_ARTIFACTS_HARNESS=doubao` and `OPEN_ARTIFACTS_PLUGIN_DIR` set to the skill folder; its profile says
   `entry: "cli"`. The session comes from `MCP_VM_CONVERSATION_ID`, one per Doubao task. As the MCP bridge and the hooks
   do, the command line never takes a plugin's or a skill's own folder for the workspace (the current folder inside
   `OPEN_ARTIFACTS_PLUGIN_DIR`, `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT`, `CODEBUDDY_PLUGIN_ROOT`, `CURSOR_PLUGIN_ROOT`, `DEVIN_PLUGIN_ROOT`,
-  `GROK_PLUGIN_ROOT` or `KIMI_PLUGIN_ROOT`): what `artifact`, `data` and `comments` make from there goes to the person's Open Artifacts folder.
+  `GROK_PLUGIN_ROOT`, `KIMI_PLUGIN_ROOT` or `MINIMAX_PLUGIN_ROOT`): what `artifact`, `data` and `comments` make from there goes to the person's Open Artifacts folder.
 - **`--session-env <VAR>`:** `mcp --session-env ORCA_PANE_KEY` takes the session id from that variable, for an app
   that sets it in every terminal (Orca), so it cannot be a profile's `sessionEnv` without marking the person's own
   commands as an agent's.
+- **`--no-workspace`** (or `OPEN_ARTIFACTS_NO_WORKSPACE=1`): the bridge names no workspace, so each call goes to the
+  session the app's hooks registered (by process ancestry, else the session of its harness seen last) and into that
+  session's folder. For an app that starts one bridge for all its sessions, in a folder that is none of theirs:
+  MiniMax Code starts it in the home folder, which, taken for the workspace, would match no session and collect the
+  artifacts in `~/artifacts`.
 - **`--events`** (or `OPEN_ARTIFACTS_EVENTS=1`, Beta): the bridge also speaks MCP revision `2026-07-28` and its Events
   extension, so a client that uses them gets comments and page requests as `artifact.feedback` events
   (`events/poll`, `events/stream`) instead of in tool results. Off by default: without it the bridge answers
@@ -586,5 +623,6 @@ call to the caller's workspace: folders, file paths in arguments and listings; s
 | ZCode 3.19.1 | Installed and updated through a local-folder marketplace (a built `dist/plugins/zcode`; the release ZIP's `zcode/` folder is the same layout). The first-use `sessions.write` grant dialog appears once. Sessions show present with their running/idle status, and a message sent to an idle session is delivered the moment it is sent. The queued paths (session start, the person's next message, the end of a turn) were verified before the wake delivery was reworked, and not re-run after. Not individually checked: several comments sent at once, delivery of what waited through a reconnect, and session removal (the app has no close-session control). On Windows the daemon ends with the app, so pages cannot send while ZCode is closed. |
 | WorkBuddy AI 5.12.3 (macOS, bundled CLI 2.181.0) | Installed from a marketplace (the published repository's layout, or a local folder); the command line inside the app (`plugin marketplace add`, `plugin install`, `plugin update`) works run with `CODEBUDDY_FORCE_LITE_WB_BUNDLE=1` and `CODEBUDDY_CONFIG_DIR=~/.workbuddy-ai`, and a plugin change applies to new tasks. With the skill at the plugin's root WorkBuddy loads one skill, and its slash menu lists only `open-artifacts`; asked for an artifact, the agent went through the daemon, and the artifact landed in the task folder's `artifacts/` (task folders are `~/WorkBuddy AI/<timestamp>/`), owned by `workbuddy:<session id>`. The three hooks run (`SessionStart` at every turn's start, the task's runtime being made again after WorkBuddy reclaims it 30 s after a turn) and register the session with the task folder from `CODEBUDDY_PROJECT_DIR`. The MCP tools load as deferred tools (`mcp__open-artifacts__Artifact`, …; the CLI alone names them `mcp__plugin_open_artifacts_open_artifacts__…`); the MCP server stops 30 s after each turn and starts with the next, the daemon keeps running. A page request reached the task with the next message, was marked done and its reply recorded; nothing reaches an idle task (the desktop app takes no plugin server for a channel). The agent showed the page in WorkBuddy's preview panel from the link. Limitation: every task runs in one app process and the MCP server's environment has no session id, so tool calls go to the most recently registered WorkBuddy session; with two tasks working at once an artifact may be recorded as the other's. The mainland-China build and Windows were not checked. |
 | Kimi Work 3.2.31 (macOS) | Not run in the app yet. Its code was read for the manifest (`kimi.plugin.json`, the only manifest it reads), the root skill, the MCP server's folder and Node.js, the hooks' folder, input and answers, and the session variables of the agent's shell commands. The built plugin passes the checks of Kimi Work's own plugin-builder skill (`validate_plugin.py`), with one warning: a plugin with hooks should be shown to the person before it is registered. The command line inside the app registered the built plugin in a scratch share folder (`"ok": true`, not installed, with the skill, the MCP server and the three hook events). Still to check in the app, signed in: installing it in Plugins → Personal, a chat that uses it (the tools, where the artifact lands), the three hooks, opening `view_url` in its built-in browser, and an update. Windows was not looked at. |
+| MiniMax Code 3.1.24 | Installed in the app (macOS, 2026-12-09): loaded without a restart, its MCP server started once in the home folder with `--no-workspace` and listed the three tools, and the hooks' read-only copy was made in `~/.minimax/v2/plugin-hook-cache/`; no session has used it yet. Its code was read for the data folder and its watched plugins folder (every folder read, dot folders too, links skipped, one plugin of a name), its own plugin format and limits, how the MCP server is started (once for every session, in the home folder) and the hooks (Claude Code's format, input and answers, a 10-second timeout, the variables they get). The built plugin loads with MiniMax Code's own plugin reader, with no diagnostics. The `minimax` end-to-end suite runs it as MiniMax Code does: the hooks through the system shell with MiniMax's input and variables, the MCP server in the home folder with `--no-workspace`; an artifact lands in the session's folder, owned by the session, and comments come back with the next message and at the end of a turn. Still to check in the app: a session that uses it, the three hooks firing, the first start downloading the runtime, and an update. Windows was not looked at beyond CI. |
 | Doubao Work 2.40.3 (macOS) | The plugin uploaded as a personal plugin (listed under Settings → 「插件·技能·连接器」 → 「插件」 → 个人, at a version Doubao gives it, 1.0.0; the skill reaches `.user_skills/` when the next task starts) and used in a 「本地电脑」 task. A plain 「做一份 3 页的幻灯片」 went to Doubao's own PPT skill; asked by name (「用 Open Artifacts 做……」), the agent made a deck in the task folder's `artifacts/`, checked it, opened it and gave the link. A request sent from the Ask pane waited; after 「看评论」 the agent read it with `comments read`, changed the deck, checked it and replied in the thread, resolving it. The first call, with no runtime on the computer, downloaded about 26 MB in 4 seconds from `registry.npmjs.org`. With the profile's rules as they are now, a reply giving a doc's link ended by telling the person to come back and say 「看评论」. A test plugin showed before that hooks are refused at upload and `com.doubao/cli.json` is dropped. Not checked: Windows. |
 | Devin (documentation of CLI 3000.16) | Not run in Devin. The built `dist/plugins/devin` was driven as Devin's plugin docs describe: the MCP server started in the plugin's folder with `${PLUGIN_ROOT}` expanded and `PLUGIN_ROOT` set, the hook commands run through `sh` with Devin's stdin (`hook_event_name`, `session_id`) and `DEVIN_PROJECT_DIR`. The session was registered with the project's folder, a whiteboard made through the tools landed in `<project>/artifacts/`, owned by the session, and messages that waited came back as added context and as `Stop`'s reason. Not checked: Windows, and Devin Desktop's several sessions in one background process. |

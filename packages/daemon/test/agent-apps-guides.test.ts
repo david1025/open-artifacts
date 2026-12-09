@@ -804,7 +804,7 @@ test('doubao: the guide: a prompt for its agent, make the ZIP and upload it, the
 
 // ---- the list
 
-test('the list carries all sixteen apps in order and reads only; the steps by hand come after the actions', async () => {
+test('the list carries all seventeen apps in order and reads only; the steps by hand come after the actions', async () => {
   const w = world({ programs: ['hermes', 'devin', 'pi'] });
   const report = await listAgents(w.ctx);
   assert.deepEqual(report.apps.map((app) => [app.id, app.method]), [
@@ -824,6 +824,7 @@ test('the list carries all sixteen apps in order and reads only; the steps by ha
     ['zcode', 'guide'],
     ['doubao', 'cli'],
     ['kimi', 'cli'],
+    ['minimax', 'copy'],
   ]);
   const actions = Object.fromEntries(report.apps.map((app) => [app.id, app.actions]));
   assert.deepEqual(actions.hermes, ['install', 'guide', 'prepare'], 'the main action is the install');

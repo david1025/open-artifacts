@@ -3,7 +3,7 @@
  * `open-artifacts`: the Open Artifacts command line.
  *
  *   open-artifacts daemon run [--port <n>] | ensure | status | stop | restart
- *   open-artifacts mcp [--harness <name>] [--session-env <VAR>] [--channel] [--events]   stdio MCP server, bridged to the daemon (--session-env: the variable holding the session id; --channel: push comment notices, claude/channel; --events: MCP 2026-07-28 and its Events extension, feedback as artifact.feedback events)
+ *   open-artifacts mcp [--harness <name>] [--session-env <VAR>] [--channel] [--events] [--no-workspace]   stdio MCP server, bridged to the daemon (--session-env: the variable holding the session id; --channel: push comment notices, claude/channel; --events: MCP 2026-07-28 and its Events extension, feedback as artifact.feedback events; --no-workspace: its folder is no workspace, the session's is)
  *   open-artifacts types [list] [--workspace <dir>]
  *   open-artifacts types new <id> [--scope user|project] [--template page|data] [--name <name>] | check <id|dir> [--for-share]
  *   open-artifacts types from <page artifact | saved page folder|.html> --id <id> [--scope user|project] | enable|disable <id> | trust|untrust [<dir>]
@@ -70,9 +70,12 @@ import pkg from '../../package.json' with { type: 'json' };
 const argv = process.argv.slice(2);
 
 const USAGE = `open-artifacts daemon run [--port <n>] | ensure | status | stop | restart
-open-artifacts mcp [--harness <name>] [--session-env <VAR>] [--channel] [--events]   stdio MCP server, bridged to the daemon
+open-artifacts mcp [--harness <name>] [--session-env <VAR>] [--channel] [--events] [--no-workspace]   stdio MCP server, bridged to the daemon
                                                      (--session-env: the variable that holds the session id; --channel: push comment notices, claude/channel;
-                                                     --events: MCP 2026-07-28 and its Events extension, feedback as artifact.feedback events)
+                                                     --events: MCP 2026-07-28 and its Events extension, feedback as artifact.feedback events;
+                                                     --no-workspace: the folder it runs in is no workspace; calls go to the session the app's
+                                                     hooks registered, in that session's folder: for an app that starts one server for all its
+                                                     sessions in the home folder, such as MiniMax Code)
 open-artifacts types [list] [--workspace <dir>]   the types here (JSON): scope, source (builtin | local | installed), version, uid…
 open-artifacts types new <id> [--scope user|project] [--template page|data] [--name <name>]
                                                      make a starter type (default: in the user root, the page template)
@@ -256,7 +259,8 @@ function caller(): SessionRef {
  * This process's folder as the caller's workspace, unless it is a plugin's own folder: agent apps (Codex, Antigravity)
  * start a plugin's MCP server and hooks there, an agent may run the command line from a skill's folder (Doubao Work's
  * plugin is only a skill), and what is made must not land in the plugin. The skill's launcher names its plugin
- * (`OPEN_ARTIFACTS_PLUGIN_DIR`; Doubao's launcher, its skill folder); the apps name theirs too.
+ * (`OPEN_ARTIFACTS_PLUGIN_DIR`; Doubao's launcher, its skill folder; MiniMax's, the plugin's root); the apps name theirs
+ * too.
  */
 function ownWorkspace(): string | null {
   const real = (dir: string): string => {
@@ -268,7 +272,7 @@ function ownWorkspace(): string | null {
   };
   const cwd = real(process.cwd());
   const env = process.env;
-  const plugins = [env.OPEN_ARTIFACTS_PLUGIN_DIR, env.PLUGIN_ROOT, env.CLAUDE_PLUGIN_ROOT, env.CODEBUDDY_PLUGIN_ROOT, env.CURSOR_PLUGIN_ROOT, env.DEVIN_PLUGIN_ROOT, env.GROK_PLUGIN_ROOT, env.KIMI_PLUGIN_ROOT].filter((dir): dir is string => !!dir);
+  const plugins = [env.OPEN_ARTIFACTS_PLUGIN_DIR, env.PLUGIN_ROOT, env.CLAUDE_PLUGIN_ROOT, env.CODEBUDDY_PLUGIN_ROOT, env.CURSOR_PLUGIN_ROOT, env.DEVIN_PLUGIN_ROOT, env.GROK_PLUGIN_ROOT, env.KIMI_PLUGIN_ROOT, env.MINIMAX_PLUGIN_ROOT].filter((dir): dir is string => !!dir);
   return plugins.some((dir) => {
     const root = real(dir);
     return cwd === root || cwd.startsWith(root + sep);
@@ -350,13 +354,16 @@ function watchWakes(options: {
   daemon: () => Promise<DaemonState>;
   notify: (artifact: { url: string; title: string }) => void;
   depth?: number;
+  /** The caller's workspace (default: this process's folder, {@link ownWorkspace}); `null` for none. */
+  workspace?: string | null;
 }): void {
   const pids = ancestors(process.ppid, options.depth ?? 2);
-  let mine: SessionRef | null = options.session ? { harness: options.harness, session: options.session, workspace: ownWorkspace() } : null;
+  const workspace = options.workspace !== undefined ? options.workspace : ownWorkspace();
+  let mine: SessionRef | null = options.session ? { harness: options.harness, session: options.session, workspace } : null;
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
   const resolveMine = async (state: DaemonState): Promise<SessionRef | null> => {
     if (mine) return mine;
-    const body = await api<{ session?: SessionRef | null }>(state, 'session.resolve', { pids, harness: options.harness, workspace: ownWorkspace() }).catch(() => ({
+    const body = await api<{ session?: SessionRef | null }>(state, 'session.resolve', { pids, harness: options.harness, workspace }).catch(() => ({
       session: null,
     }));
     if (body.session?.session) mine = body.session;
@@ -447,6 +454,11 @@ async function watch(): Promise<void> {
  * client that speaks both revisions keeps to `initialize`); an `events/stream` is relayed as notifications on stdout,
  * until the client cancels it (`notifications/cancelled`) or closes stdin; a stream the daemon ends (it restarted or
  * went idle) is opened again, once a daemon runs, with the last cursor seen and the same request id.
+ *
+ * `--no-workspace` (or `OPEN_ARTIFACTS_NO_WORKSPACE=1`): the bridge names no workspace, so each call goes to the session
+ * its app's hooks registered (by process ancestry, else the one of this harness seen last) and to that session's
+ * folder. For an app that starts one bridge for all its sessions in a folder that is none of theirs (MiniMax Code: the
+ * home folder): named as the workspace, that folder would match no session, and artifacts would land in it.
  */
 async function mcpBridge(): Promise<void> {
   const harness = flag('harness', process.env.OPEN_ARTIFACTS_HARNESS ?? 'mcp');
@@ -454,8 +466,10 @@ async function mcpBridge(): Promise<void> {
   if (argv.includes('--channel')) argv.splice(argv.indexOf('--channel'), 1);
   const events = argv.includes('--events') || process.env.OPEN_ARTIFACTS_EVENTS === '1';
   if (argv.includes('--events')) argv.splice(argv.indexOf('--events'), 1);
+  const noWorkspace = argv.includes('--no-workspace') || process.env.OPEN_ARTIFACTS_NO_WORKSPACE === '1';
+  if (argv.includes('--no-workspace')) argv.splice(argv.indexOf('--no-workspace'), 1);
   const session = sessionFromEnv(harness);
-  const workspace = ownWorkspace();
+  const workspace = noWorkspace ? null : ownWorkspace();
   const ppids = ancestors(process.ppid, 4).join(',');
   let state: DaemonState = await ensureDaemon();
   // The client shows MCP Apps (it said so in initialize): the daemon then offers ShowArtifact and its view.
@@ -505,6 +519,7 @@ async function mcpBridge(): Promise<void> {
       watchWakes({
         harness,
         session,
+        workspace,
         daemon: async () => (state = (await readDaemon()) ?? (await ensureDaemon())),
         notify: ({ url, title }) =>
           write(

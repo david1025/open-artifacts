@@ -100,9 +100,18 @@ export function readPluginYaml(dir: string, manifest: string): PluginFolder {
   return { name, version, runtime: runtimeVersionOf(dir), readable: !!name || !!version };
 }
 
-/** A sibling path for a folder being replaced (`.<name>.<what>-<time>`), which no app takes for a plugin. */
-function sibling(target: string, what: 'next' | 'old', now: Date): string {
-  return join(dirname(target), `.${basename(target)}.${what}-${now.getTime().toString(36)}`);
+/**
+ * Where a folder being replaced is built, and where the one it replaces (or a folder being removed) is set aside until
+ * `commit`: `aside`, a folder on the same file system (a rename moves it there), when the folder's own parent will not
+ * do (an app that loads every folder there, dot folders too: MiniMax Code); else beside it.
+ */
+export interface AsideOption {
+  aside?: string;
+}
+
+/** A path for a folder being replaced (`.<name>.<what>-<time>`), beside it or in `aside`, which no app takes for a plugin. */
+function sibling(target: string, what: 'next' | 'old', now: Date, aside: string = dirname(target)): string {
+  return join(aside, `.${basename(target)}.${what}-${now.getTime().toString(36)}`);
 }
 
 /** Deletes `path`: a link itself (never what it points to), or a folder with everything in it. */
@@ -151,13 +160,14 @@ export interface FolderSwap {
 }
 
 /**
- * Builds a new folder next to `target` (`build` writes it) and puts it in place by renames: the old one moves aside,
- * the new one takes its name; when that fails the old one moves back. Nothing is deleted until `commit`.
+ * Builds a new folder next to `target` (or in `aside`; `build` writes it) and puts it in place by renames: the old one
+ * moves aside, the new one takes its name; when that fails the old one moves back. Nothing is deleted until `commit`.
  */
-export async function replaceFolder(ctx: AgentsContext, target: string, build: (dir: string) => Promise<void>): Promise<FolderSwap> {
+export async function replaceFolder(ctx: AgentsContext, target: string, build: (dir: string) => Promise<void>, options: AsideOption = {}): Promise<FolderSwap> {
   mkdirSync(dirname(target), { recursive: true });
+  if (options.aside) mkdirSync(options.aside, { recursive: true });
   const now = ctx.now();
-  const next = sibling(target, 'next', now);
+  const next = sibling(target, 'next', now, options.aside);
   rmSync(next, { recursive: true, force: true });
   try {
     await build(next);
@@ -165,7 +175,7 @@ export async function replaceFolder(ctx: AgentsContext, target: string, build: (
     rmSync(next, { recursive: true, force: true });
     throw error;
   }
-  const old = present(target) ? sibling(target, 'old', now) : null;
+  const old = present(target) ? sibling(target, 'old', now, options.aside) : null;
   if (old) renameSync(target, old);
   try {
     renameSync(next, target);
@@ -192,11 +202,12 @@ export async function replaceFolder(ctx: AgentsContext, target: string, build: (
 }
 
 /**
- * Moves a folder aside (to be deleted on `commit`, or put back on `rollback`). Nothing there: a swap that does nothing.
- * A link is moved and deleted itself, never what it points to.
+ * Moves a folder aside (beside it, or into `aside`; to be deleted on `commit`, or put back on `rollback`). Nothing
+ * there: a swap that does nothing. A link is moved and deleted itself, never what it points to.
  */
-export function removeFolder(ctx: AgentsContext, target: string): FolderSwap {
-  const old = present(target) ? sibling(target, 'old', ctx.now()) : null;
+export function removeFolder(ctx: AgentsContext, target: string, options: AsideOption = {}): FolderSwap {
+  const old = present(target) ? sibling(target, 'old', ctx.now(), options.aside) : null;
+  if (old && options.aside) mkdirSync(options.aside, { recursive: true });
   if (old) renameSync(target, old);
   let settled = false;
   return {

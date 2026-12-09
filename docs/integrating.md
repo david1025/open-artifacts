@@ -47,7 +47,7 @@ and how to check it.
 | 4. The library | Cards or a list from artifact events | Cards under messages, or your own artifact list | As above |
 
 The shipped integrations sit at these levels: Claude Code, Codex, Cursor, Copilot, Antigravity, Grok Build, ZCode,
-Devin, WorkBuddy and Kimi Work are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
+Devin, WorkBuddy, Kimi Work and MiniMax Code are level 1 with hooks; DeepSeek Harness (`plugins/dsh`), Pi (`plugins/pi`) and OMP (`plugins/omp`) are full adapters on the kit;
 Hermes Agent (`plugins/hermes`) is a full adapter in Python over `open-artifacts harness --stdio`; Doubao Work
 (`plugins/doubao`) is level 0, a skill whose launcher runs the command line.
 [`plugins/README.md`](../plugins/README.md) lists them.
@@ -102,6 +102,17 @@ node <plugin>/skills/open-artifacts/scripts/open-artifacts.mjs mcp --harness my-
 The session id comes from your profile's `sessionEnv`. When your app's variable is set in every terminal it opens, the
 person's own commands included (Orca's `ORCA_PANE_KEY`), it cannot be a `sessionEnv`, which marks a command as an
 agent's; name it on the command line instead: `mcp --harness my-agent --session-env MY_PANE_ID`.
+
+When your app starts one MCP server for all its sessions, in a folder that is none of theirs (MiniMax Code starts it in
+the home folder), run the bridge with `--no-workspace` (or `OPEN_ARTIFACTS_NO_WORKSPACE=1`): it names no workspace,
+and each call goes to the session your hooks registered (by process ancestry, else the session of your harness seen
+last) and into that session's folder. Named as the workspace, that folder would match no session, and artifacts would
+land in it.
+
+A plugin that cannot carry the runtime but does take an MCP server and hooks can run both through the light launcher
+of level 0, as MiniMax Code's does (`plugins/minimax`: the skill as it is, `scripts/open-artifacts.mjs` bundled from
+`packages/daemon/src/light-launcher.ts`). The launcher never downloads for a `hook`, since an app gives a hook only
+seconds: with no runtime on the computer the hook does nothing, and the MCP server's first start downloads it.
 
 Comments reach an MCP-only agent in the `messages` of its next tool result. If your app has hooks, run
 `open-artifacts hook <event> --harness my-agent` from them and comments arrive at session start, with the person's next

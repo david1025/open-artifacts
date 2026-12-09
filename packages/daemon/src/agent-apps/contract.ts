@@ -228,6 +228,8 @@ export const AGENT_CODES = {
   'kimi-install-pending': 'Version {version} is in Kimi Work’s Personal plugins but not installed yet: in Kimi Work, open Plugins, the Personal tab, and install Open Artifacts.',
   'kimi-update-pending': 'Version {version} is in Kimi Work’s Personal plugins, and Kimi Work still runs {installed}: in Kimi Work, open Plugins, the Personal tab, and click Update on Open Artifacts.',
   'kimi-installed-elsewhere': 'Kimi Work has Open Artifacts installed from {path}, not from its Personal plugins: uninstall it in Kimi Work (Plugins, the Installed tab) before Open Artifacts can register its own.',
+  'minimax-link-skipped': 'MiniMax Code skips links in its plugins folder, so it does not load {path}: put a copy of the folder there instead.',
+  'minimax-name-taken': '{path} holds Open Artifacts too, and MiniMax Code loads only one plugin of a name: remove that folder.',
   // ---- next steps
   'claude-reload': 'In Claude Code, run /reload-plugins or start a new session.',
   'codex-restart': 'Restart Codex.',
@@ -244,6 +246,7 @@ export const AGENT_CODES = {
   'doubao-new-task': 'Start a new 本地电脑 (Local computer) task in Doubao Work: it loads the plugin when a task starts.',
   'kimi-install-in-app': 'In Kimi Work, open Plugins, the Personal tab, and install Open Artifacts (+): chats use it without a restart.',
   'kimi-update-in-app': 'In Kimi Work, open Plugins, the Personal tab, and click Update on Open Artifacts.',
+  'minimax-new-session': 'Start a new session in MiniMax Code: it picks up the change to its plugins folder by itself, with no restart.',
   'pi-reload': 'In Pi, run /reload or start a new session.',
   'omp-new-session': 'Start a new OMP session.',
   'dsh-restart': 'If DeepSeek Harness is open, quit it and open it again.',

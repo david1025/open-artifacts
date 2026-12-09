@@ -463,6 +463,7 @@ link: published art_0mwrwucojb833c54804e959cb to work by itself
 | WorkBuddy | 插件的 `remote` 设置项，WorkBuddy 里没有设置它的地方（在 `~/.workbuddy-ai/settings.json` 的 `pluginConfigs["open-artifacts@open-artifacts"].options.remote`）；或者 `preset.json` | `preset.json`、命令行或分享面板 | 从应用的文件里查到设置存放的位置；没有端到端运行过 |
 | 豆包工作 | **只能用 `preset.json`。** 插件没有设置项，它的 Agent 运行命令的环境你也设不了 | `preset.json`、命令行或分享面板 | 读了代码；没有运行 |
 | Kimi Work | `preset.json`。Kimi Work 没有插件设置，所以插件没有 `remote` 设置项 | `preset.json`、命令行或分享面板 | 读了 Kimi Work 的代码；没有运行 |
+| MiniMax Code | `preset.json`。插件没有设置项；给 MiniMax Code 设的变量能到它的 MCP 服务器，到不了它的 hook，而 daemon 可能先由 hook 启动 | `preset.json`、命令行或分享面板 | 读了 MiniMax Code 的代码；没有运行 |
 | DeepSeek Harness | 它运行时的环境，或者 `preset.json` | 同 Claude Code | 读了插件代码；没有运行 |
 | 网页版 ChatGPT | `open-artifacts chatgpt` 的环境，或者 `preset.json` | 同 Claude Code | 读了代码；没有运行 |
 | 任何带 skill 的 Agent | Agent 运行 `open-artifacts` 时的环境，或者 `preset.json` | 同 Claude Code | 读了代码；没有运行 |

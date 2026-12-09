@@ -270,7 +270,10 @@ page shows and does is the carried command line's `open-artifacts agents … --j
   "Saved to <path>" and Show in Finder) and **Copy the Prompt**, the message for a Doubao task in this app's language;
   the prompt is in the list of steps too. Kimi Work's Install and Update register the plugin in Kimi Work's Personal
   plugins; its row's note then says what to click there (install it, or Update) until Kimi Work runs that version, and
-  it has no Uninstall (its Steps… say how to remove it in the app). When Orca
+  it has no Uninstall (its Steps… say how to remove it in the app). MiniMax Code's Install, Update and Uninstall copy
+  the plugin folder into its plugins folder, or remove it, as for Cursor; its row's note says when another folder there
+  holds Open Artifacts too (`minimax-name-taken`) or when its folder is a link MiniMax Code never loads
+  (`minimax-link-skipped`), and the next step is a new MiniMax Code session. When Orca
   asks to approve what the plugin may do, the page asks you with what it may do and the fingerprint, and Approve runs
   it again with `--approve`; an app that must be signed in or running first says so under its row. The apps not found are folded under "Not detected",
   each with a link to its setup page. Re-detect reads the list again; so does opening the page, the window coming

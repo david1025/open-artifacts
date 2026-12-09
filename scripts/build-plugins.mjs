@@ -18,16 +18,19 @@
  * written by scripts/plugin-wrappers.mjs, which the skill build uses too for the copies the skill carries in
  * `vendor/agent-plugins/` (so a plugin the `agents` command assembles is the same as the one here). A plugin in
  * `NO_SKILL` gets no copy of the skill: plugins/orca is an Orca app plugin (a worker and a panel, not an agent plugin),
- * whose `src/` is bundled into `dist/main.mjs`. A plugin in `LIGHT_SKILL` carries a light skill of its own instead
- * (plugins/doubao, for Doubao Work, whose personal plugins hold only skills): its wrapper is the whole plugin, also
- * written as `dist/plugins/open-artifacts-doubao.zip`, the file a person uploads in Doubao Work. The build fails when
- * that ZIP breaks one of Doubao Work's rules (packages/daemon/src/doubao-package.ts).
+ * whose `src/` is bundled into `dist/main.mjs`. A plugin in `LIGHT_SKILL` carries a light skill of its own instead,
+ * and its wrapper is the whole plugin: plugins/doubao, for Doubao Work, whose personal plugins hold only skills, also
+ * written as `dist/plugins/open-artifacts-doubao.zip`, the file a person uploads in Doubao Work; and plugins/minimax,
+ * for MiniMax Code, which loads no plugin of more than 1024 files or with names that are not plain ASCII. The build
+ * fails when that ZIP breaks one of Doubao Work's rules (packages/daemon/src/doubao-package.ts), or the MiniMax plugin
+ * one of MiniMax Code's (packages/daemon/src/minimax-package.ts).
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DOUBAO_ZIP_NAME, writeDoubaoZip } from '../packages/daemon/src/doubao-package.ts';
+import { miniMaxPluginProblems } from '../packages/daemon/src/minimax-package.ts';
 import { LIGHT_SKILL, NO_SKILL, pluginNames, skillPathOf, writeWrapper } from './plugin-wrappers.mjs';
 import { assertSkillVendorComplete } from './vendor-types.mjs';
 
@@ -67,6 +70,10 @@ for (const name of pluginNames(repo)) {
   if (name === 'doubao') {
     const zip = await writeDoubaoZip(target, join(out, DOUBAO_ZIP_NAME));
     log(`dist/plugins/${DOUBAO_ZIP_NAME} (${zip.files} files, ${zip.bytes} bytes)`);
+  }
+  if (name === 'minimax') {
+    const problems = miniMaxPluginProblems(target);
+    if (problems.length) throw new Error(`dist/plugins/minimax is not a plugin MiniMax Code loads:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
 }
 const marketplace = join(source, '_marketplace');

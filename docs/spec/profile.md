@@ -236,7 +236,7 @@ What the person can choose for each in Settings → Models:
 
 | Name | Used by |
 | --- | --- |
-| `claude-code` | Claude Code, Codex, ZCode, Devin, WorkBuddy |
+| `claude-code` | Claude Code, Codex, ZCode, Devin, WorkBuddy, MiniMax Code |
 | `cursor` | Cursor |
 | `copilot` | GitHub Copilot |
 | `antigravity` | Antigravity |
@@ -284,6 +284,7 @@ mapping, `sessionWorkspace` a known name. A bad field is refused with a sentence
 | `grok` | L2 | mcp | inbox (`wakesIdle: false`) | `grok` | — | `GROK_SESSION_ID` |
 | `hermes` | L3 | harness-api | live, inbox | — | — | `HERMES_SESSION_KEY` |
 | `kimi` | L2 | mcp | inbox (`wakesIdle: false`) | `kimi` | — | `KIMI_CODE_SESSION_ID` |
+| `minimax` | L2 | mcp | inbox (`wakesIdle: false`) | `claude-code` | — | — (`--no-workspace`) |
 | `omp` | L3 | harness-api | live, inbox | — | — | `OMP_BASH_SESSION` |
 | `orca` | L1 | mcp | live, inbox | — | — | — (`--session-env ORCA_PANE_KEY`) |
 | `pi` | L3 | harness-api | live, inbox | — | — | `PI_SESSION_ID` |
@@ -307,6 +308,12 @@ open in Kimi Work's built-in browser. Its `sessionEnv`, `KIMI_CODE_SESSION_ID`, 
 commands. Kimi Work gives MCP servers no session variable, so the session reaches the daemon through the hooks
 (`session_id`, with the chat's folder as `cwd`), and the bridge's calls go to the Kimi Work session registered most
 recently ([the Kimi Work plugin](../../plugins/kimi/README.md#send-to-agent)).
+
+`minimax` (MiniMax Code) has no `sessionEnv` or `markers`: MiniMax Code gives neither its MCP server nor its agent's
+shell commands a session variable. It starts the plugin's MCP server once for all its sessions, in the home folder, so
+the server's command runs `open-artifacts mcp --harness minimax --no-workspace`: the bridge names no workspace, the hooks
+register each session (`session_id`, with the session's folder as `cwd`), and the bridge's calls go to the MiniMax Code
+session registered most recently and into its folder ([the MiniMax Code plugin](../../plugins/minimax/README.md#send-to-agent)).
 
 `orca` (the MCP server added in Orca's settings for agents that have no Open Artifacts plugin of their own; see the [Orca plugin](../../plugins/orca/README.md)) has no
 `sessionEnv`: Orca sets `ORCA_PANE_KEY` in every terminal, the person's own commands included, so as a `sessionEnv` it would mark them as

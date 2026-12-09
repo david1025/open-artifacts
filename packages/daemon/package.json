@@ -10,7 +10,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./runtime-download": "./src/runtime-download.ts"
+    "./runtime-download": "./src/runtime-download.ts",
+    "./light-launcher": "./src/light-launcher.ts"
   },
   "dependencies": {
     "@openartifactsai/harness-kit": "0.26.1",

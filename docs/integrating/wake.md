@@ -383,7 +383,9 @@ A harness without an adapter gets wakes through its hooks: `open-artifacts hook 
 events `SessionStart`, `UserPromptSubmit` and `Stop` mapped by the profile's `hookDialect`. `Stop` keeps the turn going
 when messages arrived while it ran. Kimi Work keeps a turn going once: it ignores what a `Stop` answers when its input
 says `stop_hook_active: true`, so in the `kimi` dialect that `Stop` takes nothing, and the messages wait for the
-person's next message (`UserPromptSubmit`).
+person's next message (`UserPromptSubmit`). MiniMax Code reads the `claude-code` dialect and sends a `Stop`'s `reason`
+to the agent as a new message, at most 8 times in a turn, so its `Stop` with `stop_hook_active: true` hands over what
+waits the same way, and ends the turn when nothing does.
 
 When the harness cannot run a hook in an idle session, the profile may give a `nudge`: a program and its arguments, with
 `${session}` and `${text}` filled in, run without a shell. The daemon reads `nudge` only from a profile file that ships

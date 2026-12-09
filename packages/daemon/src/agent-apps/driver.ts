@@ -143,6 +143,11 @@ export interface CopyTarget {
   legacyTarget(ctx: AgentsContext): string;
   /** The manifest inside a plugin folder (`.cursor-plugin/plugin.json`). */
   manifest: string;
+  /**
+   * Where an install builds the new folder and sets the old one aside (`AsideOption`), for an app that would load
+   * them from its plugin folder (MiniMax Code: its data folder, the plugin folder's parent); left out: beside it.
+   */
+  aside?(ctx: AgentsContext): string;
 }
 
 /** A `guide` app whose manual install needs a local plugin folder: `prepare` assembles it in the managed folder. */
