@@ -52,15 +52,24 @@ export function serverTypeIds(repo, types = readBuiltinTypeIds(repo)) {
   return types.filter((type) => !isPageType(join(repo, 'artifact-types', type)));
 }
 
+/** The standalone resources used only by other artifact types. */
+export const NON_MOTION_SERVER_ASSETS = ['support.js', 'sheets.wasm', 'pdf-reader.mjs', 'pdf-cmaps'];
+
+export function isMotionServer(serverTypes) {
+  return serverTypes.length === 1 && serverTypes[0] === 'motion';
+}
+
 /** Every file and folder `dist/server/` (and `vendor/type-server/`) must carry for all server-backed types to work. */
 export function requiredTypeServerEntries(serverTypes) {
   return [
     { path: 'cli.mjs', kind: 'file' },
-    { path: 'support.js', kind: 'file' },
-    { path: 'sheets.wasm', kind: 'file' },
+    ...(isMotionServer(serverTypes) ? [] : [
+      { path: 'support.js', kind: 'file' },
+      { path: 'sheets.wasm', kind: 'file' },
+      { path: 'pdf-reader.mjs', kind: 'file' },
+      { path: 'pdf-cmaps', kind: 'dir' },
+    ]),
     { path: 'motion-tools.html', kind: 'file' },
-    { path: 'pdf-reader.mjs', kind: 'file' },
-    { path: 'pdf-cmaps', kind: 'dir' },
     { path: 'shell/index.html', kind: 'file' },
     ...serverTypes.map((type) => ({ path: `editors/${type}/index.html`, kind: 'file' })),
   ];
@@ -142,6 +151,8 @@ export function vendorTypes({ repo, vendor, types, warn = console.warn, log = ()
     cpSync(server, shared, {
       recursive: true,
       filter: (path) => {
+        const top = relative(server, path).split(sep)[0];
+        if (isMotionServer(serverTypes) && NON_MOTION_SERVER_ASSETS.includes(top)) return false;
         const rel = relative(editorRoot, path);
         return rel === '' || rel === '..' || rel.startsWith('..' + sep) || serverTypes.includes(rel.split(sep)[0]);
       },

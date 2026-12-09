@@ -106,7 +106,9 @@ class UsageError extends Error {}
 
 /** Where the standalone server records itself. */
 function stateDir(): string {
-  return process.env.OPEN_ARTIFACTS_TYPE_SERVER_HOME || join(homedir(), '.open-artifacts');
+  return process.env.OPEN_ARTIFACTS_TYPE_SERVER_HOME || (process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1'
+    ? join(process.env.OPEN_ARTIFACTS_HOME || process.env.OPEN_MOTION_HOME || join(homedir(), '.agents', 'open-motion'), 'type-server')
+    : join(homedir(), '.open-artifacts'));
 }
 
 interface ServerRecord {
@@ -764,6 +766,11 @@ export async function main(argv: string[]): Promise<number> {
   // A Sheet's and a doc's calls read their own arguments (a payload may be "-", a flag's value a path).
   // read, update, batch and export are both's: the folder's type says whose.
   const call = argv[0];
+  if (process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1' && call !== undefined &&
+      !['open', 'check', 'upload', 'wait', 'asking', 'context', 'history', 'read-db', 'write-db', 'share', 'comments', 'comment-reply', 'comment-resolve', 'comment-add', 'archive', 'stills', 'upgrade', 'delete-asset', 'status', 'stop', 'serve', 'help', '--help'].includes(call)) {
+    console.error('This edition supports Motion videos only; command not available: ' + call);
+    return 1;
+  }
   if (call === 'show') {
     try {
       return await cmdShow(argv.slice(1));

@@ -32,7 +32,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { missingTypeServerFiles, selectBuildTypeIds } from './vendor-types.mjs';
+import { missingTypeServerFiles, selectBuildTypeIds, NON_MOTION_SERVER_ASSETS } from './vendor-types.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist/server');
@@ -92,13 +92,14 @@ async function buildCli() {
     format: 'esm',
     platform: 'node',
     target: 'node22',
+    ...(motionOnly ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
     // The entry's own shebang is kept by esbuild.
     legalComments: 'none',
     logLevel: 'warning',
   });
   await chmod(outfile, 0o755);
   // The workbook engine, read from beside the bundle (`@openartifactsai/wasm-sheets/node`).
-  await cp(join(ROOT, 'packages/wasm-sheets/generated/open_artifacts_sheets_bg.wasm'), join(OUT, 'sheets.wasm'));
+  if (!motionOnly) await cp(join(ROOT, 'packages/wasm-sheets/generated/open_artifacts_sheets_bg.wasm'), join(OUT, 'sheets.wasm'));
   // The page `stills` loads a motion artifact into in a headless Chromium: the stage runtime and its driver, in one file.
   const { buildToolsPage } = await import('../packages/motion-stage/src/build.ts');
   const { STILLS_TOOLS_PAGE } = await import('../packages/motion-stage/src/stills.ts');
@@ -219,9 +220,12 @@ async function copyIntoTypes() {
 
 await mkdir(OUT, { recursive: true });
 const started = Date.now();
-if (wants('support')) await buildSupport();
+if (motionOnly) {
+  for (const name of NON_MOTION_SERVER_ASSETS) await rm(join(OUT, name), { recursive: true, force: true });
+}
+if (wants('support') && !motionOnly) await buildSupport();
 if (wants('cli')) await buildCli();
-if (wants('cli')) await buildPdfReader();
+if (wants('cli') && !motionOnly) await buildPdfReader();
 if (wants('editors')) await buildEditors();
 const copyTypes = wants('types') || ['editors', 'cli', 'support'].includes(only);
 if (wants('shell') || (copyTypes && !existsSync(join(OUT, 'shell/index.html')))) {

@@ -29,3 +29,9 @@ The Motion CI workflow runs on pushes to motion-only and by manual dispatch. It 
 Video builds now carry edition=motion-only in vendor/runtime.json. Their DSH adapter and standalone launcher default to ~/.agents/open-motion, with OPEN_MOTION_HOME as the explicit override, and pin startup to their own daemon. Do not set OPEN_MOTION_HOME to the upstream home. The DSH plugin package name is still unchanged; install only one version in the same DSH profile until the rename. The video-specific skill keeps the existing /open-artifacts motion command and no longer routes to slides, sheets or other artifact types. The full upstream source remains for the next dependency-pruning phase.
 
 中文：新增 Motion CI，验证构建、Motion 单测、两个发行目录及实际运行时类型列表。视频版独立运行目录默认 ~/.agents/open-motion，可用 OPEN_MOTION_HOME 指定；不再自动选用上游运行时。视频版 Skill 仅处理视频需求。DSH 包名尚未独立，请勿同一 profile 混装原版与视频版。源码裁剪和实际成片导出测试仍待完成。
+
+## P0.3a: prune non-video server assets and close direct type-server entry points
+
+Motion builds no longer compile or ship the artboard support runtime, the Sheets WASM workbook engine, PDF.js reader or PDF character maps. The vendor copier also excludes these files when a previous full build left them behind. The bundled type server registers only Motion and rejects non-video CLI commands and types; its standalone server state is isolated. CI opens a real Motion project via the packaged type server and requests its editor page, in addition to testing the daemon catalog. Shared TypeScript implementations and npm workspace packages are still retained for now; this is asset and entry-point pruning, not a completed source deletion. Full-edition builds are unchanged.
+
+中文：删除视频发行包中非视频专用构建产物（画板 support.js、表格 sheets.wasm、PDF.js 及字符映射）。底层 type-server 注册表只保留 Motion，并限制直接 CLI 命令。CI 增加实际创建 Motion 工程、访问编辑器页面、拒绝 Sheets 的测试。共用服务端源代码及 npm 工作区暂保留，后续拆解静态依赖再物理删除。

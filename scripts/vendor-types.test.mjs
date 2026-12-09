@@ -16,6 +16,7 @@ import {
   readBuiltinTypeIds,
   selectBuildTypeIds,
   requiredTypeServerEntries,
+  NON_MOTION_SERVER_ASSETS,
   serverTypeIds,
   vendorTypes,
 } from './vendor-types.mjs';
@@ -75,6 +76,10 @@ describe('vendor-types completeness checks', () => {
     vendorTypes({ repo, vendor, types: selectBuildTypeIds(repo, ['--motion-only']) });
     assert.equal(existsSync(join(vendor, 'artifact-types', 'motion', 'artifact-type.json')), true);
     assert.equal(existsSync(join(vendor, 'type-server', 'editors', 'motion', 'index.html')), true);
+    for (const name of NON_MOTION_SERVER_ASSETS) {
+      assert.equal(existsSync(join(vendor, 'type-server', name)), false);
+    }
+    assert.deepEqual(missingTypeServerFiles(join(vendor, 'type-server'), ['motion']), []);
     for (const id of ['design', 'whiteboard', 'page']) {
       assert.equal(existsSync(join(vendor, 'artifact-types', id)), false);
       assert.equal(existsSync(join(vendor, 'type-server', 'editors', id)), false);

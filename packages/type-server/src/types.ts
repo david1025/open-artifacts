@@ -122,7 +122,10 @@ export interface TypeDefinition {
 
 export type TypeName = 'design' | 'design-system' | 'slides' | 'whiteboard' | 'data' | 'sheets' | 'docs' | 'motion';
 
-export const TYPES: Record<TypeName, TypeDefinition> = {
+// Preserve the shared TypeName union for full-edition source compatibility; the Motion bundle
+// does not register any other definition. Callers validate names with isTypeName before use.
+export const TYPES = {
+  ...(process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1' ? {} : {
   design: {
     name: 'design',
     title: 'Design',
@@ -225,6 +228,7 @@ export const TYPES: Record<TypeName, TypeDefinition> = {
     store: 'doc',
     comments: true,
   },
+  }),
   motion: {
     name: 'motion',
     title: 'Motion',
@@ -238,7 +242,7 @@ export const TYPES: Record<TypeName, TypeDefinition> = {
     historyIgnores: motionHistoryIgnores,
     writesProblem: motionTypeWritesProblem,
   },
-};
+} as Record<TypeName, TypeDefinition>;
 
 /**
  * A slide's or face's reference as the slides check names it: `/_blob/<id>`
