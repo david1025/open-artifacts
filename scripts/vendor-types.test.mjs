@@ -4,7 +4,7 @@
  * Run: node --test scripts/vendor-types.test.mjs
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -60,6 +60,12 @@ describe('vendor-types completeness checks', () => {
     for (const name of ["design-core","slides-core","dc","canvas-engine","wasm-canvas","export-kit","docs-core","sheets-core","wasm-sheets"]) {
       assert.equal(existsSync(join(REPO, 'packages', name)), false, name);
     }
+  });
+
+  it('does not retain the removed Sheets engine in the Cloudflare build', () => {
+    assert.equal(existsSync(join(REPO, 'packages/host-cloudflare/src/wasm/sheets.ts')), false);
+    const source = readFileSync(join(REPO, 'deploy/cloudflare/build.mjs'), 'utf8');
+    assert.doesNotMatch(source, /wasm-sheets|sheets\.wasm|wasm\/sheets\.ts/);
   });
 
   it('the fork registers only the Motion built-in type', () => {

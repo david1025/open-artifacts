@@ -61,3 +61,7 @@ Deleted design-core, slides-core, dc (artboard runtime), canvas-engine, wasm-can
 ## P0.3d.2: remove Docs and Sheets server implementations
 
 Removed Docs/Sheets host, stores, HTTP and agent action dispatch, CLI commands, dedicated document-comment creation and build targets. Motion retains its shared comment replies, upload, project DB, history and export. Removed docs-core, sheets-core, wasm-sheets and PDF.js dependencies. Shared protocol and frontend compatibility types remain, as does the design-system core needed by editor-kit. Historical Rust sources remain. Dedicated removed-feature tests are deleted; Motion CI and type checking remain enabled.
+
+### P0.3d.2 CI repair
+
+Removed the Cloudflare-only Sheets WASM adapter and its bundler alias and asset copy. The Cloudflare build no longer assumes the removed Page type or artboard support.js exists. Added a packaging regression assertion. Cloudflare deployment itself is not covered by Motion CI and has not been verified.

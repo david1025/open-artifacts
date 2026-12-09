@@ -3,10 +3,9 @@
 //
 //   dist/site/worker.js    the product Worker, packages/host-cloudflare/src/worker.ts (wrangler.jsonc)
 //   dist/rooms/worker.js   the rooms test Worker, src/dev-worker.ts (wrangler.rooms.jsonc; never deploy it)
-//   dist/*/sheets.wasm     the Sheets engine, beside each bundle (workerd compiles it at upload)
-//   dist/assets/           static assets: _open-artifacts/{editors,shell,home,support.js,frame/<hash>} and _headers
+//   dist/assets/           static assets: _open-artifacts/{editors,shell,home,frame/<hash>} and _headers
 //
-// Each Worker's folder holds its bundle and its wasm and nothing else: with `no_bundle`, wrangler uploads as modules
+// Each Worker's folder holds its bundle and nothing else: with `no_bundle`, wrangler uploads as modules
 // every file under the entry's folder (`base_dir`) that a module rule matches (`find_additional_modules`), so the
 // static assets, and the other Worker, live in sibling folders outside it.
 //
@@ -19,10 +18,9 @@
 // imports `@openartifactsai/host-plugin` (and `/testing`, `/contract`) from the repository's copy, wherever its file is.
 //
 // Aliases: `node:fs` and `node:fs/promises` (and the bare `fs`, `fs/promises`) become the SQLite file system of
-// packages/host-cloudflare/src/fs, for every importer but that file system itself; `@openartifactsai/wasm-sheets/node`
-// becomes packages/host-cloudflare/src/wasm/sheets.ts, whose `.wasm` import is left to workerd. Every other `node:*`
+// packages/host-cloudflare/src/fs, for every importer but that file system itself. Every other `node:*`
 // stays a workerd built-in (nodejs_compat).
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,7 +34,6 @@ const fsDir = join(pkg, 'fs') + '/';
 const dist = process.env.OA_BUILD_DIST?.trim() ? resolve(process.env.OA_BUILD_DIST.trim()) : join(here, 'dist');
 const server = join(repo, 'dist/server');
 const daemon = join(repo, 'dist/daemon');
-const wasm = join(repo, 'packages/wasm-sheets/generated/open_artifacts_sheets_bg.wasm');
 // The frame client's browser files (the inner shell, the page runtime, the comment views), built by `npm run build`.
 const frameClient = join(daemon, 'frame-host', 'client');
 // The bundled host plugins (`open-artifacts:plugins`).
@@ -101,7 +98,7 @@ async function buildInfo() {
   return {
     version,
     types,
-    frames: frameInfo(typesDir),
+    frames: frameInfo(),
     shellHtml: readFileSync(join(daemon, 'shell', 'index.html'), 'utf8'),
     homeHtml: readFileSync(join(daemon, 'home', 'index.html'), 'utf8'),
     // Named by the Worker when OA_PLUGINS uses a module this file does not export.
@@ -134,28 +131,9 @@ function hashOf(files) {
  * The frame engine's part of `open-artifacts:build`: the free-page type `page` (the Node site runs it the same way; the
  * frame types of a type catalog are a later step), and the frame client's files in the static assets.
  */
-function frameInfo(typesDir) {
+function frameInfo() {
+  // The video-only fork no longer ships the built-in free-page type.
   const types = [];
-  const dir = join(typesDir, 'page');
-  const manifest = JSON.parse(readFileSync(join(dir, 'artifact-type.json'), 'utf8'));
-  if (manifest.openArtifacts?.style !== 'page') throw new Error('build: artifact-types/page is not a page type (openArtifacts.style).');
-  const own = filesUnder(join(dir, 'artifact-type'), dir);
-  let indexHtml = null;
-  try {
-    indexHtml = readFileSync(join(dir, 'index.html'), 'utf8');
-  } catch {
-    indexHtml = null;
-  }
-  types.push({
-    id: 'page',
-    label: 'artifact-types/page',
-    fingerprint: hashOf([['index.html', Buffer.from(indexHtml ?? '-')], ...own]),
-    manifest,
-    skill: skillOf(dir, manifest),
-    indexHtml,
-    files: Object.fromEntries(own.map(([rel, bytes]) => [rel, bytes.toString('base64')])),
-    page: true,
-  });
   const client = filesUnder(frameClient, frameClient);
   return { types, client: { base: `/_open-artifacts/frame/${hashOf(client)}/`, files: client.map(([name]) => name) } };
 }
@@ -165,7 +143,6 @@ const aliases = {
   fs: join(fsDir, 'index.ts'),
   'node:fs/promises': join(fsDir, 'promises.ts'),
   'fs/promises': join(fsDir, 'promises.ts'),
-  '@openartifactsai/wasm-sheets/node': join(pkg, 'wasm/sheets.ts'),
 };
 const hostPluginApi = {
   '@openartifactsai/host-plugin': join(repo, 'packages/host-plugin/src/index.ts'),
@@ -198,13 +175,11 @@ async function bundle(entry, outfile) {
       {
         name: 'open-artifacts-cloudflare',
         setup(build) {
-          build.onResolve({ filter: /^(node:)?fs(\/promises)?$|^@openartifactsai\/wasm-sheets\/node$/ }, (args) => {
+          build.onResolve({ filter: /^(node:)?fs(\/promises)?$/ }, (args) => {
             if (args.importer.startsWith(fsDir)) return null;
             return { path: aliases[args.path] };
           });
           build.onResolve({ filter: /^(node:)?zlib$/ }, (args) => (args.importer === zlibShim ? null : { path: zlibShim }));
-          // The engine: a module workerd compiles at upload, beside the bundle.
-          build.onResolve({ filter: /\.wasm$/ }, () => ({ path: './sheets.wasm', external: true }));
           build.onResolve({ filter: /^open-artifacts:build$/ }, () => ({ path: 'open-artifacts:build', namespace: 'open-artifacts-build' }));
           build.onResolve({ filter: /^open-artifacts:plugins$/ }, () => ({ path: pluginsModule }));
           // A plugin imports the plugin API without installing it, wherever its file lives (as on the Node host):
@@ -215,7 +190,6 @@ async function bundle(entry, outfile) {
       },
     ],
   });
-  cpSync(wasm, join(dirname(outfile), 'sheets.wasm'));
   const out = Object.values(result.metafile.outputs)[0];
   const builtins = [...new Set(out.imports.filter((i) => i.external).map((i) => i.path))].sort();
   console.log(`build: ${relative(here, outfile)} ${(out.bytes / 1024 / 1024).toFixed(1)} MB from ${Object.keys(result.metafile.inputs).length} files; built-ins left to workerd: ${builtins.join(' ')}`);
@@ -228,7 +202,6 @@ const assets = join(dist, 'assets/_open-artifacts');
 mkdirSync(assets, { recursive: true });
 cpSync(join(server, 'editors'), join(assets, 'editors'), { recursive: true });
 cpSync(join(server, 'shell'), join(assets, 'shell'), { recursive: true });
-cpSync(join(server, 'support.js'), join(assets, 'support.js'));
 // The frame client under its content hash (the Worker fetches each file once per isolate and serves it itself, from the
 // artifact's object, `no-store`: the inner shell's addresses are relative to a page token; see src/frames.ts).
 cpSync(frameClient, join(dist, 'assets', info.frames.client.base), { recursive: true });
@@ -253,4 +226,4 @@ writeFileSync(
   ].join('\n'),
 );
 console.log(`build: host plugins from ${relative(here, pluginsModule) || pluginsModule}`);
-console.log(`build: sheets.wasm ${(statSync(wasm).size / 1024 / 1024).toFixed(1)} MB; ${info.types.length} types (${info.types.map((t) => t.id).join(', ')}); version ${info.version}; frame types ${info.frames.types.map((t) => t.id).join(', ')}, frame client at ${info.frames.client.base}`);
+console.log(`build: ${info.types.length} types (${info.types.map((t) => t.id).join(', ')}); version ${info.version}; frame types ${info.frames.types.map((t) => t.id).join(', ')}, frame client at ${info.frames.client.base}`);
