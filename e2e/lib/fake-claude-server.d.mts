@@ -11,6 +11,11 @@ export interface FakeClaudeArtifactOptions {
   blobs?: Record<string, { bytes: string | Buffer; type: string }>;
   /** `false`: no Claude editor files (`index.html`, `SKILL.md`, `artifact-type/app.js`) beside the project. */
   editor?: boolean;
+  /**
+   * A page of one file: `_files.json` refuses (403, claude.ai's "Unavailable" page) and `/_f/<ver>/` serves this
+   * document (`text/html`); `files` and `editor` are not used.
+   */
+  document?: string | Buffer;
   /** The content origin answers this status for everything instead (an artifact not shared publicly: 403). */
   current?: number;
 }
