@@ -57,7 +57,7 @@ function makeFakeRepo({ builtEditors = ['design', 'whiteboard', 'motion'] } = {}
 
 describe('vendor-types completeness checks', () => {
   it('does not retain removed design, slide or artboard workspaces', () => {
-    for (const name of ["design-core","slides-core","dc","canvas-engine","wasm-canvas","export-kit"]) {
+    for (const name of ["design-core","slides-core","dc","canvas-engine","wasm-canvas","export-kit","docs-core","sheets-core","wasm-sheets"]) {
       assert.equal(existsSync(join(REPO, 'packages', name)), false, name);
     }
   });

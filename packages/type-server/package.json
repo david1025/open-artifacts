@@ -16,13 +16,9 @@
     "@openartifactsai/server-sdk": "0.26.2",
     "@openartifactsai/runtime": "0.26.2",
     "@openartifactsai/design-system-core": "0.26.2",
-    "@openartifactsai/docs-core": "0.26.2",
-    "@openartifactsai/sheets-core": "0.26.2",
-    "@openartifactsai/wasm-sheets": "0.26.2",
     "@openartifactsai/motion-core": "0.26.2",
     "@openartifactsai/motion-stage": "0.26.2",
-    "acorn": "8.19.0",
-    "pdfjs-dist": "6.4.299"
+    "acorn": "8.19.0"
   },
   "license": "Apache-2.0"
 }

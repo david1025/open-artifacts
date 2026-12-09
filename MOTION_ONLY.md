@@ -57,3 +57,7 @@ Removed the legacy dashboard-only connector-sharing implementation, its routes n
 Deleted design-core, slides-core, dc (artboard runtime), canvas-engine, wasm-canvas and export-kit, which no retained workspace declares as a dependency after the type registry was simplified. Motion retains its own motion-export and wasm-export packages; design-system-core remains because shared editor-kit uses it. The dead artboard build entry is removed. The lockfile and npm/WASM target lists are updated; CI asserts the six directories remain absent and adds the film upgrade regression tests. Docs and Sheets server implementations and their cores are still present, pending extraction from the shared server. Rust workspace sources and lockfile remain unchanged. The full upstream edition is not a supported build on this fork.
 
 中文：本轮物理删除 Design/Slides 核心、通用画板运行时、画布引擎及画布 WASM、旧导出工具包。保留 Motion 专属视频导出和设计系统公共依赖，未删除 Docs/Sheets 服务端及其核心。下一轮继续解耦，不以跳过类型检查代替修复。
+
+## P0.3d.2: remove Docs and Sheets server implementations
+
+Removed Docs/Sheets host, stores, HTTP and agent action dispatch, CLI commands, dedicated document-comment creation and build targets. Motion retains its shared comment replies, upload, project DB, history and export. Removed docs-core, sheets-core, wasm-sheets and PDF.js dependencies. Shared protocol and frontend compatibility types remain, as does the design-system core needed by editor-kit. Historical Rust sources remain. Dedicated removed-feature tests are deleted; Motion CI and type checking remain enabled.

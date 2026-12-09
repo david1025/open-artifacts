@@ -84,17 +84,8 @@ import { sendArchive } from './archive.ts';
 import { ConnectorsHost } from './connectors.ts';
 import { DaemonConnectors, daemonMcpApiOf, type ConnectorsLike } from '@openartifactsai/server-sdk/connectors/daemon';
 import { McpError } from './mcp-client.ts';
-import { SHEET_API, SHEET_WALKTHROUGH_EVENT, type SheetReadRequest, type SheetSendRequest, type SheetWalkthrough, type WidgetRequest } from '@openartifactsai/runtime/sheet-api';
-import { SheetRefusalError } from '@openartifactsai/sheets-core';
-import { SheetStore, type Viewer as SheetViewer } from './sheets/store.ts';
 import { upgradeFilm } from './upgrade-cli.ts';
-import { SHEET_ACTIONS, SheetsCommandError, assertSheetFor, isSheetsCommand, runSheetCall, type SheetCall, type SheetCallHost } from './sheets/cli.ts';
-import { DOC_API, type DocCallRequest, type DocHistoryRequest, type DocReadRequest, type DocRestoreRequest, type DocSessionRequest, type DocVersionRequest } from '@openartifactsai/runtime/doc-api';
-import { DocHost, DocRequestError } from './docs/host.ts';
-import { DOC_ACTIONS, type DocActionName, isDocAction, runDocAction } from './docs/actions.ts';
 import { DESIGN_ACTIONS, ShowArgsError, ShownPlace, showPlaceOf } from './show.ts';
-import { exportDocFile, importDocFile, DocTransferError } from './docs/transfer.ts';
-import { formatOf } from './docs/import.ts';
 import { SAMPLE_ROUTES, handleSample, sampleApiOf } from './sample.ts';
 
 /** Version reported by `/__open-artifacts/health`. */
@@ -200,21 +191,12 @@ export interface TypeAction {
  * types a server hosts; this is the list per type, for a caller that must know whose action is whose.
  */
 export function actionsOfType(type: TypeName): readonly TypeAction[] {
-  const own: readonly TypeAction[] = type === 'sheets' ? SHEET_ACTIONS : type === 'docs' ? DOC_ACTIONS : type === 'design' ? DESIGN_ACTIONS : type === 'motion' ? MOTION_ACTIONS : [];
+  const own: readonly TypeAction[] = type === 'motion' ? MOTION_ACTIONS : [];
   return [...SERVER_ACTIONS, ...own];
 }
 
 /** Snapshots kept per artifact under `_agent/snapshots/`; older ones are removed. */
 const SNAPSHOTS_KEPT = 20;
-/** Whether a doc import of `name` with these bytes is a PDF (what an unknown format is, the import itself says). */
-function isPdfImport(name: string, bytes: Uint8Array): boolean {
-  try {
-    return formatOf(name.trim(), bytes) === 'pdf';
-  } catch {
-    return false;
-  }
-}
-
 /** Reason phrases of the statuses a refused WebSocket handshake answers. */
 const STATUS_TEXT: Record<number, string> = { 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found', 500: 'Internal Server Error' };
 
@@ -488,10 +470,6 @@ class OpenArtifacts {
   db: DbHost | null = null;
   /** Version history (see `history-host.ts`). */
   history: HistoryHost | null = null;
-  /** The workbook of a Sheet (`sheets/store.ts`). */
-  sheet: SheetStore | null = null;
-  /** The doc of a Docs artifact (`docs/host.ts`). */
-  doc: DocHost | null = null;
   /** Requests being answered for it now (hosted idle close waits for them). */
   inFlight = 0;
   /**
@@ -772,47 +750,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     return host;
   };
 
-  /** A page's person as a Sheet knows them. */
-  const sheetViewer = (who: Viewer): SheetViewer => ({ id: who.id, name: who.name, canEdit: canEdit(who.role), isOwner: who.role === 'owner' });
-
-  /** A Sheet's workbook, its edits reported to the daemon and an import handed to the agent. */
-  const makeSheetStore = (artifact: OpenArtifacts): SheetStore =>
-    new SheetStore({
-      root: artifact.root,
-      title: artifact.title,
-      ownerId: viewer.id,
-      ownerName: ownerOf(artifact.id).name,
-      ...(eventsMode ? { watch: 'events' as const } : {}),
-      sendToAgent: async (request) => {
-        if (!(await refreshStatus(artifact)).available) return false;
-        const result = await sendToAgent({ root: artifact.root, artifactId: artifact.id, request: normalizeRequest(request, 'send'), daemon });
-        return result.status === 'delivered' || result.status === 'queued';
-      },
-      log: (line) => log(`${artifact.id}: ${line}`),
-    });
-
-  /** A Docs artifact's doc, its writes heard by every page and reported to the daemon. */
-  const makeDocHost = (artifact: OpenArtifacts): DocHost =>
-    new DocHost({
-      root: artifact.root,
-      owner: { id: viewer.id, name: ownerOf(artifact.id).name },
-      // The folder's only writer locks within this process; on this computer the agent's script may write it too.
-      lock: commentLock,
-      outsideWrite: () => {
-        artifact.externalAt = Date.now();
-        void refreshStatus(artifact).catch(() => undefined);
-      },
-      emit: (frame, except) => {
-        emit(artifact, 'doc', frame, except);
-        if (frame.kind === 'project' && artifact.title !== frame.project.name) {
-          artifact.title = frame.project.name;
-          void reportTouch(daemon, artifact.id, '', ['doc/doc.json'], artifact.title);
-        }
-        if (frame.kind === 'tab') void reportTouch(daemon, artifact.id, frame.by === 'agent' ? 'agent' : 'owner', [`doc/tabs/${frame.tab}.json`]);
-      },
-      log: (line) => log(`${artifact.id}: ${line}`),
-    });
-
   /**
    * The version history of an artifact. A restore is written the way pages'
    * writes are (events for every page, the daemon told), then recorded.
@@ -865,18 +802,15 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       return () => undefined;
     }
     let closed = false;
-    let closeSheet: (() => void) | null = null;
     let expiry: NodeJS.Timeout | undefined;
     const detach = (): void => {
       if (closed) return;
       closed = true;
       clearTimeout(expiry);
-      closeSheet?.();
       if (artifact.clients.get(id) === client) {
         artifact.clients.delete(id);
         artifact.usedAt.delete(id);
       }
-      artifact.doc?.release(id);
       peerViewers.delete(`${artifact.id}\0${id}`);
       if (artifact.peers.delete(id)) emit(artifact, 'peers', peerList(artifact));
       if (artifact.clients.size === 0) {
@@ -902,10 +836,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     if (!closed) {
       client.send('agent', agentFor(artifact.id, client.viewer, await refreshStatus(artifact)));
       client.send('peers', peerList(artifact));
-      if (artifact.doc) client.send('doc', { kind: 'stream' });
     }
-    // A Sheet's stream: a snapshot and the clock first, then a frame per edit.
-    if (!closed && artifact.sheet) closeSheet = artifact.sheet.open(sheetViewer(client.viewer), (frame) => client.send('sheet', frame));
     return detach;
   };
 
@@ -1008,19 +939,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
         .catch(() => undefined);
     }
     if (artifact.watcher || artifact.statusTimer || artifact.watching) return;
-    if (artifact.sheet || artifact.doc) {
-      // A Sheet's or a doc's files change through its store or host, which tells the pages itself. A doc's store also
-      // reads again what the agent's script wrote outside the server (it could not reach it), and its host looks for
-      // such writes while pages are open. In events mode the server is the only writer, and the status is told when it
-      // changes (`refreshStatus`, `agentChanged`), not polled.
-      if (eventsMode) {
-        artifact.watching = true;
-        return;
-      }
-      artifact.doc?.startNoticing();
-      artifact.statusTimer = setInterval(() => refreshStatus(artifact).catch(() => undefined), 3_000);
-      return;
-    }
     artifact.listing = await artifact.store.list();
     const project = join(artifact.root, PROJECT_DIR);
     await mkdir(project, { recursive: true });
@@ -1053,7 +971,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
 
   const stopWatching = (artifact: OpenArtifacts): void => {
     artifact.watching = false;
-    artifact.doc?.stopNoticing();
     artifact.watcher?.close();
     artifact.watcher = null;
     if (artifact.statusTimer) clearInterval(artifact.statusTimer);
@@ -1130,10 +1047,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       artifact = new OpenArtifacts(id, randomBytes(16).toString('hex'), type, root, title, workspace);
       byId.set(id, artifact);
       byToken.set(artifact.token, artifact);
-      // A Sheet keeps its own versions: its edit log. A doc keeps its own versions, per tab.
-      if (TYPES[type].store === 'workbook') artifact.sheet = makeSheetStore(artifact);
-      else if (TYPES[type].store === 'doc') artifact.doc = makeDocHost(artifact);
-      else artifact.history = makeHistoryHost(artifact);
+      artifact.history = makeHistoryHost(artifact);
       if (TYPES[type].store === 'db' || TYPES[type].comments) artifact.db = makeDbHost(artifact);
     } else {
       artifact.title = title;
@@ -1177,7 +1091,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     stopIdle(artifact);
     stopWatching(artifact);
     artifact.db?.stop();
-    artifact.sheet?.close();
     for (const client of artifact.clients.values()) client.end();
     sharing.detach(id);
     byId.delete(id);
@@ -1299,103 +1212,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     if (req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'not_writer', 'Cross-site write refused.');
   };
 
-  /** The `sheet` capability's routes (SHEET_API). */
-  const handleSheet = async (artifact: OpenArtifacts, route: string, req: IncomingMessage, res: ServerResponse, url: URL, who: Viewer): Promise<void> => {
-    const sheet = artifact.sheet;
-    if (!sheet) throw new HttpError(404, 'not_found', 'This artifact is not a Sheet.');
-    if (req.method !== 'POST') throw new HttpError(405, 'invalid', 'POST only.');
-    const person = sheetViewer(who);
-    switch (route) {
-      case SHEET_API.read:
-        return sendJson(res, 200, sheet.read(await readJson<SheetReadRequest>(req, 64 * 1024 * 1024), person));
-      case SHEET_API.send: {
-        const request = await readJson<SheetSendRequest>(req, 64 * 1024 * 1024);
-        // A refresh of a connected table goes to the agent, which the store waits to hand it to.
-        const answer = typeof request === 'object' && request !== null && 'kind' in request && request.kind === 'refreshConnectedTable' ? await sheet.refreshConnectedTable(request, person) : sheet.send(request, person);
-        if (answer.kind === 'saved') {
-          void reportTouch(daemon, artifact.id, who.role === 'owner' ? 'owner' : who.name, ['sheet/edits.jsonl']);
-          artifact.title = sheet.title;
-        }
-        return sendJson(res, 200, answer);
-      }
-      case SHEET_API.widget:
-        return sendJson(res, 200, sheet.widget(await readJson<WidgetRequest>(req, 64 * 1024 * 1024), person));
-      default: {
-        const bytes = await readBody(req, MAX_UPLOAD);
-        try {
-          return sendJson(res, 200, await sheet.importFile(url.searchParams.get('name') ?? '', bytes));
-        } catch (error) {
-          if (error instanceof SheetRefusalError) throw new HttpError(400, 'invalid', error.message, { ...error.body });
-          throw error;
-        }
-      }
-    }
-  };
-
-  /** The `doc` capability's routes (DOC_API). */
-  const handleDoc = async (artifact: OpenArtifacts, route: string, req: IncomingMessage, res: ServerResponse, url: URL, who: Viewer): Promise<void> => {
-    const doc = artifact.doc;
-    if (!doc) throw new HttpError(404, 'not_found', 'This artifact is not a doc.');
-    try {
-      if (route === DOC_API.exportFile) {
-        if (!mayExport(artifact.id, who)) {
-          // A host's refusal in the words its Shell uses for every other export (`cloud-provider.ts`).
-          if (hosting) throw new HttpError(403, 'not_writer', who.role === 'viewer' ? 'The owner has not let viewers download or export this artifact.' : 'You cannot export this document.');
-          throw new HttpError(403, 'not_granted', 'Only the owner can export this document.');
-        }
-        if (req.method !== 'GET') throw new HttpError(405, 'invalid', 'GET required.');
-        // A PDF prints in Chrome on the server's computer.
-        if (hosting && url.searchParams.get('format') === 'pdf') throw unsupported('A PDF export');
-        const owner = ownerOf(artifact.id);
-        doc.store.sync();
-        const file = await exportDocFile(doc.store, { id: owner.id, name: owner.name }, url.searchParams);
-        return send(res, 200, file.bytes, file.mime, {
-          'content-disposition': `attachment; filename="${file.name.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-          'x-doc-export-notes': encodeURIComponent(JSON.stringify(file.notes)),
-          'cache-control': 'no-store',
-        });
-      }
-      if (req.method !== 'POST') throw new HttpError(405, 'invalid', 'POST only.');
-      if (route === DOC_API.importFile) {
-        if (!canEdit(who.role)) throw new HttpError(403, 'not_writer', 'Only editors can import a file.');
-        const bytes = await readBody(req, MAX_UPLOAD);
-        // A host that cannot read PDFs says so, and how to get the PDF in all the same.
-        if (hosting?.pdfImport === false && isPdfImport(url.searchParams.get('name') ?? '', bytes)) {
-          throw new HttpError(400, 'unsupported', 'Importing a PDF is not available on this host. Import it into a doc in Open Artifacts on your own computer, then publish that doc here.');
-        }
-        const answer = await artifact.run(async () => importDocFile(doc, url.searchParams, bytes));
-        return sendJson(res, 200, answer);
-      }
-      const body = await readJson<Record<string, unknown>>(req, 64 * 1024 * 1024);
-      switch (route) {
-        case DOC_API.session:
-          return sendJson(res, 200, doc.session((body as unknown as DocSessionRequest).client, who));
-        case DOC_API.read:
-          return sendJson(res, 200, doc.read((body as unknown as DocReadRequest).tab, who));
-        case DOC_API.call: {
-          const request = body as unknown as DocCallRequest & { client?: string };
-          const answer = await artifact.run(async () => doc.call(request, typeof request.client === 'string' ? request.client : '', who));
-          if (answer.verdict === 'allow' && artifact.title !== doc.title) artifact.title = doc.title;
-          return sendJson(res, 200, answer);
-        }
-        case DOC_API.history:
-          return sendJson(res, 200, doc.history((body as unknown as DocHistoryRequest).tab));
-        case DOC_API.version: {
-          const request = body as unknown as DocVersionRequest;
-          return sendJson(res, 200, doc.version(request.tab, Number(request.rev)));
-        }
-        default: {
-          const request = body as unknown as DocRestoreRequest;
-          return sendJson(res, 200, await artifact.run(async () => doc.restore(request.tab, Number(request.rev), typeof request.ifRev === 'number' ? request.ifRev : undefined, who)));
-        }
-      }
-    } catch (error) {
-      if (error instanceof DocRequestError) throw new HttpError(error.status, error.code === 'guard_mismatch' ? 'conflict' : error.code === 'not_writer' ? 'not_writer' : error.status === 404 ? 'not_found' : 'invalid', error.message, { code: error.code });
-      if (error instanceof DocTransferError) throw new HttpError(error.status, 'invalid', error.message, { code: error.code });
-      throw error;
-    }
-  };
-
   const handleApi = async (artifact: OpenArtifacts, route: string, req: IncomingMessage, res: ServerResponse, url: URL, who: Viewer = viewer): Promise<void> => {
     const method = req.method ?? 'GET';
     // The Shell's broker calls from the Shell's origin: let it read the answers.
@@ -1463,8 +1279,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
             ...(artifact.type === 'design' && who.role === 'owner' && !hosting ? { systemCopy: true } : {}),
             ...(artifact.db ? { db: artifact.db.documents, comments: TYPES[artifact.type].comments === true } : {}),
             ...(artifact.history ? { history: true } : {}),
-            ...(artifact.sheet ? { sheet: true } : {}),
-            ...(artifact.doc ? { doc: true } : {}),
             // The editor's `sample` (`_api/sample`): the owner's, where a daemon serves models.
             ...(who.role === 'owner' && !hosting && sampleApiOf(daemon) ? { sample: true } : {}),
           },
@@ -1663,21 +1477,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
         return sendJson(res, 200, { ok: true });
       }
 
-      case SHEET_API.read:
-      case SHEET_API.send:
-      case SHEET_API.widget:
-      case SHEET_API.importFile:
-        return handleSheet(artifact, route, req, res, url, who);
-      case DOC_API.session:
-      case DOC_API.read:
-      case DOC_API.call:
-      case DOC_API.history:
-      case DOC_API.version:
-      case DOC_API.restore:
-      case DOC_API.importFile:
-      case DOC_API.exportFile:
-        return handleDoc(artifact, route, req, res, url, who);
-
       default:
         if (artifact.history && (await artifact.history.handle(route, req, res, url, who))) return;
         if (artifact.db && (await artifact.db.handle(route, req, res, url, who.role === 'owner' ? undefined : { name: who.name, client: author, id: who.id, role: who.role }))) return;
@@ -1741,10 +1540,8 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     snapshotTokens.add(token);
     let png: Buffer;
     try {
-      const sheets = artifact.sheet?.agentRead({ kind: 'readSheets' }, artifact.sheet.revision).sheets;
       png = await snapshotPage(chrome, {
         url: new URL(`${artifact.type}/${token}/`, baseUrl).href, width, height,
-        ...(Array.isArray(sheets) && sheets.length > 0 && { ready: "document.querySelector('[role=gridcell]') !== null" }),
       });
     } catch (error) {
       throw new HttpError(500, 'failed', `snapshot: ${error instanceof Error ? error.message : String(error)}`);
@@ -1774,93 +1571,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     return { root, open, type };
   };
 
-  /**
-   * A Sheet's call (`read`, `update`, `batch`, `widget`, `info`, `export`): on the open Sheet's store, so its pages
-   * hear of an update at once, or on one made for the call when the Sheet is not open here.
-   */
-  /**
-   * Gives a walkthrough to the page the owner used last (the latest to connect or tell its presence). False when the
-   * owner has no page of the Sheet open: guests never get one.
-   */
-  const showWalkthrough = (artifact: OpenArtifacts, walkthrough: SheetWalkthrough): boolean => {
-    let chosen: Client | undefined;
-    let latest = -1;
-    for (const [id, client] of artifact.clients) {
-      if (client.viewer.role !== 'owner') continue;
-      const at = artifact.usedAt.get(id) ?? 0;
-      if (at >= latest) {
-        chosen = client;
-        latest = at;
-      }
-    }
-    chosen?.send(SHEET_WALKTHROUGH_EVENT, walkthrough);
-    return chosen !== undefined;
-  };
-
-  const runSheetAction = async (name: SheetCall['name'], body: Partial<ActionRequest>, res: ServerResponse): Promise<void> => {
-    const { root, open, type } = await callTargetOf(body);
-    if (type !== 'sheets' || !hosted.has(type)) throw new HttpError(404, 'unknown_action', `No action ${name}: ${root} is not a Sheet.`);
-    const call: SheetCall = { name, args: body.args && typeof body.args === 'object' ? (body.args as SheetCall['args']) : {} };
-    // A path on the server (an export's file, a chart's code file) is the host's computer, not the agent's.
-    if (hosting && ((name === 'export' && (call.args as Record<string, unknown>).file !== undefined) || JSON.stringify(call.args).includes('"codeFile"'))) {
-      throw unsupported('A file path in a Sheet call');
-    }
-    // An open Sheet has a page to link to and may have the owner's page to show a walkthrough on; one made for the
-    // call has neither.
-    const host: SheetCallHost = open ? { artifactUrl: pageUrl(open), workspace: open.workspace, showWalkthrough: (walkthrough) => showWalkthrough(open, walkthrough) } : {};
-    const run = (store: SheetStore): unknown => runSheetCall(store, call, host);
-    try {
-      assertSheetFor(root, call);
-      if (open?.sheet) {
-        const sheet = open.sheet;
-        const answer = await open.run(async () => run(sheet));
-        if (name === 'update' || name === 'batch') {
-          open.externalAt = Date.now();
-          void refreshStatus(open).catch(() => undefined);
-          open.title = sheet.title;
-        }
-        return sendJson(res, 200, answer);
-      }
-      const store = new SheetStore({ root, ownerId: viewer.id, ownerName: ownerOf(open?.id ?? (typeof body.id === 'string' ? body.id : undefined)).name, log });
-      try {
-        return sendJson(res, 200, run(store));
-      } finally {
-        store.close();
-      }
-    } catch (error) {
-      if (error instanceof SheetRefusalError) throw new HttpError(409, 'refused', error.message, { ...error.body });
-      if (error instanceof SheetsCommandError) throw new HttpError(400, 'invalid_argument', error.message, { code: error.code });
-      throw error;
-    }
-  };
-
-  /**
-   * A doc's call (`read`, `update`, `create`, `delete`, `batch`, `export`, `import`): on the open doc's host, so its
-   * pages hear of a write at once, or on the folder when the doc is not open here.
-   */
-  const runDocCall = async (name: DocActionName, body: Partial<ActionRequest>, res: ServerResponse): Promise<void> => {
-    const { root, open, type } = await callTargetOf(body);
-    if (type !== 'docs' || !hosted.has(type)) throw new HttpError(404, 'unknown_action', `No action ${name}: ${root} is not a doc.`);
-    const args = body.args && typeof body.args === 'object' ? (body.args as Record<string, unknown>) : {};
-    if (hosting) {
-      // Server paths (import's file, export's out), Chrome (a PDF), and a copy beside the folder (no artifact of the host's).
-      if (name === 'import' || (name === 'export' && args.out !== undefined)) throw unsupported(`A file path in the doc's ${name}`);
-      if (name === 'export' && args.format === 'pdf') throw unsupported('A PDF export');
-      if (name === 'duplicate') throw unsupported("The doc's duplicate");
-    }
-    const named = ownerOf(open?.id ?? (typeof body.id === 'string' ? body.id : undefined));
-    const owner = { id: named.id, name: named.name };
-    const answer = open?.doc
-      ? await open.run(async () => runDocAction(name, args, { root, owner, host: open.doc!, workspace: open.workspace }))
-      : await runDocAction(name, args, { root, owner, workspace: open?.workspace });
-    if (open?.doc) {
-      open.externalAt = Date.now();
-      void refreshStatus(open).catch(() => undefined);
-      open.title = open.doc.title;
-    }
-    return sendJson(res, answer.status, answer.body);
-  };
-
   /** A design's `show`: its open pages bring the place into view (they follow the agent there). */
   const runShow = async (body: Partial<ActionRequest>, res: ServerResponse): Promise<void> => {
     const { root, open, type } = await callTargetOf(body);
@@ -1884,13 +1594,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
   const runAction = async (name: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const body = await readJson<Partial<ActionRequest>>(req, 64 * 1024 * 1024);
     if (name.startsWith('open-artifacts.')) return runReserved(name, body, res);
-    const sheetAction = isSheetsCommand(name) && SHEET_ACTIONS.some((action) => action.name === name);
-    if (sheetAction || isDocAction(name)) {
-      // read, update, batch and export are both a Sheet's and a doc's: the folder's type says whose.
-      if (!isDocAction(name)) return runSheetAction(name as SheetCall['name'], body, res);
-      if (!sheetAction || (await callTargetOf(body)).type === 'docs') return runDocCall(name, body, res);
-      return runSheetAction(name as SheetCall['name'], body, res);
-    }
     if (name === 'show') return runShow(body, res);
     const motionAction = MOTION_ACTIONS.some((action) => action.name === name);
     if (!motionAction && !SERVER_ACTIONS.some((action) => action.name === name)) throw new HttpError(404, 'unknown_action', `No action ${name}.`);
@@ -2027,7 +1730,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
           artifacts: [...byId.values()].map((a) => ({ id: a.id, type: a.type, root: a.root, title: a.title, url: pageUrl(a), pages: a.clients.size })),
         });
       case 'actions':
-        if (req.method === 'GET') return sendJson(res, 200, { actions: [...SERVER_ACTIONS, ...(hosted.has('design') ? DESIGN_ACTIONS : []), ...(hosted.has('sheets') ? SHEET_ACTIONS : []), ...(hosted.has('docs') ? DOC_ACTIONS : []), ...(hosted.has('motion') ? MOTION_ACTIONS : [])] });
+        if (req.method === 'GET') return sendJson(res, 200, { actions: [...SERVER_ACTIONS, ...(hosted.has('motion') ? MOTION_ACTIONS : [])] });
         throw new HttpError(404, 'unknown_action', 'Name the action: /__open-artifacts/actions/<name>.');
       default:
         // Reserved `open-artifacts.*` actions (db, comments) are answered in runReserved.
@@ -2357,9 +2060,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
 
     // A page loaded for a snapshot must not change anything (its view context is not the person's).
     if (rel.startsWith('_api/') && snapshot && req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
-      // The sheet reads both its workbook and chart projections with POST. Widget writes are refused for a viewer.
-      if (req.method === 'POST' && [SHEET_API.read, SHEET_API.widget, DOC_API.session, DOC_API.read, DOC_API.history, DOC_API.version].some(route => route === rel))
-        return handleApi(artifact, rel, req, res, url, { ...who, role: 'viewer' });
       req.resume();
       return sendJson(res, 200, { ok: true });
     }
@@ -2368,22 +2068,6 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       && who.role === 'owner' && (hosting !== null || sharing.isLocal(req)) && !snapshot;
     // LAN sharing from the frame: not hosted (the host shares through its own Shell).
     const canManageFrameShare = frameOwner && !hosting;
-    if (artifact.doc && (rel === '_api/frame/duplicate' || rel === '_api/frame/archive')) {
-      if (!frameOwner) throw new HttpError(403, 'not_granted', 'Only the local owner can copy this document.');
-      if (rel.endsWith('/archive')) return sendArchive(req, res, artifact.root);
-      // The copy would be a folder beside this one that the host knows nothing of: its Library duplicates instead.
-      if (hosting) throw unsupported("The doc's duplicate");
-      if (req.method !== 'POST') throw new HttpError(405, 'invalid', 'POST required.');
-      assertSameOrigin(artifact, req);
-      const args = await readJson<Record<string, unknown>>(req, 2048);
-      const answer = await artifact.run(() => runDocAction('duplicate', args, { root: artifact.root, owner: viewer, host: artifact.doc!, workspace: artifact.workspace }));
-      if (answer.status !== 201) return sendJson(res, answer.status, answer.body);
-      const copy = await open({
-        root: String(answer.body.root), type: 'docs', title: String(answer.body.name),
-        ...(artifact.workspace ? { workspaceDirectory: artifact.workspace.identity } : {}),
-      });
-      return sendJson(res, 201, { url: copy.pageUrl });
-    }
     if (rel === FRAME_SHARE_PATH) {
       if (hosting) throw unsupported('LAN sharing');
       if (!canManageFrameShare)

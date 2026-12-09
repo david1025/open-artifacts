@@ -4,7 +4,6 @@
  * TypeScript code imports:
  *
  *   crates/open-artifacts-export    → packages/wasm-export/generated/    export packing (zip, PDF, PNG), run in a Worker
- *   crates/open-artifacts-sheets    → packages/wasm-sheets/generated/    the Sheets workbook engine, run in a Worker
  *   crates/open-artifacts-motion    → packages/wasm-motion/generated/    Motion GIF and MOV encoding, flash analysis
  *
  * Each package gets the wasm-bindgen glue (`<crate>.js` + `.d.ts`) and the
@@ -34,7 +33,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** Crate → the package folder it is built into, and how wasm-opt optimizes it. */
 const CRATES = {
   'open-artifacts-export': { pkg: 'packages/wasm-export', opt: '-O3' },
-  'open-artifacts-sheets': { pkg: 'packages/wasm-sheets', opt: '-O3', file: true },
   'open-artifacts-motion': { pkg: 'packages/wasm-motion', opt: '-O3' },
 };
 

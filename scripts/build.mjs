@@ -28,7 +28,6 @@ import { build as esbuild } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { chmod, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { missingTypeServerFiles, selectBuildTypeIds, NON_MOTION_SERVER_ASSETS } from './vendor-types.mjs';
@@ -71,35 +70,10 @@ async function buildCli() {
     logLevel: 'warning',
   });
   await chmod(outfile, 0o755);
-  // The workbook engine, read from beside the bundle (`@openartifactsai/wasm-sheets/node`).
-  if (!motionOnly) await cp(join(ROOT, 'packages/wasm-sheets/generated/open_artifacts_sheets_bg.wasm'), join(OUT, 'sheets.wasm'));
   // The page `stills` loads a motion artifact into in a headless Chromium: the stage runtime and its driver, in one file.
   const { buildToolsPage } = await import('../packages/motion-stage/src/build.ts');
   const { STILLS_TOOLS_PAGE } = await import('../packages/motion-stage/src/stills.ts');
   await writeFile(join(OUT, STILLS_TOOLS_PAGE), await buildToolsPage());
-}
-
-/**
- * PDF.js on its own, loaded only when a PDF is imported (type-server/src/docs/import-pdf.ts looks for
- * pdf-reader.mjs and pdf-cmaps/ beside the CLI). Its canvas is optional, for drawing pages, which an import doesn't do.
- */
-async function buildPdfReader() {
-  await rm(join(OUT, 'pdf-cmaps'), { recursive: true, force: true });
-  await esbuild({
-    entryPoints: [join(ROOT, 'packages/type-server/src/docs/pdf-reader.ts')],
-    outfile: join(OUT, 'pdf-reader.mjs'),
-    bundle: true,
-    minify: true,
-    format: 'esm',
-    platform: 'node',
-    target: 'node22',
-    external: ['@napi-rs/canvas'],
-    legalComments: 'none',
-    logLevel: 'warning',
-    banner: { js: '// PDF.js (Apache-2.0), bundled for importing PDFs into a doc.' },
-  });
-  const pdfjs = dirname(createRequire(join(ROOT, 'packages/type-server/package.json')).resolve('pdfjs-dist/package.json'));
-  await cp(join(pdfjs, 'cmaps'), join(OUT, 'pdf-cmaps'), { recursive: true });
 }
 
 async function buildEditors() {
@@ -197,7 +171,6 @@ if (motionOnly) {
   for (const name of NON_MOTION_SERVER_ASSETS) await rm(join(OUT, name), { recursive: true, force: true });
 }
 if (wants('cli')) await buildCli();
-if (wants('cli') && !motionOnly) await buildPdfReader();
 if (wants('editors')) await buildEditors();
 const copyTypes = wants('types') || ['editors', 'cli'].includes(only);
 if (wants('shell') || (copyTypes && !existsSync(join(OUT, 'shell/index.html')))) {

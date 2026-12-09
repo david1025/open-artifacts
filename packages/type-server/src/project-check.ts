@@ -13,8 +13,6 @@ import { readDbFiles } from './db-host.ts';
 import { staleCopyFindings } from './ds-sync.ts';
 import { mimeOf } from './http.ts';
 import { ArtifactStore, blobFilenames } from './store.ts';
-import { EDITS_FILE, META_FILE, SHEET_DIR } from './sheets/store.ts';
-import { readDocFiles } from './docs/type.ts';
 import { TYPES, type CheckContext, type CheckFinding, type TypeName } from './types.ts';
 
 /** Every file under `project/` with its size, and the symbolic links met (never followed). */
@@ -123,19 +121,6 @@ export async function checkContextOf(root: string, type: TypeName): Promise<Chec
   return context;
 }
 
-/** A Sheet's meta and edit log (`sheet/`), the files its check reads. */
-function readSheetFiles(root: string): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const name of [META_FILE, EDITS_FILE]) {
-    try {
-      files.set(name, readFileSync(join(root, SHEET_DIR, name), 'utf8'));
-    } catch {
-      // Not there yet.
-    }
-  }
-  return files;
-}
-
 /**
  * Checks one artifact folder: the text files the check read, and the findings. `staleCopies: false` leaves out the
  * stale-copy notes, which read the source folder an installed design system records (a hosted server reads no
@@ -143,9 +128,8 @@ function readSheetFiles(root: string): Map<string, string> {
  */
 export async function runCheck(root: string, type: TypeName, { staleCopies = true }: { staleCopies?: boolean } = {}): Promise<{ files: Map<string, string>; findings: CheckFinding[] }> {
   // A db-backed type is checked from its documents (paths already start with `db/` in findings).
-  const store = TYPES[type].store;
-  const files =
-    store === 'db' ? readDbFiles(root) : store === 'workbook' ? readSheetFiles(root) : store === 'doc' ? readDocFiles(root) : await new ArtifactStore(root).readProject();
+  if (type !== 'motion') throw new Error(`Unsupported artifact type: ${type}`);
+  const files = readDbFiles(root);
   const findings = TYPES[type].check(files, await checkContextOf(root, type));
   if (staleCopies) try {
     findings.push(...staleCopyFindings(root, type));

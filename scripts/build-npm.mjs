@@ -55,14 +55,11 @@ const LIBRARIES = [
   'editor-kit',
   'design-system-core',
   'live-store',
-  'sheets-core',
-  'docs-core',
   'motion-core',
   'motion-stage',
   'motion-audio',
   'motion-export',
   'wasm-export',
-  'wasm-sheets',
   'wasm-motion',
 ];
 /** Imported by a library but left to the app that uses it, which brings its own copy. */

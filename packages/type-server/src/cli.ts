@@ -3,7 +3,7 @@
  * `open-artifacts-type-server`: the command line an agent uses to work on Design and
  * Design System artifacts.
  *
- *     open-artifacts-type-server open <dir> [--type design|design-system|slides|whiteboard|data|sheets|docs|motion] [--title T] [--browser] [--lan]
+ *     open-artifacts-type-server open <dir> [--type motion] [--title T] [--browser] [--lan]
  *     open-artifacts-type-server check <dir> [--json]
  *     open-artifacts-type-server generate <dir>
  *     open-artifacts-type-server upload <dir> <file>… [--group G] [--name N]
@@ -48,7 +48,7 @@ import { cmdReadDb, cmdWriteDb } from './db-cli.ts';
 import { cmdShare, formatShare, sharedPort } from './share-cli.ts';
 import type { ShareChange, ShareViewFull } from './sharing.ts';
 import { cmdHistory } from './history-cli.ts';
-import { cmdCommentAdd, cmdComments, cmdCommentReply, cmdCommentResolve } from './comments-cli.ts';
+import { cmdComments, cmdCommentReply, cmdCommentResolve } from './comments-cli.ts';
 import { cmdArchive, cmdDeleteAsset, cmdDsSync } from './more-cli.ts';
 import { ensureGitignore } from './artifact-files.ts';
 import { runCheck } from './project-check.ts';
@@ -57,11 +57,6 @@ import { ShowArgsError, showArgsOf, showPlaceOf } from './show.ts';
 import { cmdUpgrade } from './upgrade-cli.ts';
 import { motionUploadNext, motionUploadProblem } from './motion.ts';
 import { readEdits } from './agent.ts';
-import { SheetRefusalError } from '@openartifactsai/sheets-core';
-import { SheetStore } from './sheets/store.ts';
-import { SheetsCommandError, assertSheetFor, isSheetsCommand, runSheetCall, sheetCallOf, type SheetCall } from './sheets/cli.ts';
-import { runDocAction } from './docs/actions.ts';
-import { DocsCommandError, docCommandOf, isDocsCommand, printDocAnswer, type DocCommand, type DocsCommand } from './docs/cli.ts';
 
 const SELF = fileURLToPath(import.meta.url);
 
@@ -483,111 +478,6 @@ async function cmdContext(args: Args): Promise<number> {
   }
 }
 
-/** A Sheet's call through a running server's `call` action, when the Sheet is open there: its pages see it at once. */
-async function sheetCallThrough(record: ServerRecord, root: string, call: SheetCall): Promise<{ answer: unknown } | null> {
-  const { artifacts } = await openArtifacts<{ artifacts: { id: string; root: string }[] }>(record, 'list');
-  const open = artifacts.find((a) => a.root === root);
-  if (!open) return null;
-  const response = await fetch(new URL(`__open-artifacts/actions/${call.name}`, record.url), {
-    method: 'POST',
-    headers: { authorization: `Bearer ${record.secret}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ id: open.id, root, args: call.args }),
-    signal: AbortSignal.timeout(120_000),
-  });
-  const body = (await response.json()) as Record<string, unknown>;
-  if (response.ok) return { answer: body };
-  if (body.code === 'refused' && typeof body.detail === 'string') {
-    const { code: _code, message: _message, ...refusal } = body;
-    throw new SheetCallRefused(refusal);
-  }
-  if (body.code === 'invalid_argument' && typeof body.message === 'string') throw new SheetsCommandError(String(body.code), body.message);
-  throw new UsageError(typeof body.message === 'string' ? body.message : `HTTP ${response.status}`);
-}
-
-/** A refusal the server answered for a Sheet's call: its body as the Sheet gave it. */
-class SheetCallRefused extends Error {
-  readonly body: Record<string, unknown>;
-  constructor(body: Record<string, unknown>) {
-    super(typeof body.detail === 'string' ? body.detail : 'refused');
-    this.body = body;
-  }
-}
-
-/**
- * `read|update|refresh|batch|widget|export|info <dir> …`: a Sheet's call, through the running server when it has the Sheet
- * open, else on the folder. JSON on stdout; a refusal is JSON on stderr and exit 1, a mistake exit 2.
- */
-async function cmdSheet(command: string, argv: string[]): Promise<number> {
-  try {
-    const dir = argv[0];
-    if (!dir) throw new SheetsCommandError('MISSING_FOLDER', `Pass the Sheet's folder: ${command} <dir>.`);
-    const root = resolve(dir);
-    const call = sheetCallOf(root, command, argv.slice(1).filter((arg) => arg !== '--json'));
-    const record = await liveServer();
-    const through = record ? await sheetCallThrough(record, root, call) : null;
-    let answer: unknown;
-    if (through) answer = through.answer;
-    else {
-      assertSheetFor(root, call);
-      const store = new SheetStore({ root });
-      try {
-        answer = runSheetCall(store, call);
-      } finally {
-        store.close();
-      }
-    }
-    process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
-    return 0;
-  } catch (error) {
-    if (error instanceof SheetRefusalError || error instanceof SheetCallRefused) {
-      process.stderr.write(`${JSON.stringify(error.body)}\n`);
-      return 1;
-    }
-    const code = error instanceof SheetsCommandError ? error.code : 'ERROR';
-    process.stderr.write(`${JSON.stringify({ error: code, message: error instanceof Error ? error.message : String(error) })}\n`);
-    return 2;
-  }
-}
-
-/** A doc's action through a running server that has the doc open, so its pages see the write at once; else `null`. */
-async function docActionThrough(record: ServerRecord, root: string, command: DocCommand): Promise<Record<string, unknown> | null> {
-  const { artifacts } = await openArtifacts<{ artifacts: { id: string; root: string }[] }>(record, 'list');
-  const open = artifacts.find((a) => a.root === root);
-  if (!open) return null;
-  const response = await fetch(new URL(`__open-artifacts/actions/${command.name}`, record.url), {
-    method: 'POST',
-    headers: { authorization: `Bearer ${record.secret}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ id: open.id, root, args: command.args }),
-    signal: AbortSignal.timeout(300_000),
-  });
-  return (await response.json()) as Record<string, unknown>;
-}
-
-/**
- * `create|read|update|batch|delete|export|import <dir> …`: a doc's call, through the running server when it has the
- * doc open, else on the folder. JSON on stdout (exit 1 when the doc refused it); a mistake is JSON on stderr, exit 2.
- */
-async function cmdDoc(name: DocsCommand, argv: string[]): Promise<number> {
-  try {
-    const dir = argv[0];
-    if (!dir || dir.startsWith('--')) throw new DocsCommandError('MISSING_FOLDER', `Pass the doc's folder: ${name} <dir>.`);
-    const root = resolve(dir);
-    const command = docCommandOf(name, argv.slice(1));
-    const record = await liveServer();
-    let body = record ? await docActionThrough(record, root, command) : null;
-    if (!body) {
-      const owner = { id: 'owner', name: process.env.OPEN_ARTIFACTS_USER || 'You' };
-      body = (await runDocAction(command.name, command.args, { root, owner })).body;
-      if (body.ok === true && (name === 'create' || name === 'import')) body.next = `Open it for the user: open-artifacts open ${dir}`;
-    }
-    return printDocAnswer(command, body);
-  } catch (error) {
-    const code = error instanceof DocsCommandError ? error.code : 'ERROR';
-    process.stderr.write(`${JSON.stringify({ error: code, message: error instanceof Error ? error.message : String(error) })}\n`);
-    return 2;
-  }
-}
-
 async function cmdStatus(): Promise<void> {
   const record = await liveServer();
   if (!record) {
@@ -668,7 +558,7 @@ async function cmdServe(args: Args): Promise<void> {
 
 const USAGE = `open-artifacts-type-server <command>
 
-  open <dir> [--type design|design-system|slides|whiteboard|data|sheets|docs|motion] [--title T] [--browser] [--lan] [--json]
+  open <dir> [--type motion] [--title T] [--browser] [--lan] [--json]
       Open (creating if empty) an artifact folder in its editor; prints the URL.
       --lan also shares it on the local network and prints the role links.
   check <dir> [--json]          Check project files; exit 1 on errors.
@@ -691,39 +581,13 @@ const USAGE = `open-artifacts-type-server <command>
   history <dir> restore <n> [path…]
                                 Bring version n back (every file, or the paths given);
                                 the restore is a new version and open pages update.
-  read-db <dir> [path] [--text] Print a db-backed artifact's documents (whiteboard, data): all paths,
-                                one collection (elements) or one document (board/meta);
+  read-db <dir> [path] [--text] Print a Motion film's documents: all paths,
+                                one collection (modules) or one document (film/meta);
                                 --text prints one document's text field as it is.
   write-db <dir> <json|file>    Apply db writes: [{op: set|update|delete, path, data}…];
                                 update merges, {"__delete__": true} removes a key.
                                 {"$file": "path"} in data is that file's text; a refusal
                                 prints {"error": CODE} and writes nothing.
-  read <dir> [payload] [--at N] A Sheet's read (readSheets by default; a payload is JSON, a file or -).
-  update <dir> <payload>        A Sheet's edits as one revision: {"kind":"applyEdits","base":N,"edits":[…]}.
-  refresh <dir> <payload>       A connected table's records: {"sheet","callDigest","records":[…]},
-                                or why there are none: {"sheet","callDigest","failed":{"why"}}.
-  batch <dir> <calls>           Widget creates and one applyEdits (a new chart and its addChart).
-  widget <dir> create <code> | read <id> | draft <id> <basePub> <code> | list
-                                A chart's code (code: a file, or - for stdin).
-  export <dir> [file|folder] [--csv] [--sheet S]
-                                The Sheet as .xlsx (or .csv), into <dir>/exports/ unless given.
-  info <dir>                    A Sheet's id, title and revision.
-                                These go through the running server when it has the Sheet open;
-                                a refusal is JSON on stderr and exit 1.
-  create <dir> <birth> | --markdown <file> [--name N]
-                                Start a doc: {name, doc: {markdown, blocks?}, batch?}.
-  read <dir> [<tab> [--view | --parent ID | --since REV | --at REV | --search TEXT | --markdown | --history | --suggestions]]
-                                The doc's tabs, or a tab (outline by default); read <dir> <call> takes {ref, payload}.
-  update <dir> <call> [--tab T] Ops on a tab body: {ref, payload: {ops}} or {tab?, ops}.
-  batch <dir> <call>            Several members at once: {batch: [...]} (tabs, dropdown lists, ops).
-  delete <dir> <call>           {ref: {object: "file", id}}: remove a tab.
-  export <dir> [--tab T] [--format markdown|docx|pdf|html] [--paper a4|letter] [--out F]
-                                The doc as markdown (on stdout unless --out), Word, PDF or a page to print.
-  import <dir> <file> [--name N]
-                                A .md, .docx or .pdf as a new tab, or as the doc when the folder holds none.
-                                A doc's calls go through the running server when it has the doc open;
-                                <call> is JSON, a file or - (stdin); exit 1 when the doc refused it.
-                                read, update, batch and export go to the Sheet or the doc the folder holds.
   comments <dir> [--all] [--json]
                                 Print open comment threads (slides, whiteboard, data); --all adds resolved.
                                 comments <dir> --wait [--timeout s] is wait.
@@ -731,9 +595,6 @@ const USAGE = `open-artifacts-type-server <command>
                                 Reply as the agent (- reads the text from stdin); open pages update.
   comment-resolve <dir> <thread> [--reopen]
                                 Mark a thread resolved (or open again).
-  comment-add <dir> <text|-> [--tab T] [--on WORDS [--nth N] [--block B] | --suggestion S]
-                                Start a thread as the agent on a doc: on those words of the tab (as it has
-                                them), on a suggestion, or (neither) on the tab as a whole.
   archive <dir> [--out file.zip|folder]
                                 Zip the artifact (no _agent/ or machine files) beside the folder.
   ds-sync <dir> [namespace] [--check] [--from <system folder>]
@@ -767,7 +628,7 @@ export async function main(argv: string[]): Promise<number> {
   // read, update, batch and export are both's: the folder's type says whose.
   const call = argv[0];
   if (call !== undefined &&
-      !['open', 'check', 'upload', 'wait', 'asking', 'context', 'history', 'read-db', 'write-db', 'share', 'comments', 'comment-reply', 'comment-resolve', 'comment-add', 'archive', 'stills', 'upgrade', 'delete-asset', 'status', 'stop', 'serve', 'help', '--help'].includes(call)) {
+      !['open', 'check', 'upload', 'wait', 'asking', 'context', 'history', 'read-db', 'write-db', 'share', 'comments', 'comment-reply', 'comment-resolve', 'archive', 'stills', 'upgrade', 'delete-asset', 'status', 'stop', 'serve', 'help', '--help'].includes(call)) {
     console.error('This edition supports Motion videos only; command not available: ' + call);
     return 1;
   }
@@ -779,10 +640,6 @@ export async function main(argv: string[]): Promise<number> {
       console.error(error.message);
       return 1;
     }
-  }
-  if (call !== undefined && (isSheetsCommand(call) || isDocsCommand(call))) {
-    const toDoc = isDocsCommand(call) && (!isSheetsCommand(call) || (argv[1] !== undefined && (await detectType(resolve(argv[1]))) === 'docs'));
-    return toDoc ? cmdDoc(call as DocsCommand, argv.slice(1)) : cmdSheet(call, argv.slice(1));
   }
   const args = parseArgs(argv);
   const command = args.positional[0];
@@ -823,8 +680,6 @@ export async function main(argv: string[]): Promise<number> {
         return await cmdCommentReply(args.positional.slice(1), args.flags);
       case 'comment-resolve':
         return await cmdCommentResolve(args.positional.slice(1), args.flags);
-      case 'comment-add':
-        return await cmdCommentAdd(args.positional.slice(1), args.flags);
       case 'archive':
         return await cmdArchive(args.positional.slice(1), args.flags);
       case 'ds-sync':
