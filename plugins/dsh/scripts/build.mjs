@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
 import { PROTOCOL_MAX, PROTOCOL_MIN } from '../../../packages/protocol/src/harness.ts';
 import { LEGACY_RUNTIME_FILES, writeLegacyBundle } from '../../../scripts/legacy-runtime.mjs';
-import { readBuiltinTypeIds, vendorTypes } from '../../../scripts/vendor-types.mjs';
+import { selectBuildTypeIds, vendorTypes } from '../../../scripts/vendor-types.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(root, '..', '..');
@@ -40,7 +40,7 @@ const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-
 
 const warn = (message) => console.warn(`dsh-open-artifacts build: ${message}`);
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), which the daemon and a site share.
-const BUILTIN_TYPES = readBuiltinTypeIds(repo);
+const BUILTIN_TYPES = selectBuildTypeIds(repo);
 const log = (message) => console.log(`dsh-open-artifacts build: ${message}`);
 
 // ---------------------------------------------------------------- bundles
@@ -123,6 +123,7 @@ function buildVendor() {
       bundle: true,
       platform: 'node',
       format: 'esm',
+      ...(process.argv.includes('--motion-only') ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
       target: 'node22',
       charset: 'utf8',
       legalComments: 'none',

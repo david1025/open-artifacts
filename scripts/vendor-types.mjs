@@ -14,7 +14,7 @@
  * bundles over 300 MB, so here they share one. The server finds its editors and engines beside its own file
  * (import.meta.url), and starts its background server from that file, so the shared copy serves every type.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { LEGACY_RUNTIME_FILES } from './legacy-runtime.mjs';
 import { requiredAgentPluginEntries } from './plugin-wrappers.mjs';
@@ -28,6 +28,14 @@ export function readBuiltinTypeIds(repo) {
   const match = /BUILTIN_TYPE_IDS[^=]*=\s*(?:Object\.freeze\()?(\[[^\]]*\])/.exec(readFileSync(file, 'utf8'));
   if (!match) throw new Error(`Could not read BUILTIN_TYPE_IDS from ${relative(repo, file)}`);
   return JSON.parse(match[1].replace(/'/g, '"'));
+}
+
+/** Select a distribution's built-in types without changing the upstream development registry. */
+export function selectBuildTypeIds(repo, args = process.argv.slice(2)) {
+  const types = readBuiltinTypeIds(repo);
+  if (!args.includes('--motion-only')) return types;
+  if (!types.includes('motion')) throw new Error('The Motion type is missing from BUILTIN_TYPE_IDS.');
+  return ['motion'];
 }
 
 /** Whether the type folder is a page type: its artifact-type.json says openArtifacts.style "page". */
@@ -130,7 +138,14 @@ export function vendorTypes({ repo, vendor, types, warn = console.warn, log = ()
   const missingBefore = missingTypeServerFiles(server, serverTypes);
   const built = missingBefore.length === 0;
   if (built) {
-    cpSync(server, shared, { recursive: true });
+    const editorRoot = join(server, 'editors');
+    cpSync(server, shared, {
+      recursive: true,
+      filter: (path) => {
+        const rel = relative(editorRoot, path);
+        return rel === '' || rel === '..' || rel.startsWith('..' + sep) || serverTypes.includes(rel.split(sep)[0]);
+      },
+    });
     // Re-check after copying to catch a concurrent build emptying an editor folder mid-copy.
     const missingAfter = missingTypeServerFiles(shared, serverTypes);
     if (missingAfter.length > 0) {
@@ -147,6 +162,13 @@ export function vendorTypes({ repo, vendor, types, warn = console.warn, log = ()
     warn(`${message} The types' pages will not open.`);
   }
 
+  // A previous full build must not leak other built-in types into this edition.
+  const typeRoot = join(vendor, 'artifact-types');
+  if (isDir(typeRoot)) {
+    for (const name of readdirSync(typeRoot)) {
+      if (!types.includes(name)) rmSync(join(typeRoot, name), { recursive: true, force: true });
+    }
+  }
   for (const type of types) {
     const from = join(repo, 'artifact-types', type);
     const to = join(vendor, 'artifact-types', type);

@@ -32,7 +32,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { missingTypeServerFiles } from './vendor-types.mjs';
+import { missingTypeServerFiles, selectBuildTypeIds } from './vendor-types.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist/server');
@@ -44,7 +44,7 @@ function runVite(config) {
 }
 
 /** Editors by type name → their package folder. */
-const EDITORS = {
+const ALL_EDITORS = {
   design: 'packages/design-editor',
   'design-system': 'packages/design-system-editor',
   whiteboard: 'packages/whiteboard-editor',
@@ -54,6 +54,10 @@ const EDITORS = {
   docs: 'packages/docs-editor',
   motion: 'packages/motion-editor',
 };
+
+const motionOnly = process.argv.includes('--motion-only');
+const selectedTypes = new Set(selectBuildTypeIds(ROOT));
+const EDITORS = Object.fromEntries(Object.entries(ALL_EDITORS).filter(([type]) => selectedTypes.has(type)));
 
 const only = (() => {
   const index = process.argv.indexOf('--only');
@@ -200,7 +204,7 @@ async function buildFrame() {
 /** The DSH plugin (it vendors the daemon, the Shell, frame-host and the design type, so it runs last). */
 async function buildDsh() {
   const { spawnSync } = await import('node:child_process');
-  const result = spawnSync(process.execPath, [join(ROOT, 'plugins/dsh/scripts/build.mjs')], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [join(ROOT, 'plugins/dsh/scripts/build.mjs'), ...(motionOnly ? ['--motion-only'] : [])], { stdio: 'inherit' });
   if (result.status !== 0) throw new Error('the DSH plugin build failed');
 }
 

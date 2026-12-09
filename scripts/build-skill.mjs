@@ -44,13 +44,13 @@ import { renderSkill, renderedSkillFile } from '../packages/protocol/src/skill.t
 import { PROTOCOL_MAX, PROTOCOL_MIN } from '../packages/protocol/src/harness.ts';
 import { writeLegacyBundle } from './legacy-runtime.mjs';
 import { writeAgentPlugins } from './plugin-wrappers.mjs';
-import { assertSkillVendorComplete, readBuiltinTypeIds, vendorTypes } from './vendor-types.mjs';
+import { assertSkillVendorComplete, selectBuildTypeIds, vendorTypes } from './vendor-types.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skill = join(repo, 'skills', 'open-artifacts');
 const vendor = join(skill, 'vendor');
 // The built-in types: the protocol's list (BUILTIN_TYPE_IDS), as the daemon lists no other type from the built-in root.
-const TYPES = readBuiltinTypeIds(repo);
+const TYPES = selectBuildTypeIds(repo);
 
 const warn = (message) => console.warn(`open-artifacts skill build: ${message}`);
 const log = (message) => console.log(`open-artifacts skill build: ${message}`);
@@ -71,6 +71,7 @@ function bundleDaemon() {
     bundle: true,
     platform: 'node',
     format: 'esm',
+    ...(process.argv.includes('--motion-only') ? { define: { 'process.env.OPEN_ARTIFACTS_MOTION_ONLY': '"1"' } } : {}),
     target: 'node22',
     charset: 'utf8',
     legalComments: 'none',

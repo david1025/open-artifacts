@@ -470,6 +470,10 @@ export class TypeRegistry extends EventEmitter<{ changed: [] }> {
     for (const extra of s.typeRoots.extra ?? []) roots.push({ root: resolve(extra), scope: 'extra', trusted: true });
     if (this.installedDir) roots.push({ root: resolve(this.installedDir()), scope: 'installed', trusted: false, deny: BUILTIN_TYPE_IDS });
     if (this.builtinDir) roots.push({ root: resolve(this.builtinDir), scope: 'builtin', trusted: true, allow: BUILTIN_TYPE_IDS });
+    // The video-only distribution may not load other types from project, user or installed roots.
+    if (process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1') {
+      return roots.map((where) => ({ ...where, allow: ['motion'] }));
+    }
     return roots;
   }
 

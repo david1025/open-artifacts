@@ -14,6 +14,7 @@ import {
   missingSkillVendorFiles,
   missingTypeServerFiles,
   readBuiltinTypeIds,
+  selectBuildTypeIds,
   requiredTypeServerEntries,
   serverTypeIds,
   vendorTypes,
@@ -61,6 +62,22 @@ describe('vendor-types completeness checks', () => {
     assert.ok(!serverTypes.includes('page'));
     for (const id of ['design', 'design-system', 'whiteboard', 'slides', 'data', 'sheets', 'docs', 'motion']) {
       assert.ok(serverTypes.includes(id), `missing server type ${id}`);
+    }
+  });
+
+  it('motion-only builds select only Motion and remove stale vendored types and editors', () => {
+    const { repo, types } = makeFakeRepo();
+    const vendor = join(repo, 'vendor');
+    assert.deepEqual(selectBuildTypeIds(repo, []), types);
+    assert.deepEqual(selectBuildTypeIds(repo, ['--motion-only']), ['motion']);
+    vendorTypes({ repo, vendor, types });
+    assert.equal(existsSync(join(vendor, 'artifact-types', 'design')), true);
+    vendorTypes({ repo, vendor, types: selectBuildTypeIds(repo, ['--motion-only']) });
+    assert.equal(existsSync(join(vendor, 'artifact-types', 'motion', 'artifact-type.json')), true);
+    assert.equal(existsSync(join(vendor, 'type-server', 'editors', 'motion', 'index.html')), true);
+    for (const id of ['design', 'whiteboard', 'page']) {
+      assert.equal(existsSync(join(vendor, 'artifact-types', id)), false);
+      assert.equal(existsSync(join(vendor, 'type-server', 'editors', id)), false);
     }
   });
 

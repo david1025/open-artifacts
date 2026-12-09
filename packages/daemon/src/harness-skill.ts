@@ -165,8 +165,10 @@ export function skillFor(params: Partial<SkillParams>, context: SkillCallContext
   if (form !== 'full' && form !== 'entry') throw new OpenArtifactsError('invalid_argument', 'form: "entry" or "full".');
   const options: SkillOptions = { ...harnessSkillOptions(context.harness, context.caps, params), cli: context.cli ?? runtimeCli() };
   const catalog = catalogOf(context);
-  const body = `${renderSkillBody(options, form)}\n\n${skillTypesSection(catalog ? catalog.types.map((t) => ({ id: t.id, title: t.title, description: t.description })) : null)}`;
-  const description = skillDescription(options);
+  const motionOnly = process.env.OPEN_ARTIFACTS_MOTION_ONLY === '1';
+  const scope = motionOnly ? '## Motion-only edition\n\nCreate and edit animated films only. Use the motion type for videos and GIFs; other artifact types and new-type are outside this edition. The installed type list overrides any generic examples below.\n\n' : '';
+  const body = `${scope}${renderSkillBody(options, form)}\n\n${skillTypesSection(catalog ? catalog.types.map((t) => ({ id: t.id, title: t.title, description: t.description })) : null)}`;
+  const description = motionOnly ? 'Create and edit Motion animated videos, explainers, product promos, walkthroughs and GIFs using a live timeline and exportable film.' : skillDescription(options);
   const profile = harnessProfile(context.harness);
   let prompt: string | undefined;
   if (catalog) {
