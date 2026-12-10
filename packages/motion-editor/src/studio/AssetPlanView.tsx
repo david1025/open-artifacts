@@ -20,6 +20,7 @@ export function AssetPlanView({disabled=false,onExecute}:{disabled?:boolean;onEx
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const film=useFilm(s=>s.film);
+  const scenesFile=useFilm(s=>s.scenes);
   const readOnly=useWorking(s=>s.readOnlyReason!==null||s.sync!=='live');
   const active=useWorking(s=>s.activity==='working'||s.waitsOnYou);
   const canAsk=useWorking(s=>s.canAsk);
@@ -40,11 +41,11 @@ export function AssetPlanView({disabled=false,onExecute}:{disabled?:boolean;onEx
     return()=>{live=false;stop();};
   },[refresh]);
   const plan=loaded.state==='ready'&&loaded.raw!==null?loaded.raw as unknown as StudioAssetPlan:null;
-  const currentScenes=useMemo(()=> (film?.scenes?.scenes??[]).map(scene=>{
+  const currentScenes=useMemo(()=> (scenesFile?.scenes??[]).map(scene=>{
     const raw=storedFilmDocuments().get('modules/'+sceneModuleName(scene.id));
     const sourceHash=raw&&typeof raw==='object'&&!Array.isArray(raw)?documentSha256(raw as JsonRecord):'';
     return {id:scene.id,name:scene.name,dur:scene.dur,sourceHash};
-  }),[film]);
+  }),[scenesFile]);
   const currentAssets=useMemo(()=> (film?.assets??[]).map(a=>{const raw=storedFilmDocuments().get('assets/'+a.name);const sourceHash=raw&&typeof raw==='object'&&!Array.isArray(raw)?documentSha256(raw as JsonRecord):'';return {name:a.name,mime:a.mime,sourceHash};}),[film]);
   const current=!!plan&&assetPlanMatchesSnapshot(plan,currentScenes,currentAssets);
   const canWrite=!!host&&host.canEdit&&host.viewer.role==='owner'&&!host.inline&&!readOnly&&!active&&!disabled&&!busy;

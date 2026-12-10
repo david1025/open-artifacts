@@ -6,5 +6,5 @@ export function assetPlanWrite(before:JsonRecord|null,plan:StudioAssetPlan,statu
   const problem=assetPlanProblem(next);
   if(problem)throw new Error(problem);
   if(before!==null&&assetPlanProblem(before))throw new Error('Existing asset plan is invalid; cannot overwrite it.');
-  return {op:'set',path:STUDIO_ASSET_PLAN_PATH,data:{...next},ifMatch:before===null?null:documentSha256(before)};
+  return {op:'set',path:STUDIO_ASSET_PLAN_PATH,data:{...next} as unknown as JsonRecord,ifMatch:before===null?null:documentSha256(before)};
 }

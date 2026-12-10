@@ -16,10 +16,12 @@ test('asset plan writes are project-scoped, revision-guarded and explicitly appr
   const plan=createAssetPlan(draft,'2026-12-10T08:00:00.000Z');
   const first=assetPlanWrite(null,plan);
   assert.equal(first.path,'studio/asset-plan');
+  if(first.op!=='set')throw new Error('expected a set write');
   assert.equal(first.ifMatch,null);
   assert.equal((first.data as {status:string}).status,'proposed');
   const before={...plan} as unknown as JsonRecord;
   const approved=assetPlanWrite(before,plan,'approved');
+  if(approved.op!=='set')throw new Error('expected a set write');
   assert.equal(approved.ifMatch,documentSha256(before));
   assert.equal((approved.data as {status:string}).status,'approved');
   assert.match((approved.data as {approvedAt:string}).approvedAt,/^2026-/);

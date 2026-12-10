@@ -40,7 +40,10 @@ export async function projectAction(args:Record<string,unknown>,call:Call):Promi
     }
     if(action==='asset-plan-read')return {project:url,revision,plan,note:'A proposal is not approved. Studio checks the exact scene IDs, scene module hashes and asset-document hashes before the owner can approve it.'};
     if(args.revision!==revision)throw new Error('Asset plan changed. Read it again before saving; do not overwrite concurrent changes.');
-    const next=createAssetPlan(args.plan);
+    if(typeof args.planJson!=='string')throw new Error('A JSON-encoded asset plan draft is required.');
+    let draft:unknown;
+    try{draft=JSON.parse(args.planJson);}catch{throw new Error('Asset plan JSON is invalid.');}
+    const next=createAssetPlan(draft);
     const nextRevision=await saveProjectDocument(url,STUDIO_ASSET_PLAN_PATH,revision,next,call);
     return {project:url,revision:nextRevision,plan:next,saved:true,note:'Saved as proposed. The project owner must approve it in Studio; the agent cannot self-approve.'};
   }

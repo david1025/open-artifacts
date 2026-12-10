@@ -394,7 +394,7 @@ export function setup(ctx: DshContext, config: Config = {}, deps: SetupDeps = {}
       project:{type:'string',description:'Existing local Motion artifact URL'},
       revision:{type:'string',description:'Exact revision from read; required for save'},
       goal:{type:'string'},audience:{type:'string'},visualStyle:{type:'string'},constraints:{type:'string'},approvedDecisions:{type:'string'},nextSteps:{type:'string'},
-      plan:{type:'object',description:'Complete v1 asset plan draft: title, summary, exact sceneSnapshot (id, name, duration, scene module sourceHash), assetSnapshot (name, MIME type and exact asset-document SHA-256 sourceHash), assignments, unusedAssets and openQuestions. Do not include status, createdAt or approvedAt.'},
+      planJson:{type:'string',description:'JSON-encoded complete v1 asset plan draft: title, summary, exact sceneSnapshot (id, name, duration, scene module sourceHash), assetSnapshot (name, MIME type and exact asset-document SHA-256 sourceHash), assignments, unusedAssets and openQuestions. Do not include status, createdAt or approvedAt.'},
     },required:['action','project']},
     output:{schema:{},render:renderResult},
     execute:async(args,exec)=>{

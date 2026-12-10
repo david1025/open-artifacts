@@ -74,7 +74,7 @@ test('asset plan is saved as a proposal, survives reopening and rejects stale re
     return db.runReserved('open-artifacts.db.write',{writes:[{op:'set',path:args.path,data:args.data,if_match:args.if_match}],require_if_match:true});
   };
   const read=()=>projectAction({action:'asset-plan-read',project:url},call) as Promise<{revision:string;plan:unknown}>;
-  const save=(revision:string,plan:unknown)=>projectAction({action:'asset-plan-save',project:url,revision,plan},call) as Promise<{revision:string;plan:unknown;saved:boolean}>;
+  const save=(revision:string,plan:unknown)=>projectAction({action:'asset-plan-save',project:url,revision,planJson:JSON.stringify(plan)},call) as Promise<{revision:string;plan:unknown;saved:boolean}>;
   assert.deepEqual(await read(),{project:url,revision:'new',plan:null,note:'A proposal is not approved. Studio checks the exact scene IDs, scene module hashes and asset refs before the owner can approve it.'});
   const saved=await save('new',assetPlan);
   assert.equal(saved.saved,true);
