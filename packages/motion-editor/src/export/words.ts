@@ -70,6 +70,7 @@ export const ESTIMATE_FILM_FAILED = 'The animation’s code is failing on the fr
 export const ESTIMATE_SLOW = 'The sample frames took too long, so there’s no estimate. Keep this page open and in front until the export is done.';
 export const NO_VIDEO_HERE = 'This browser can’t export video. Try Chrome on a computer, or export a GIF.';
 export const NO_MP4_HERE = 'This browser can’t export MP4 video. Try GIF or MOV.';
+export const NO_1080P_IN_BROWSER = 'This browser cannot encode 1080p. Choose 720p, or use a browser that supports 1080p.';
 export const CHECKING_BROWSER = 'Checking this browser…';
 
 export const GIF_LARGE = 'This GIF will be large.';
@@ -102,6 +103,7 @@ export const percent = (value: number): string => `${value}%`;
 export const KEEP_OPEN = 'Keep this page open and in front until the export is done.';
 
 export const exported = (name: string): string => `Exported ${name}`;
+export const outputDimensions = (width: number, height: number): string => `Output resolution: ${width} × ${height}`;
 export const exportedTo = (path: string): string => `Exported to ${path}`;
 export const notSavedYet = (kind: 'video' | 'gif' | 'mov' | 'zip' | 'html'): string =>
   kind === 'gif' ? 'The GIF is made, but it isn’t saved yet.' : kind === 'video' || kind === 'mov' ? 'The video is made, but it isn’t saved yet.' : 'The file is made, but it isn’t saved yet.';

@@ -51,6 +51,8 @@ export interface ExportedFile {
 export interface RenderedFile extends ExportedFile {
   held: HeldFrames;
   ms: number;
+  /** The exact dimensions used by the frame canvas and encoded video track. */
+  dimensions?: ExportDimensions;
 }
 
 export interface ExportEstimate {

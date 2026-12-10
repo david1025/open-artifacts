@@ -16,12 +16,13 @@ import {
 
 const film = { title: 'Film', width: 1920, height: 1080, fps: 30, duration: playSeconds(10) };
 
-test('dimensions are even and never larger than the film', () => {
+test('dimensions match the selected short side, upscaling or downscaling as needed', () => {
   assert.equal(evenDimension(7), 8);
   assert.equal(evenDimension(0), 2);
   assert.deepEqual(fitExportDimensions({ width: 1920, height: 1080 }, 720), { width: 1280, height: 720 });
-  assert.deepEqual(fitExportDimensions({ width: 1280, height: 720 }, 1080), { width: 1280, height: 720 });
+  assert.deepEqual(fitExportDimensions({ width: 1280, height: 720 }, 1080), { width: 1920, height: 1080 });
   assert.deepEqual(fitExportDimensions({ width: 1080, height: 1920 }, 720), { width: 720, height: 1280 });
+  assert.deepEqual(fitExportDimensions({ width: 720, height: 1280 }, 1080), { width: 1080, height: 1920 });
   const odd = fitExportDimensions({ width: 1001, height: 999 }, 500);
   assert.equal(odd.width % 2, 0);
   assert.equal(odd.height % 2, 0);
@@ -55,6 +56,8 @@ test('a video plan keeps to the film’s frame rate and counts every frame', () 
   assert.equal(plan.fps, 30);
   assert.equal(plan.frames, 300);
   assert.equal(plan.width, 1280);
+  const native720 = planVideoFrames({ ...film, width: 1280, height: 720 }, { height: 1080 });
+  assert.deepEqual({ width: native720.width, height: native720.height }, { width: 1920, height: 1080 });
   const capped = planVideoFrames(film, { height: 1080, maxVideoBitrate: 1000 });
   assert.equal(capped.videoBitrate, 1000);
 });

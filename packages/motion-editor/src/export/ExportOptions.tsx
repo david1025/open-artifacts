@@ -21,7 +21,7 @@ import {
 } from './options.ts';
 import { pick } from './run.ts';
 import { chosenShape, ratioOf, shapeIdOf, typedStart, type FilmSize, type ShapeChoice } from './shapes.ts';
-import { shownVideoOptions, useExport, type EstimateState } from './store.ts';
+import { useExport, type EstimateState } from './store.ts';
 import * as words from './words.ts';
 
 type ShapeValue = FilmShapeId | 'own' | 'custom';
@@ -98,12 +98,13 @@ function VideoRows({ fps, quality = true, encoded = false }: { fps: number; qual
     <>
       <Row label={words.RESOLUTION}>
         <Segmented
-          value={String(only720 ? 720 : video.height)}
+          value={String(video.height)}
           options={HEIGHTS.map((height) => ({ value: String(height), label: `${height}p`, ...(only720 && height !== 720 ? { disabled: true } : {}) }))}
           onChange={(value) => pick({ video: { ...video, height: value === '1080' ? 1080 : 720 } })}
           aria-label={words.RESOLUTION}
         />
       </Row>
+      {only720 ? <Note tone="warning">{words.NO_1080P_IN_BROWSER}</Note> : null}
       <Row label={words.FRAME_RATE}>
         <Segmented value={String(video.fps)} options={rateOptions} onChange={(value) => pick({ video: { ...video, fps: Number(value) } })} aria-label={words.FRAME_RATE} />
       </Row>
@@ -127,8 +128,7 @@ function VideoRows({ fps, quality = true, encoded = false }: { fps: number; qual
 
 function EstimateNote({ format, estimate, fps, movOffered }: { format: ExportFormatId; estimate: EstimateState; fps: number; movOffered: boolean }): ReactNode {
   const picked = useExport((state) => state.video);
-  const videoOnly720 = useExport((state) => state.videoOnly720);
-  const video = format === 'video' ? shownVideoOptions({ video: picked, videoOnly720 }) : picked;
+  const video = picked;
   const gif = useExport((state) => state.gif);
   const videoAvailable = useExport((state) => state.videoAvailable);
   if (!isMeasured(format)) return null;
@@ -138,7 +138,7 @@ function EstimateNote({ format, estimate, fps, movOffered }: { format: ExportFor
     case 'busy':
       return <Note>{words.ESTIMATING}</Note>;
     case 'missing': {
-      const said = { unsupported: movOffered ? words.NO_MP4_HERE : words.NO_VIDEO_HERE, failed: words.ESTIMATE_FAILED, film: words.ESTIMATE_FILM_FAILED, slow: words.ESTIMATE_SLOW }[estimate.why];
+      const said = { unsupported: movOffered ? words.NO_MP4_HERE : words.NO_VIDEO_HERE, resolution: words.NO_1080P_IN_BROWSER, failed: words.ESTIMATE_FAILED, film: words.ESTIMATE_FILM_FAILED, slow: words.ESTIMATE_SLOW }[estimate.why];
       return <Note tone="warning">{said}</Note>;
     }
     case 'ready': {

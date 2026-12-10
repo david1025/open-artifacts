@@ -41,6 +41,7 @@ import { exportSourceZip, exportStandalonePage, type CodeInput } from './code-fi
 import { deliverFile, downloadInBrowser, saveRefused, saveWithRetry, type Delivery } from './deliver.ts';
 import { editorFrameSource, filmFacts } from './frame-source.ts';
 import {
+  canExportVideoHeight,
   canMakeSmaller,
   fitVideoOptions,
   isMeasured,
@@ -52,7 +53,7 @@ import {
 } from './options.ts';
 import { scoreMidi } from './score-file.ts';
 import { chosenShape, OWN_SHAPE } from './shapes.ts';
-import { OPTIONS_STEP, shownVideoOptions, useExport, type ExportState, type FixableProblem, type MadeFile, type NoEstimate, type Progress } from './store.ts';
+import { OPTIONS_STEP, useExport, type ExportState, type FixableProblem, type MadeFile, type NoEstimate, type Progress } from './store.ts';
 import * as words from './words.ts';
 
 const ESTIMATE_DELAY_MS = 300;
@@ -104,14 +105,17 @@ const noEstimate = (error: unknown): NoEstimate =>
   error instanceof VideoUnsupportedError ? 'unsupported' : error instanceof FrameRenderError ? 'film' : error instanceof FrameStallError ? 'slow' : 'failed';
 
 async function estimateNow(run: AbortController): Promise<void> {
-  const { format, video, gif } = useExport.getState();
-  const shown = shownVideoOptions(useExport.getState());
+  const { format, video, gif, videoOnly720 } = useExport.getState();
+  if (format === 'video' && !canExportVideoHeight(video.height, videoOnly720)) {
+    set({ estimate: { kind: 'missing', why: 'resolution' } });
+    return;
+  }
   const exporter = await exportEngine();
   if (exporter === null || run.signal.aborted || !isMeasured(format)) return;
   try {
     const estimate =
       format === 'video'
-        ? await exporter.estimateVideo(videoSettings(shown), run.signal)
+        ? await exporter.estimateVideo(videoSettings(video), run.signal)
         : format === 'mov'
           ? await exporter.estimateMov(movChoices(video), run.signal)
           : await exporter.estimateGif(gif, run.signal);
@@ -135,6 +139,10 @@ export function scheduleEstimate(): void {
     set({ estimate: { kind: 'missing', why: 'unsupported' } });
     return;
   }
+  if (state.format === 'video' && !canExportVideoHeight(state.video.height, state.videoOnly720)) {
+    set({ estimate: { kind: 'missing', why: 'resolution' } });
+    return;
+  }
   set({ estimate: { kind: 'busy' } });
   const run = new AbortController();
   estimateRun = run;
@@ -144,7 +152,7 @@ export function scheduleEstimate(): void {
 async function checkVideo(): Promise<void> {
   const exporter = await exportEngine();
   const { video } = useExport.getState();
-  // Asked at 1080p first: a browser that only manages 720p still exports, at 720p.
+  // Check the actual requested 1080p dimensions first; a 720p-only browser requires a manual 720p selection.
   const formatAt = (height: VideoOptions['height']): Promise<VideoFormat | null> =>
     exporter === null || filmFacts() === null ? Promise.resolve(null) : exporter.videoFormat(videoSettings({ ...video, height })).catch(() => null);
   const full = await formatAt(1080);
@@ -249,13 +257,17 @@ function finish(format: ExportFormatId, made: MadeFile, delivery: Delivery): voi
   const { file, held, fix, leftOut } = made;
   if (made.clipsSilent === true) toast.add({ title: words.FOOTAGE_SOUND_LOST, type: 'warning', timeout: 0 });
   if (held !== null || fix !== null || leftOut.fonts.length > 0 || leftOut.files.length > 0) {
-    set({ step: { kind: 'done', format, filename: file.filename, delivery, held, fix, leftOut } });
+    set({ step: { kind: 'done', format, filename: file.filename, delivery, held, fix, leftOut, ...(made.dimensions !== undefined ? { dimensions: made.dimensions } : {}) } });
     return;
   }
   const savedTo = delivery.to === 'host' ? delivery.savedTo : null;
+  const details = [
+    made.dimensions === undefined ? '' : words.outputDimensions(made.dimensions.width, made.dimensions.height),
+    delivery.to === 'browser' ? words.SAVED_BY_BROWSER : '',
+  ].filter(Boolean).join(' · ');
   toast.add({
     title: savedTo !== null ? words.exportedTo(savedTo) : words.exported(file.filename),
-    ...(delivery.to === 'browser' ? { description: words.SAVED_BY_BROWSER } : {}),
+    ...(details !== '' ? { description: details } : {}),
   });
   closeExport();
 }
@@ -363,12 +375,13 @@ async function produce(format: ExportFormatId, state: ExportState, signal: Abort
       const run = { onProgress, signal };
       const result =
         format === 'video'
-          ? await exporter.exportVideo(videoSettings(shownVideoOptions(state)), run)
+          ? await exporter.exportVideo(videoSettings(state.video), run)
           : format === 'mov'
             ? await exporter.exportMov(movChoices(state.video), run)
             : await exporter.exportGif(state.gif, run);
       return {
         file: result,
+        ...(result.dimensions !== undefined ? { dimensions: result.dimensions } : {}),
         held: result.held.count > 0 ? result.held : null,
         fix: result.problem === null ? null : { problem: result.problem, format: result.format },
         leftOut: { fonts: [], files: [] },
@@ -401,6 +414,14 @@ export async function startExport(): Promise<void> {
     return;
   }
   const { format } = state;
+  if (format === 'video' && state.videoAvailable !== true) {
+    set({ estimate: { kind: 'missing', why: 'unsupported' } });
+    return;
+  }
+  if (format === 'video' && !canExportVideoHeight(state.video.height, state.videoOnly720)) {
+    set({ estimate: { kind: 'missing', why: 'resolution' } });
+    return;
+  }
   stopEstimate();
   const run = new AbortController();
   exportRun = run;

@@ -29,11 +29,10 @@ export interface VideoFramePlan extends FramePlan {
 
 export const evenDimension = (value: number): number => Math.max(2, Math.round(value / 2) * 2);
 
-/** The film's size with its short side at `shortSide` (never larger than the film's own), in even pixels. */
+/** The film's size scaled so its short side is exactly `shortSide`, in even pixels. */
 export function fitExportDimensions(film: ExportDimensions, shortSide: number): ExportDimensions {
   const sourceSide = Math.min(film.width, film.height);
-  const targetSide = Math.min(shortSide, sourceSide);
-  return { width: evenDimension((film.width * targetSide) / sourceSide), height: evenDimension((film.height * targetSide) / sourceSide) };
+  return { width: evenDimension((film.width * shortSide) / sourceSide), height: evenDimension((film.height * shortSide) / sourceSide) };
 }
 
 export function chooseVideoBitrate(size: ExportDimensions, fps: number, quality: VideoQuality = 'high'): number {

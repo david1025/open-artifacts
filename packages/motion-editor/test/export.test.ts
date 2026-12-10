@@ -6,6 +6,7 @@ import { HOST_SAVE_MAX_BYTES, SAVE_RETRY_PAUSE_MS, deliveryRoute, saveRefused, s
 import { StageFrameError, StageGoneError } from '../src/engine/frame-errors.ts';
 import { frameFailure } from '../src/export/frame-source.ts';
 import {
+  canExportVideoHeight,
   canMakeSmaller,
   defaultVideoOptions,
   describeEstimate,
@@ -174,12 +175,10 @@ test('a save the host never answered is asked for once more; a refusal is not', 
   assert.equal(saveRefused(new TypeError('Failed to fetch')), false);
 });
 
-test('a browser that encodes only 720p exports at 720p whatever height was picked', async () => {
-  const { shownVideoOptions } = await import('../src/export/store.ts');
+test('a 720p-only browser rejects a 1080p pick instead of silently changing it', () => {
   const picked = { ...defaultVideoOptions(30), height: 1080 as const };
-  assert.equal(shownVideoOptions({ video: picked, videoOnly720: true }).height, 720);
-  assert.equal(shownVideoOptions({ video: picked, videoOnly720: true }).fps, picked.fps);
-  assert.equal(shownVideoOptions({ video: picked, videoOnly720: false }), picked);
-  const small = { ...picked, height: 720 as const };
-  assert.equal(shownVideoOptions({ video: small, videoOnly720: true }), small);
+  assert.equal(canExportVideoHeight(picked.height, true), false);
+  assert.equal(canExportVideoHeight(720, true), true);
+  assert.equal(canExportVideoHeight(picked.height, false), true);
+  assert.equal(canExportVideoHeight(720, false), true);
 });

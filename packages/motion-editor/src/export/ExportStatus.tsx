@@ -37,6 +37,7 @@ function DoneView({ step }: { step: Extract<ExportStep, { kind: 'done' }> }): Re
     <div className="flex flex-col gap-2">
       <Line tone="plain">{words.exported(step.filename)}</Line>
       {step.delivery.to === 'host' ? (step.delivery.savedTo !== null ? <Line>{words.savedTo(step.delivery.savedTo)}</Line> : null) : <Line>{words.SAVED_BY_BROWSER}</Line>}
+      {step.dimensions !== undefined ? <Line>{words.outputDimensions(step.dimensions.width, step.dimensions.height)}</Line> : null}
       {step.held !== null ? (
         <Line tone="warning">
           {words.heldFrames(step.held.count, step.held.total, heldWhere(step.held), kind, clearAtStart)} {step.fix !== null ? words.askToFixThen(agent) : ''}
@@ -55,6 +56,7 @@ function UnsavedView({ step }: { step: Extract<ExportStep, { kind: 'unsaved' }> 
       <Line>
         {step.made.file.filename} · {formatFileSize(step.made.file.blob.size)}
       </Line>
+      {step.made.dimensions !== undefined ? <Line>{words.outputDimensions(step.made.dimensions.width, step.made.dimensions.height)}</Line> : null}
       <Line tone="warning">{words.SAVE_DIDNT_GO_THROUGH}</Line>
       <Line>{words.saveAgainHelp(step.format)}</Line>
     </div>

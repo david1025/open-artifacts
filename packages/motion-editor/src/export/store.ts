@@ -8,7 +8,7 @@ import { defaultVideoOptions, type ExportFormatId, type VideoOptions } from './o
 import { OWN_SHAPE, type ShapeChoice } from './shapes.ts';
 
 /** Why there is no estimate: the browser cannot make the format, a sample frame failed, or the samples were slow. */
-export type NoEstimate = 'unsupported' | 'failed' | 'film' | 'slow';
+export type NoEstimate = 'unsupported' | 'resolution' | 'failed' | 'film' | 'slow';
 
 export type EstimateState =
   | { kind: 'none' }
@@ -35,6 +35,7 @@ export interface MadeFile {
   held: HeldFrames | null;
   fix: FixableProblem | null;
   leftOut: { fonts: readonly string[]; files: readonly string[] };
+  dimensions?: { width: number; height: number };
   /** The sound of an added video was not in time (or could not be read), so the file goes without it. */
   clipsSilent?: boolean;
 }
@@ -50,6 +51,7 @@ export type ExportStep =
       held: HeldFrames | null;
       fix: FixableProblem | null;
       leftOut: { fonts: readonly string[]; files: readonly string[] };
+      dimensions?: { width: number; height: number };
     }
   /** The file is made but the save did not go through: it is kept here to save again, download, or discard. */
   | { kind: 'unsaved'; format: ExportFormatId; made: MadeFile; saving: boolean }
@@ -92,10 +94,6 @@ export const useExport = create<ExportState>()(() => ({
   videoAvailable: null,
   videoOnly720: false,
 }));
-
-/** The video options an export uses: 720p while the browser makes nothing larger, whatever was picked. */
-export const shownVideoOptions = (state: Pick<ExportState, 'video' | 'videoOnly720'>): VideoOptions =>
-  state.videoOnly720 && state.video.height !== 720 ? { ...state.video, height: 720 } : state.video;
 
 /** The dialog is busy with an export and may not be closed by a click outside it. */
 export const isRunning = (state: Pick<ExportState, 'step'>): boolean => state.step.kind === 'running';

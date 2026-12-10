@@ -51,6 +51,9 @@ export function frameRates(fps: number): FrameRates {
 
 export const defaultVideoOptions = (fps: number): VideoOptions => ({ height: 720, fps: frameRates(fps).full, quality: 'high', supersample: true });
 
+/** A browser limited to 720p must never receive a 1080p request disguised as a 720p export. */
+export const canExportVideoHeight = (height: VideoHeight, only720: boolean): boolean => !only720 || height === 720;
+
 /** The picks kept when the film's rate changes: a rate it no longer offers goes back to the full one. */
 export function fitVideoOptions(options: VideoOptions, fps: number): VideoOptions {
   const rates = frameRates(fps);
