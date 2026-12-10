@@ -1,4 +1,4 @@
-import { isSceneId, sceneModuleName, type ClockPart, type Film } from '@openartifactsai/motion-core';
+import { isSceneId, isFilmName, sceneModuleName, type ClockPart, type Film } from '@openartifactsai/motion-core';
 
 export const BOARD_PAGE_SIZE=8;
 export type BoardPart=Pick<ClockPart,'key'|'label'|'playStart'|'playDur'|'piece'>;
@@ -46,4 +46,17 @@ export function boardPage(rows:readonly BoardRow[],query:string,page:number){
   const count=Math.max(1,Math.ceil(filtered.length/BOARD_PAGE_SIZE));
   const current=Math.max(0,Math.min(count-1,Number.isFinite(page)?Math.floor(page):0));
   return {page:current,count,total:filtered.length,rows:filtered.slice(current*BOARD_PAGE_SIZE,(current+1)*BOARD_PAGE_SIZE)};
+}
+
+export type RelationAsset=Pick<Film['assets'][number],'name'|'ref'|'mime'>;
+/** The selection records the asset identity observed at selection time. A replacement
+ * at the same name is stale until the user selects it again. */
+export function relationTarget(parts:readonly BoardPart[],assets:readonly RelationAsset[],scene:string|null,asset:RelationAsset|null):{kind:'scene-asset';id:string;name:string}|null{
+  if(!scene||!asset||!isFilmName(asset.name)||!parts.some((_,i)=>sceneTarget(parts,i)===scene))return null;
+  const matches=assets.filter(a=>a.name===asset.name);
+  if(matches.length!==1||matches[0]?.ref!==asset.ref||matches[0]?.mime!==asset.mime)return null;
+  return {kind:'scene-asset',id:scene,name:asset.name};
+}
+export function assetSceneMentions(rows:readonly BoardRow[],name:string):BoardRow[]{
+  return rows.filter(row=>row.assetMentions.includes(name));
 }

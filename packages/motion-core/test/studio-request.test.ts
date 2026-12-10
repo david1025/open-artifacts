@@ -65,3 +65,17 @@ test('review moments use played, not source, timing and stay inside the scene',(
   for(const m of rows[2]!.moments)assert.ok(m.time>4.05&&m.time<6.05);
   assert.deepEqual(reviewMoments([]),[]);
 });
+
+test('scene plus asset request has two stable identities and a bounded scope',()=>{
+  const request=studioRequest({kind:'scene-asset',id:'intro',name:'logo.png'},'把这个Logo加入开场');
+  assert.deepEqual(request.context,{studioScope:'scene-asset',sceneId:'intro',assetName:'logo.png'});
+  assert.match(request.text,/existing scene ID intro using registered film asset logo.png/);
+  assert.match(request.text,/never substitute/);
+  assert.match(request.text,/ask before expanding scope/);
+  assert.match(request.text,/Do not import or overwrite assets/);
+  assert.throws(()=>studioRequest({kind:'scene-asset',id:'../intro',name:'logo.png'},'x'));
+  assert.throws(()=>studioRequest({kind:'scene-asset',id:'intro',name:'../logo.png'},'x'));
+  const long=studioRequest({kind:'scene-asset',id:'a'.repeat(32),name:'a'.repeat(64)},'中'.repeat(700));
+  assert.ok(long.text.length<=REQUEST_LIMITS.text);
+  assert.ok(new TextEncoder().encode(JSON.stringify(long)).length<=REQUEST_LIMITS.payloadBytes);
+});

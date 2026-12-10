@@ -28,3 +28,24 @@ test('board limits thumbnail requests to a page and clamps stale pages',()=>{
   assert.equal(boardPage(rows,'Scene 18',2).rows[0]?.index,18);
   assert.deepEqual(boardPage(rows,'no match',2).rows,[]);
 });
+
+import {relationTarget,assetSceneMentions} from '../src/studio/storyboard.ts';
+test('a relation requires one unambiguous live scene and the exact registered asset',()=>{
+  const parts=[part('intro','Intro',0,3),part('end','End',3,2)];
+  const asset={name:'logo.png',ref:'_blob/original',mime:'image/png' as const};
+  assert.deepEqual(relationTarget(parts,[asset],'intro',asset),{kind:'scene-asset',id:'intro',name:'logo.png'});
+  assert.equal(relationTarget(parts,[{...asset,ref:'_blob/replaced'}],'intro',asset),null);
+  assert.equal(relationTarget(parts,[{...asset,mime:'image/webp'}],'intro',asset),null);
+  assert.equal(relationTarget(parts,[],'intro',asset),null);
+  assert.equal(relationTarget(parts,[asset,asset],'intro',asset),null);
+  assert.equal(relationTarget(parts,[asset],'missing',asset),null);
+  assert.equal(relationTarget([...parts,part('intro','Repeat',5,2)],[asset],'intro',asset),null);
+  assert.equal(relationTarget(parts,[asset],'intro',null),null);
+});
+test('reverse relation lists mentions in played order and never claims unused assets',()=>{
+  const parts=[part('end','End',0,2),part('intro','Intro',2,2)];
+  const film={modules:[{name:'scene-intro.js',kind:'js' as const,text:"'logo.png'"},{name:'scene-end.js',kind:'js' as const,text:"'logo.png'"}],assets:[{name:'logo.png',ref:'',mime:'image/png' as const}]};
+  const rows=storyboardRows(parts,film);
+  assert.deepEqual(assetSceneMentions(rows,'logo.png').map(r=>r.key),['end','intro']);
+  assert.deepEqual(assetSceneMentions(rows,'unknown.png'),[]);
+});
