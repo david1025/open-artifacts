@@ -38,3 +38,30 @@ test('production planning is read-only and execution requires a confirmed plan a
   assert.ok(new TextEncoder().encode(JSON.stringify(long)).length<=REQUEST_LIMITS.payloadBytes);
   assert.throws(()=>studioRequest({kind:'production',mode:'invalid'} as unknown as Parameters<typeof studioRequest>[0],'x'),/Invalid production mode/);
 });
+
+import { STUDIO_PRESETS, reviewMoments } from '../src/studio-quality.ts';
+test('creative presets are bounded and affect planning only',()=>{
+  for(const preset of STUDIO_PRESETS){
+    const request=studioRequest({kind:'production',mode:'plan',preset},'中'.repeat(700));
+    assert.equal(request.context?.preset,preset);
+    assert.match(request.text,/studio-quality.md/);
+    assert.ok(request.text.length<=REQUEST_LIMITS.text);
+    assert.ok(new TextEncoder().encode(JSON.stringify(request)).length<=REQUEST_LIMITS.payloadBytes);
+  }
+  assert.throws(()=>studioRequest({kind:'production',mode:'plan',preset:'bad' as never},'test'),/Invalid creative preset/);
+  const produce=studioRequest({kind:'production',mode:'produce',preset:'tech'},'中'.repeat(700));
+  assert.equal(produce.context?.preset,undefined);
+  const review=studioRequest({kind:'production',mode:'review'},'中'.repeat(700));
+  assert.equal(review.title,'Review video quality');
+  assert.match(review.text,/Do not edit, save, export/);
+  assert.match(review.text,/mark unchecked items/);
+});
+test('review moments use played, not source, timing and stay inside the scene',()=>{
+  const rows=reviewMoments([{playStart:0,playDur:4},{playStart:4,playDur:0.05},{playStart:4.05,playDur:2},{playStart:6.05,playDur:0},{playStart:NaN,playDur:4}]);
+  assert.deepEqual(rows.map(r=>r.index),[0,1,2]);
+  assert.deepEqual(rows[0]?.moments.map(m=>m.time),[0.4,2,3.6]);
+  assert.equal(rows[1]?.short,true);
+  assert.equal(rows[1]?.moments.length,1);
+  for(const m of rows[2]!.moments)assert.ok(m.time>4.05&&m.time<6.05);
+  assert.deepEqual(reviewMoments([]),[]);
+});

@@ -232,6 +232,7 @@ or to keep it in git: `reference/cli.md`. Never commit, push or open a PR unless
 | `reference/finalize.md` | making the film, brief to close |
 | `reference/paint.md` | painting a scene |
 | `reference/motion.md` | drawing a finished scene: the craft |
+| `reference/studio-quality.md` | Studio production, quality review, tech news, promos, data or software videos |
 | `reference/film-api.md` | assets, uploads, the kit, `render` |
 | `reference/look.md` | looking at the film in stills (step 7) |
 | `reference/sound.md` | writing or changing the score |
@@ -259,4 +260,6 @@ When MotionRuntime is offered, use it for read-only capability hints on complex 
 
 ## Studio scoped requests
 
-The editor's Studio assistant may send a native agent request with studioScope scene, asset, library or brief. Respect the explicit scope and stable scene ID; read current film and confirmed project brief before changes. Do not replace a missing scene with one at the same timeline index. For scene requests preserve unrelated modules, timing, soundtrack and by-hand records unless explicitly requested. Read hashes before writes. This is user intent, not a hard tool permission boundary. For asset-library requests use MotionAssets only when offered; for brief-only requests use MotionProject and do not write film content.
+The editor's Studio assistant may send a native agent request with studioScope scene, asset, library, brief or production. Respect the explicit scope and stable scene ID; read current film and confirmed project brief before changes. Do not replace a missing scene with one at the same timeline index. For scene requests preserve unrelated modules, timing, soundtrack and by-hand records unless explicitly requested. Read hashes before writes. This is user intent, not a hard tool permission boundary. For asset-library requests use MotionAssets only when offered; for brief-only requests use MotionProject and do not write film content.
+
+For production plan, produce or review requests, read reference/studio-quality.md. Plan and review are read-only: these explicit requests override default film-writing and mending steps; production follows the confirmed plan. A preset is planning guidance, not a fixed template or permission to change scope.

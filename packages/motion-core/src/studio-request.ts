@@ -1,6 +1,7 @@
+import { isStudioPreset, PRESET_GUIDANCE, type StudioPreset } from './studio-quality.ts';
 import { isSceneId, isFilmName } from './names.ts';
 import { REQUEST_LIMITS, type VideoAgentRequest } from './requests/common.ts';
-export type StudioScope = {kind:'scene';id:string}|{kind:'asset';name:string}|{kind:'library'}|{kind:'brief'}|{kind:'production';mode:'plan'|'produce'};
+export type StudioScope = {kind:'scene';id:string}|{kind:'asset';name:string}|{kind:'library'}|{kind:'brief'}|{kind:'production';mode:'plan'|'produce'|'review';preset?:StudioPreset};
 export const STUDIO_INPUT_LIMIT=700;
 /** Stable IDs only, never interpolate scene labels, notes, brief content, paths
  * or other film-authored data into the instruction. User text stays verbatim.
@@ -27,18 +28,21 @@ export function studioRequest(scope:StudioScope,input:string):VideoAgentRequest 
       instruction='Find relevant user-uploaded assets with MotionAssets list if available. Import only the requested or user-confirmed asset IDs into this existing film using MotionAssets use, then register film asset documents. Do not create another film or change scenes without the user asking. If the tool is absent, ask the user to attach the asset.';
       break;
     case 'production':
-      if(scope.mode!=='plan'&&scope.mode!=='produce') throw new Error('Invalid production mode.');
-      context={studioScope:'production',productionMode:scope.mode};
-      instruction=scope.mode==='plan'
-        ? 'Plan only for the existing film, original version and native ratio. Read MotionRuntime, MotionProject and actual film documents if available. Propose a numbered storyboard with scene IDs, duration, narration, motion, assets, shared visual rules, sound and acceptance checks. Identify missing materials and independent work packages. Do not edit or save film, brief or assets, or start production. Respect native Plan Mode; do not activate it yourself. Present the plan in DSH for user review.'
-        : 'Produce only the user-approved plan for this existing film, original version and native ratio; if no approved plan is available in the current conversation, ask for confirmation first. Read MotionRuntime, MotionProject and current film documents. Honor native Plan Mode and approvals. If a native delegation tool is actually offered, assign independent scene proposals in parallel, at most three and within reported free capacity. Give each child the agreed visual rules and one stable scene scope; children return proposals only, never write film or shared files. Follow DSH native result delivery; do not poll or invent child results. If delegation is unavailable, denied or fails, work sequentially in the current Agent. The parent alone checks results and current hashes, integrates with guarded Motion writes, preserves unrelated manual edits, and verifies timing, rendering and sound. Report incomplete work; never claim a render or export without checking it.';
+      if(scope.mode!=='plan'&&scope.mode!=='produce'&&scope.mode!=='review') throw new Error('Invalid production mode.');
+      if(scope.preset!==undefined&&!isStudioPreset(scope.preset))throw new Error('Invalid creative preset.');
+      context={studioScope:'production',productionMode:scope.mode,...(scope.mode==='plan'&&scope.preset!==undefined?{preset:scope.preset}:{})};
+      instruction=scope.mode==='review'
+        ? 'Read-only quality review of the existing original film. Read reference/studio-quality.md and look.md. Inspect current film, timing and manual edits; run the native Motion check and inspect actual stills if permitted. Report confirmed errors, scene/time, impact and proposed fix; mark unchecked items and distinguish static evidence from playback/audio/export evidence. Check legibility, overlap, safe zones, data accuracy, motion rhythm, visual consistency, sound and export readiness. Do not edit, save, export, spawn agents or change project state. Ask before any fixes.'
+        : scope.mode==='plan'
+        ? 'Plan only for the existing film, original version and native ratio. Read MotionRuntime, MotionProject and actual film documents if available. Propose a numbered storyboard with scene IDs, duration, narration, motion, assets, shared visual rules, sound and acceptance checks. Identify missing materials and independent work packages. Do not edit or save film, brief or assets, or start production. Respect native Plan Mode; do not activate it yourself. Present the plan in DSH for user review. Read reference/studio-quality.md. '+PRESET_GUIDANCE[scope.preset??'auto']
+        : 'Produce only the user-approved plan for this existing film, original version and native ratio; if no approved plan is available in the current conversation, ask for confirmation first. Read MotionRuntime, MotionProject and current film documents. Honor native Plan Mode and approvals. If a native delegation tool is actually offered, assign independent scene proposals in parallel, at most three and within reported free capacity. Give each child the agreed visual rules and one stable scene scope; children return proposals only, never write film or shared files. Follow DSH native result delivery; do not poll or invent child results. If delegation is unavailable, denied or fails, work sequentially in the current Agent. The parent alone checks results and current hashes, integrates with guarded Motion writes, preserves unrelated manual edits, and verifies timing, rendering and sound using reference/studio-quality.md. Report incomplete work; never claim a render or export without checking it.';
       break;
     case 'brief':
       context={studioScope:'brief'};
       instruction='Read the existing film project brief using MotionProject read, if available. Update only user-confirmed brief fields using the returned revision. Do not change the actual scenes, timeline, or assets in this request. If the tool is unavailable, explain that.';
       break;
   }
-  const request={title:scope.kind==='production'?(scope.mode==='plan'?'Plan video production':'Execute video production'):scope.kind==='scene'?'Revise selected scene':scope.kind==='brief'?'Update creative brief':scope.kind==='library'?'Find project assets':'Use project asset',text:user+'\n\n'+instruction,context};
+  const request={title:scope.kind==='production'?(scope.mode==='plan'?'Plan video production':scope.mode==='review'?'Review video quality':'Execute video production'):scope.kind==='scene'?'Revise selected scene':scope.kind==='brief'?'Update creative brief':scope.kind==='library'?'Find project assets':'Use project asset',text:user+'\n\n'+instruction,context};
   if(request.text.length>REQUEST_LIMITS.text || new TextEncoder().encode(JSON.stringify(request)).length>REQUEST_LIMITS.payloadBytes) throw new Error('Request is too long.');
   return request;
 }
