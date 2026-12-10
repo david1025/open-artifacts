@@ -16,6 +16,8 @@ export interface PanelEntry {
   /** The panel's title, as its toolbar button and its tab name it. */
   label: string;
   order: number;
+  /** Optional wider workbench; capped by the host layout. */
+  width?: number;
   /** Shown only while this holds of the film (Style: a film with scenes); always when left out. */
   when?: (film: FilmState) => boolean;
   /**

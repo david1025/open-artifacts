@@ -18,7 +18,7 @@ export function installStudio():()=>void{
   // Full editor only. Never show project context in inline or guest viewers.
   if(!host||host.inline||!host.canEdit||host.viewer.role!=='owner')return ()=>{};
   const stops=[
-    registerPanel({id:ID,label:studioWords().title,order:5,fromMenu:true,render:()=><StudioPanel/>}),
+    registerPanel({id:ID,label:studioWords().title,order:5,width:480,fromMenu:true,render:()=><StudioPanel/>}),
     registerToolbarItem({id:ID,side:'last',order:5,render:()=><StudioButton/>}),
   ];
   return()=>{for(const stop of stops.reverse())stop();};

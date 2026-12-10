@@ -33,9 +33,9 @@ function CloseButton(): ReactElement {
   return <ToolButton label={CLOSE_PANEL} shortcut="Mod+\" tipSide="left" size="md" icon={<X />} onClick={() => useUi.getState().openPanel(null)} />;
 }
 
-function Frame({ id, title, children }: { id: string; title: string; children: ReactNode }): ReactElement {
+function Frame({ id, title, children, width = SIDE_PANEL_WIDTH }: { id: string; title: string; children: ReactNode; width?:number }): ReactElement {
   return (
-    <aside aria-label={title} className="flex shrink-0 flex-col border-l border-chrome-line bg-chrome" style={{ width: SIDE_PANEL_WIDTH, maxWidth: '48vw' }} data-video-panel={id}>
+    <aside aria-label={title} className="flex shrink-0 flex-col border-l border-chrome-line bg-chrome" style={{ width, maxWidth: '48vw' }} data-video-panel={id}>
       {children}
     </aside>
   );
@@ -64,7 +64,7 @@ export function SidePanel(): ReactElement | null {
   if (view === null) return null;
   if (view.kind === 'single') {
     return (
-      <Frame id={view.panel.id} title={view.panel.label}>
+      <Frame id={view.panel.id} title={view.panel.label} {...(view.panel.width===undefined?{}:{width:view.panel.width})}>
         <header className="flex h-11 shrink-0 items-center gap-2 border-b border-chrome-line pr-2 pl-4" data-video-panel-head="">
           <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium">{view.panel.label}</h2>
           <UndoMenu />
