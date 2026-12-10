@@ -2,7 +2,7 @@ import { useEffect,useMemo,useState } from 'react';
 import { documentSha256 } from '@openartifactsai/live-store';
 import type { JsonRecord } from '@openartifactsai/runtime';
 import { sceneModuleName } from '@openartifactsai/motion-core';
-import { STUDIO_ASSET_PLAN_PATH,assetPlanMatchesSnapshot,assetPlanProblem,type AssetPlanStatus,type StudioAssetPlan } from '@openartifactsai/motion-core/studio-asset-plan';
+import { STUDIO_ASSET_PLAN_PATH,assetPlanMatchesSnapshot,assetPlanImpact,assetPlanProblem,type AssetPlanStatus,type StudioAssetPlan } from '@openartifactsai/motion-core/studio-asset-plan';
 import { ChromeButton } from '@openartifactsai/editor-kit/react';
 import { storedFilmDocuments } from '../host/live-film.ts';
 import { maybeSession } from '../host/session.ts';
@@ -48,6 +48,7 @@ export function AssetPlanView({disabled=false,onExecute}:{disabled?:boolean;onEx
   }),[scenesFile]);
   const currentAssets=useMemo(()=> (film?.assets??[]).map(a=>{const raw=storedFilmDocuments().get('assets/'+a.name);const sourceHash=raw&&typeof raw==='object'&&!Array.isArray(raw)?documentSha256(raw as JsonRecord):'';return {name:a.name,mime:a.mime,sourceHash};}),[film]);
   const current=!!plan&&assetPlanMatchesSnapshot(plan,currentScenes,currentAssets);
+  const impact=plan&&!current?assetPlanImpact(plan,currentScenes,currentAssets):null;
   const canWrite=!!host&&host.canEdit&&host.viewer.role==='owner'&&!host.inline&&!readOnly&&!active&&!disabled&&!busy;
   const setStatus=async(status:AssetPlanStatus)=>{
     if(!plan||loaded.state!=='ready'||!canWrite||(status==='approved'&&!current)||busy)return;
@@ -69,6 +70,7 @@ export function AssetPlanView({disabled=false,onExecute}:{disabled?:boolean;onEx
         <p className="whitespace-pre-wrap break-words text-[12px]">{plan.summary}</p>
         <div className="text-[11px] text-chrome-muted">{plan.assignments.length} {w.assetPlanAssignments} · {plan.assetSnapshot.length} {w.assets} · {plan.sceneSnapshot.length} {w.scenes}</div>
         {film&&!current&&<p role="alert" className="text-[11px] text-chrome-muted">{w.assetPlanStale}</p>}
+        {film&&impact&&<div className="rounded border border-chrome-line p-2 text-[11px] flex flex-col gap-1 break-words"><strong>{w.assetImpactTitle}</strong><p className="text-chrome-muted">{w.assetImpactHint}</p><p>{w.assetImpactChanged}: {impact.changedAssets.join(', ')||'—'}</p><p>{w.assetImpactAdded}: {impact.addedAssets.join(', ')||'—'}</p><p>{w.assetImpactRemoved}: {impact.removedAssets.join(', ')||'—'}</p><p>{w.assetImpactScenes}: {impact.affectedSceneIds.join(', ')||'—'}</p>{impact.removedScenes.length>0&&<p>{w.assetImpactRemovedScenes}: {impact.removedScenes.join(', ')}</p>}{impact.globalImpact&&<p role="status">{w.assetImpactGlobal}</p>}</div>}
         {plan.sceneSnapshot.map(scene=>{
           const assignments=plan.assignments.filter(a=>a.sceneId===scene.id);
           if(!assignments.length)return null;

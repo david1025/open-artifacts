@@ -138,3 +138,33 @@ export function assetPlanMatchesSnapshot(plan:StudioAssetPlan,scenes:readonly Li
   const savedAssets=[...plan.assetSnapshot].sort((a,b)=>a.name.localeCompare(b.name));
   return liveAssets.every((a,i)=>{const b=savedAssets[i];return !!b&&a.name===b.name&&a.mime===b.mime&&a.sourceHash===b.sourceHash;});
 }
+
+/** Explain stale approval without treating planned assignments as proof of runtime use.
+ * Global assets and changed scene order may affect the entire film. Never authorize
+ * partial execution from this report; the exact-snapshot approval gate remains. */
+export function assetPlanImpact(plan:StudioAssetPlan,scenes:readonly LiveAssetPlanScene[],assets:readonly LiveAssetPlanAsset[]){
+  const oldScenes=new Map(plan.sceneSnapshot.map(s=>[s.id,s]));
+  const newScenes=new Map(scenes.map(s=>[s.id,s]));
+  const oldAssets=new Map(plan.assetSnapshot.map(a=>[a.name,a]));
+  const newAssets=new Map(assets.map(a=>[a.name,a]));
+  const changedScenes=[...oldScenes.keys()].filter(id=>{
+    const a=oldScenes.get(id)!,b=newScenes.get(id);
+    return !b||a.name!==b.name||a.dur!==b.dur||a.sourceHash!==b.sourceHash;
+  });
+  const addedScenes=scenes.filter(s=>!oldScenes.has(s.id)).map(s=>s.id);
+  const removedScenes=plan.sceneSnapshot.filter(s=>!newScenes.has(s.id)).map(s=>s.id);
+  const changedAssets=plan.assetSnapshot.filter(a=>{
+    const b=newAssets.get(a.name);return !b||a.mime!==b.mime||a.sourceHash!==b.sourceHash;
+  }).map(a=>a.name);
+  const addedAssets=assets.filter(a=>!oldAssets.has(a.name)).map(a=>a.name);
+  const removedAssets=plan.assetSnapshot.filter(a=>!newAssets.has(a.name)).map(a=>a.name);
+  const orderChanged=plan.sceneSnapshot.map(s=>s.id).join(',')!==scenes.map(s=>s.id).join(',');
+  const changed=new Set(changedAssets);
+  const affected=new Set([...changedScenes,...addedScenes]);
+  const globalImpact=orderChanged||plan.assignments.some(a=>changed.has(a.assetName)&&a.sceneId===null);
+  for(const a of plan.assignments)if(changed.has(a.assetName)&&a.sceneId!==null)affected.add(a.sceneId);
+  if(globalImpact)for(const s of scenes)affected.add(s.id);
+  return {changedScenes,addedScenes,removedScenes,changedAssets,addedAssets,removedAssets,orderChanged,globalImpact,
+    affectedSceneIds:scenes.filter(s=>affected.has(s.id)).map(s=>s.id),
+    unaffectedByPlanSceneIds:scenes.filter(s=>!affected.has(s.id)).map(s=>s.id)};
+}
