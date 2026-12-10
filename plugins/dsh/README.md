@@ -1,145 +1,28 @@
-# Open Artifacts for DeepSeek Harness
+# Open Motion Studio for DeepSeek Harness
 
-`dsh-open-artifacts` is the DeepSeek Harness (DSH) plugin of Open Artifacts. It is a full adapter (level 3) built on
-`@openartifactsai/harness-kit`, and the reference for an integration that shows pages inside the app. The integrator
-guide is [docs/integrating.md](../../docs/integrating.md).
+This fork's DSH-only video studio uses package **dsh-open-motion**, command **/open-motion motion**, and the existing Motion editor. It is not the upstream dsh-open-artifacts npm package.
 
-## What it gives DSH
+中文安装、升级、备份及验收：[DSH 安装与验收指南](../../docs/open-motion-acceptance.zh-CN.md)。
 
-| Part | What it does | Code |
-| --- | --- | --- |
-| Tools | `Artifact`, `ArtifactData` and `ArtifactComments` as native DSH tools, each call made as the calling session (`caller: { session: <agent id>, workspace: <its folder> }`) | `src/server/index.ts` |
-| Wakes | A comment or request from a page reaches the session that owns the artifact right away: a new turn when it idles, added to the running turn otherwise. The owner's words go in as the person's; a collaborator's message or a task result goes in as a notice. A session with no live agent is resumed through DSH's session controller (which answers with the agent, or in current DSH with `{ agent }` or `{ error }`); when nothing can take it, the answer is `failed` and the daemon keeps it in the inbox. | `src/server/wake.ts` |
-| New sessions | On the page of an artifact no session owns, the person picks **New session in DeepSeek Harness** with a model and reasoning effort from DSH's own catalog (`session.models`), and DSH starts a session whose first message is what they asked for (`session.start`). The session is started as the app starts one for the person (`sessionController.create`, `selectModel`, `prompt`), so the message is the person's own. It joins the workspace whose folder holds the artifact, else the first workspace the app lists (the plugin's `workspace` setting when it has none), and is attached at once. As in the app, DSH keeps the model picked as the default of its next new sessions. A model DSH no longer lists starts nothing. | `src/server/sessions.ts` |
-| Pages | `host.open` shows the Shell's `embed_url` in the session's Browser in the right sidebar, as a top-level view; what the Shell says comes back as `shell.event` | `src/server/host-open.ts`, `src/client/` |
-| Library | The Open Artifacts page in the sidebar lists the library, with update checks and release notes. The page itself is `@openartifactsai/library-page` (`packages/library-page`); the plugin gives it its routes, sessions, update offer, release notes and the settings route (the page's Settings tab, under its title beside the Artifacts tab, shows the settings view, whose calls the plugin forwards to the daemon; the runtime itself is updated with the plugin, so `runtime.update` is refused), Import from link (the link of an artifact shared to the web, or of a design canvas, slide deck, design system or page shared on claude.ai: its route sends only `{ url }` to the daemon's `artifacts.import`, passes back the daemon's `notes` on what a copy left out, and a failure keeps the daemon's error code), library folders (the page's folder cards, New folder, Move to and drag-and-drop: the folder routes pass only the fields a page may send to the daemon's `folders*` routes and keep its status and error code, and the daemon's `folders/changed` event reaches the page through the events stream; a folder has no address of its own in DSH, so the page keeps the folder on screen itself, with no Back or Forward and no Copy link, and New on a folder's page starts the agent session with that folder's id in its prompt, so the agent passes `library_folder` to `Artifact publish` and the new artifact is filed in that folder; a folder is shared from its page as on the daemon's: create, update and move pass the new fields (`description`, `source`, `follow`, `artifacts`, `home`, `confirm`, `publish`), the page's other folder routes go by name through `folder-call` (`?route=`, only the routes of `FOLDER_ROUTES`), a refusal keeps its code and the move's `preview`, and the send's `folders/progress` events reach the page through the events stream), maps the page's `--oa-page-*` tokens onto DSH's (`src/client/styles.ts`), and adds the chat cards and the words that start a session (`src/client/words.ts`) | `src/server/routes.ts`, `updates.ts`, `changelog.ts`, `src/client/` |
-| Skill | `/open-artifacts <type> …`, rendered by the daemon for DSH | `src/server/skill.ts` |
-| Status | A session going `running` and back to `idle` is passed on, so the Shell shows the agent working only while it is | `src/server/index.ts` |
+## Install a preview
 
-A request from a page shows in the chat as a card with the words the person typed (`userText`) and a chip of what was
-selected when they sent it (`selectionSnapshot`, opened to list the items; feature `wake.request.parts`), not the
-request as the agent reads it with the page's fenced selection. A collaborator's request shows its full text, and one
-without `userText` (a button such as Ask agent to fix) shows its text as before. The agent reads the daemon's text
-unchanged (`src/client/cards.ts`).
+1. Download the dsh-open-motion-preview artifact from a successful Motion CI run on motion-only. Extract the outer ZIP; keep the .tgz intact and check SHA256SUMS.txt and motion-build.json.
+2. Close active production/export and back up projects and the isolated runtime home. Do not run the upstream plugin in the same profile (native Artifact tool names are shared).
+3. Use DSH's local plugin installation entry if the installed host offers it. For the web CLI profile only: `dsh plugin --profile web add /absolute/path/dsh-open-motion-0.26.2.tgz`. Restart the host. Desktop install UI and later DSH versions still need acceptance.
+4. Open Open Motion Studio in the sidebar, choose a starter or use `/open-motion motion` in a native conversation. Complete and send the draft yourself.
 
-Not wired, for want of a DSH API: cards of the artifacts a turn made, the person's selection on a page as context, and
-`agent.wrote` for files DSH's own tools write. A DSH user message has one text, the one the agent reads; the person's
-words and the chip are drawn from the message's source by the plugin's browser half, so a DSH view that does not load
-it shows the full text ([limits](../../docs/integrating/limits.md)).
+The package and protocol baseline is 0.26.2; the build manifest identifies the exact commit and checksum. Do not infer upgrade success from that version alone. Keep the prior archive, stop the previous isolated daemon with its own launcher and OPEN_MOTION_HOME before replacing the package, and restart DSH. Never delete the runtime home or project folders to fix a plugin upgrade.
 
-## Pages that ask a model
+## Capabilities and boundaries
 
-A page can ask a model for text (`sample`). When you pick DeepSeek Harness as the page's model source, DSH answers
-with the default model its settings name for new sessions (or, when the page asks for the model you use, the model of
-the session that owns the artifact), with the keys or sign-in DSH already has: nothing new to set up. You are asked
-before a page can use a model at all, and the Shell shows how much each artifact has used. When DSH's key or sign-in is
-missing or rejected, the page tells you to sign in to DSH again; when its text does not fit the model's context, it
-says so.
+The native tools are Artifact, ArtifactData, ArtifactComments, MotionRuntime, MotionProject, and MotionAssets. Optional DSH planning, model and delegation services are detected, not guaranteed to be authorized. The existing Motion film remains the only source of truth. Scene and asset scopes guide the Agent; they are not a separate hard permission boundary.
 
-Each request is one request of DSH's model runtime, marked `open-artifacts-sample`, outside every session: no session
-reads or records it, and DSH runs none of its own tools for it (a page's tools run in the page). Limits:
+The default isolated runtime home is ~/.agents/open-motion (OPEN_MOTION_HOME); OPEN_MOTION_WORKSPACE overrides its default workspace. Projects can instead be stored in the native session's workspace. Back up both locations. The plugin vendors its Motion runtime; no npm registry auto-update. Do not set its home to the upstream runtime home.
 
-- One tier: DSH's default model. A page that asks for a fast or most capable one gets the default model.
-- No images: DSH sends images to a model only as attachments it stores.
-- DSH cannot forbid tool calls. On a call's last round the page's tools are left out, unless earlier rounds used
-  them.
-- A DSH without the `llm` service when the plugin connects does not offer this.
+## Build and release
 
-## Install
+Use Node >=22.18 (CI uses 24): `npm ci`, `npm run typecheck`, `npm test`, `npm run test:dsh-identity`, `npm run build:dsh`, `npm run pack:dsh`.
 
-`open-artifacts agents list` shows whether DeepSeek Harness has the plugin and which version (Desktop: **Agent plugins**
-in the sidebar). `open-artifacts agents install dsh` (Desktop: **Install**) runs `dsh plugin --profile <profile> add
-dsh-open-artifacts@<version>`, pinned to the version of that Open Artifacts (DSH fetches it from npm, checks it and rolls
-back a failed add). After Open Artifacts is updated, `agents update dsh` (Desktop: **Update**) adds the newer version the
-same way; `agents uninstall dsh` runs `… plugin --profile <profile> remove dsh-open-artifacts`. The profile is the one
-the package is in; else it depends on which `dsh` runs it:
+Motion CI uploads a verified installation archive, SHA256SUMS.txt and motion-build.json. A manual workflow dispatch with draft_release enabled creates a draft GitHub prerelease only, for motion-only after CI passes. Review the acceptance evidence before publishing. No registry publication, automatic release or claim of real DSH testing.
 
-- The app's own command line, `DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh` on macOS (also a `dsh` on
-  PATH that links to it, as `/usr/local/bin/dsh` does when the app put it there), is used first. It adds to the
-  `desktop` profile, which the app makes the first time it opens, with the pnpm the app carries. The app can stay open:
-  the command line waits for the profile's lock, which the app's own Plugins page takes too. Then, if the app is open,
-  quit it and open it again.
-- Without the app, the `dsh` of npm's `@deepseek-ai/dsh` on PATH (any system) adds to the `web` profile, which it makes
-  the first time. It needs `pnpm` on PATH, and it never changes the `desktop` profile: with the package there, the
-  action stops (`dsh_desktop_profile`); use the app's Plugins. Then, if `dsh web` is running, stop it and start it again.
-
-`open-artifacts agents guide dsh` prints the steps below.
-
-In DSH's Plugins, choose **Add plugin** and enter `dsh-open-artifacts` as the npm package. With dsh on the command line
-(its web profile), or without it installed (pnpm is needed):
-
-```bash
-dsh plugin --profile web add dsh-open-artifacts
-npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-open-artifacts
-```
-
-## Switching from `dsh-open-artifact`
-
-Up to 0.22 the plugin was `dsh-open-artifact`. It keeps working until you switch, and its Open Artifact page offers it
-one last update, 0.23.0, after which it offers none (see [Switching from the `open-artifact` plugin](../README.md#switching-from-the-open-artifact-plugin)). To
-switch, remove `dsh-open-artifact` in Plugins, then add `dsh-open-artifacts` as above, or run `open-artifacts agents
-migrate dsh` (Desktop: **Migrate**): it adds the new one, then removes the old one. Keep only one of
-the two.
-
-A plugin added from a folder of this repository (a `link:` to `plugins/dsh`, as in development) is not updated by DSH
-and has no bridge: once the checkout has the rename, its `cordis.patch.yml` names `dsh-open-artifacts`, and DSH, which
-still knows it as `dsh-open-artifact`, does not load it (no Open Artifacts page in the sidebar). Build the checkout
-(`npm install && npm run build`), remove `dsh-open-artifact` in Plugins and add the folder again: it comes back as
-`dsh-open-artifacts`.
-
-## Settings
-
-| Setting | Default | |
-| --- | --- | --- |
-| `agentName` | `Agent` | what the Shell calls the agent |
-| `autoStart` | `true` | start the daemon when none runs |
-| `daemonBin` | — | an `open-artifacts.mjs` to start, skipping the runtime choice |
-| `workspace` | — | the folder new artifacts go to when a session has none |
-
-## Where artifacts go
-
-New artifacts go in the session's folder (the `workspace` setting when a session has none): `artifacts/<slug>`. In a Git checkout the daemon adds
-`artifacts/.gitignore` when it makes that folder, so they stay out of `git status` (delete the file to track them).
-
-To keep them under your own Open Artifacts folder instead (`~/OpenArtifacts/<project>/<slug>`), run
-`open-artifacts config set artifactsLocation home` in your terminal. Whether DSH lets its agent write outside the
-working folder was not measured; when it does not, the agent sends the files through the daemon. See
-[Settings](../../docs/settings.md).
-
-## How it starts the daemon
-
-DSH installs no dependencies of a plugin, so the build puts what the daemon needs into `vendor/`: the daemon as one
-file (`vendor/open-artifacts.mjs`), the Shell and home pages, the type server and the built-in types, and the harness
-profiles (`src/server/vendor.ts`). It also writes `scripts/open-artifacts.mjs` (the open-artifacts skill's launcher) and
-`vendor/runtime.json`, so the plugin folder is a runtime folder like the skill's: the plugin names it in `hello`, the
-daemon records it, and another app on this computer can start it.
-
-When no daemon runs, the kit chooses among this vendored runtime, the runtimes other apps registered and the shared
-ones under `<home>/runtime/<version>/`, and starts the newest compatible one. A newer runtime already on the computer
-wins; the vendored one is never older than what runs, since `hello` declares it and the daemon replaces an older
-running one. The plugin declares its runtime with `update: "bundled"`: DSH's plugin manager updates the plugin, and the
-runtime with it ([runtime](../../docs/integrating/runtime.md)). `daemonBin` or `OPEN_ARTIFACTS_DAEMON_BIN` names one
-entry instead and skips the choice.
-
-## Remote type pages
-
-DSH declares `embed: { origins: [], mode: 'view', remote: 'allow' }` (`src/server/index.ts`): a remote type's page
-(one served from another computer) is shown without asking. DSH chose `allow` because its Browser tab is a
-general-purpose browser that goes wherever the person or the agent sends it, with no allowlist for Open Artifacts to
-widen, and remote pages opened in that tab before the move to the kit too. `ask` would need an `allowRemote` dialog,
-for which DSH has no API. `open-artifacts doctor --harness dsh` shows the policy for each remote type
-([remote types](../../docs/integrating/remote-types.md)).
-
-## Build and test
-
-```bash
-node plugins/dsh/scripts/build.mjs     # lib/, vendor/, scripts/open-artifacts.mjs and skills/open-artifacts/SKILL.md (run by npm run build)
-node --test plugins/dsh/test/*.test.ts # part of npm test
-```
-
-`--no-vendor` leaves `vendor/` as it is. Otherwise a missing build output (run `npm run build` first) or a daemon that
-does not bundle fails the build.
-
-`node plugins/dsh/test/look/look.mjs capture <dir>` renders the Open Artifacts page in Chrome in 19 states and 4 looks
-(light, dark, with and without macOS) on a fake DSH, and `compare <a> <b>` diffs two captures: DOM, computed styles
-and pixels. It is not part of `npm test`; run it before and after a change to the page's markup or CSS.
+Original project: https://github.com/openartifactsai/open-artifacts (Apache-2.0; retain LICENSE and NOTICE).

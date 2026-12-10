@@ -10,7 +10,7 @@ import { PATHS } from '../src/shared/routes.ts';
 import { LEGACY_WAKE_SOURCE_KIND, WAKE_SOURCE_KIND } from '@openartifactsai/protocol';
 import { cardData, isShellMessage, isWakeEvent, selectionOf, threadUrl } from '../src/client/cards.ts';
 import { MAX_VIEWS, ShellViews } from '../src/client/host-open.ts';
-import { promptFor } from '../src/client/page-host.ts';
+import { MOTION_STARTERS, starterPrompt, promptFor } from '../src/client/page-host.ts';
 import { dshEn, dshTranslator, dshZh, en, zh } from '../src/client/words.ts';
 
 describe('cards', () => {
@@ -249,3 +249,13 @@ describe('folder calls', () => {
     await assert.rejects(httpFolders.create('x', null), (error: unknown) => errorCode(error) === 'folder_full' && (error as Error).message === 'Full.');
   });
 });
+
+for(const id of MOTION_STARTERS){
+  it('starter '+id+' creates only a Motion draft in both locales',()=>{
+    const t=dshTranslator(undefined);
+    assert.equal(starterPrompt(id,t),'/open-motion motion '+dshEn[`starter.${id}.prompt`]);
+    const zhT=dshTranslator(k=>(dshZh as Record<string,string>)[k]??k);
+    assert.equal(starterPrompt(id,zhT),'/open-motion motion '+dshZh[`starter.${id}.prompt`]);
+  });
+}
+it('rejects unknown starter IDs',()=>assert.throws(()=>starterPrompt('../bad' as never,dshTranslator(undefined)),/Unknown Motion starter/));

@@ -7,6 +7,21 @@ import { en as pageEn, fill, zh as pageZh } from '@openartifactsai/library-page/
 
 /** Chinese. The keys of the plugin's own words. */
 export const dshZh = {
+  "starter.title": "快速开始创作",
+  "starter.hint": "选择创作方向，进入 DSH 新会话完善需求后再发送。不会立即生成影片。",
+  "starter.create": "填写创作需求",
+  "starter.tech.title": "科技资讯",
+  "starter.tech.desc": "发布快讯、技术解读、模型能力对比",
+  "starter.tech.prompt": "制作一段科技资讯动画视频。先核实事实、日期和数据来源，设计分镜与统一视觉风格，使用原生 Motion 生成并检查静帧。主题：",
+  "starter.promo.title": "产品宣传",
+  "starter.promo.desc": "产品亮相、卖点展示、功能介绍",
+  "starter.promo.prompt": "制作一段产品宣传动画视频。优先使用真实产品素材，先展示问题、功能和收益，再给出结尾；不要编造产品数据。产品及创作要求：",
+  "starter.data.title": "数据解说",
+  "starter.data.desc": "趋势、对比、研究结论和年度盘点",
+  "starter.data.prompt": "制作一段数据解说动画视频。明确数据来源、时间、单位与图表尺度，数值和图形动画保持同步。数据与主题：",
+  "starter.walkthrough.title": "软件演示",
+  "starter.walkthrough.desc": "真实界面、操作路径与结果",
+  "starter.walkthrough.prompt": "制作一段软件功能演示动画视频。使用真实界面素材或标明重构示意，展示光标操作和结果，避免伪造真实运行证明。软件及操作流程：",
   'runtime.title': "DSH 原生能力检测",
   'runtime.description': "只检测当前宿主服务，不代表会话已授权工具。缺少可选能力时使用当前 Agent 创作。",
   'runtime.check': "检测 / 刷新",
@@ -89,6 +104,21 @@ export const isDshKey = (key: string): key is DshKey => Object.prototype.hasOwnP
 
 /** English. */
 export const dshEn: Record<DshKey, string> = {
+  "starter.title": "Quick start",
+  "starter.hint": "Choose a direction, then complete and send the draft in a new DSH conversation. No film is generated yet.",
+  "starter.create": "Prepare creative request",
+  "starter.tech.title": "Tech news",
+  "starter.tech.desc": "Announcements, technical explainers, model comparisons",
+  "starter.tech.prompt": "Create a tech news motion video. Verify facts, dates and sources, plan scenes and a coherent visual system, then use native Motion and inspect stills. Topic: ",
+  "starter.promo.title": "Product promo",
+  "starter.promo.desc": "Product reveals, benefits and features",
+  "starter.promo.prompt": "Create a product promo motion video using real product assets. Show the problem, feature, benefit and close; do not invent product data. Product and brief: ",
+  "starter.data.title": "Data explainer",
+  "starter.data.desc": "Trends, comparisons and research findings",
+  "starter.data.prompt": "Create a data explainer motion video with source, period, units and honest chart scales. Synchronize animated values with geometry. Data and topic: ",
+  "starter.walkthrough.title": "Software walkthrough",
+  "starter.walkthrough.desc": "Real UI, actions and outcomes",
+  "starter.walkthrough.prompt": "Create a software walkthrough motion video. Use real UI assets or label reconstructions, demonstrate actions and outcomes, and never fabricate proof of execution. Software and flow: ",
   'runtime.title': "Native DSH capability check",
   'runtime.description': "Service detection does not prove scoped tool access. Missing optional services fall back to the current agent.",
   'runtime.check': "Check / refresh",

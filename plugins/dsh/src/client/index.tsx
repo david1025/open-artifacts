@@ -27,6 +27,7 @@ import {
   type Translate,
 } from '@openartifactsai/library-page';
 import { useSyncExternalStore, type ComponentType } from 'react';
+import { MotionStarter, STARTER_CSS } from './components/MotionStarter.tsx';
 import { RuntimePanel } from './components/RuntimePanel.tsx';
 import { AssetCenter, ASSET_CSS } from './components/AssetCenter.tsx';
 import { httpApi, httpSettings, readChangelog } from './api.ts';
@@ -133,7 +134,7 @@ function joinPage(ctx: ClientContext, t: Translate, words: DshTranslate): void {
     return (
       <EnvProvider env={env}>
         <StoreProvider store={store}>
-          <ArtifactsPage motionOnly runtimePanel={<RuntimePanel t={props.t ? dshTranslator(props.t) : words} />} cardActions={host.canCreate() ? [{id:'resume-motion',label:words('project.resume'),run: a => service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt:'/open-motion motion '+words('project.resumePrompt',{url:'open-artifacts://artifact/'+a.id}),whenDraftExists:'append'})},{id:'brief-motion',label:words('project.brief'),run:a=>service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt:'/open-motion motion '+words('project.briefPrompt',{url:'open-artifacts://artifact/'+a.id}),whenDraftExists:'append'})}] : []} canCreate={host.canCreate()} theme={theme} platform={platform} assetsPanel={{ label: words('assets.title'), content: <AssetCenter t={props.t ? dshTranslator(props.t) : words} onCreate={host.canCreate() ? (id) => service<UiWorkspace>(ctx, 'uiWorkspace')?.startSession?.(undefined, { prompt: '/open-motion motion ' + words('assets.prompt', { id }), whenDraftExists: 'append' }) : undefined} /> }} />
+          <ArtifactsPage motionOnly motionStarter={<MotionStarter t={props.t ? dshTranslator(props.t) : words} onCreate={prompt=>service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt,whenDraftExists:'append'})}/>} runtimePanel={<RuntimePanel t={props.t ? dshTranslator(props.t) : words} />} cardActions={host.canCreate() ? [{id:'resume-motion',label:words('project.resume'),run: a => service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt:'/open-motion motion '+words('project.resumePrompt',{url:'open-artifacts://artifact/'+a.id}),whenDraftExists:'append'})},{id:'brief-motion',label:words('project.brief'),run:a=>service<UiWorkspace>(ctx,'uiWorkspace')?.startSession?.(undefined,{prompt:'/open-motion motion '+words('project.briefPrompt',{url:'open-artifacts://artifact/'+a.id}),whenDraftExists:'append'})}] : []} canCreate={host.canCreate()} theme={theme} platform={platform} assetsPanel={{ label: words('assets.title'), content: <AssetCenter t={props.t ? dshTranslator(props.t) : words} onCreate={host.canCreate() ? (id) => service<UiWorkspace>(ctx, 'uiWorkspace')?.startSession?.(undefined, { prompt: '/open-motion motion ' + words('assets.prompt', { id }), whenDraftExists: 'append' }) : undefined} /> }} />
         </StoreProvider>
       </EnvProvider>
     );
@@ -159,7 +160,7 @@ function ArtifactsEntry({ size = 16 }: { size?: number }) {
 
 /** Applies the browser half. */
 export function apply(ctx: ClientContext): void {
-  ctx.effect(() => injectStyles(`${PLUGIN}/page.css`, TOKEN_CSS + PAGE_CSS + ASSET_CSS), `${PLUGIN}: page styles`);
+  ctx.effect(() => injectStyles(`${PLUGIN}/page.css`, TOKEN_CSS + PAGE_CSS + ASSET_CSS + STARTER_CSS), `${PLUGIN}: page styles`);
   ctx.effect(() => injectStyles(`${PLUGIN}/cards.css`, CARD_CSS), `${PLUGIN}: card styles`);
   ctx.effect(() => toDisposer(ctx.locale.register(NS, { zh, en })), `${PLUGIN}: dictionaries`);
   const bound = ctx.locale.bind?.(NS);

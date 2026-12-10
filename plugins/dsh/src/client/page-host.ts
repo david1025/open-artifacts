@@ -22,6 +22,14 @@ export function promptFor(typeId: string, title: string, t: DshTranslate, into?:
   return `/open-motion ${typeId} ${into ? `${t('prompt.folder', { folder: into })} ` : ''}${sentence}`;
 }
 
+export const MOTION_STARTERS=['tech','promo','data','walkthrough'] as const;
+export type MotionStarterId=typeof MOTION_STARTERS[number];
+/** Draft only. The host never submits a prompt on the person's behalf. */
+export function starterPrompt(id:MotionStarterId,t:DshTranslate):string {
+  if(!MOTION_STARTERS.includes(id))throw new Error('Unknown Motion starter');
+  return '/open-motion motion '+t(`starter.${id}.prompt`);
+}
+
 /** Copies text, with the old way when the page is not focused or the app refuses the clipboard. */
 export async function copyText(text: string): Promise<void> {
   try {
