@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ASSET_ACCEPT, ASSET_PATHS, MAX_ASSET_BYTES, type AssetKind, type StudioAsset } from '../../shared/assets.ts';
+import { ASSET_ACCEPT, ASSET_PATHS, MAX_ASSET_BYTES, MAX_ASSET_DESCRIPTION_CHARS, type AssetKind, type StudioAsset } from '../../shared/assets.ts';
 import { httpApi, routeUrl } from '../api.ts';
 import type { DshKey, DshTranslate } from '../words.ts';
 
@@ -32,6 +32,7 @@ export function AssetCenter({ t, onCreate }: { t: DshTranslate; onCreate?: (id: 
   const [error,setError] = useState('');
   const [copied,setCopied] = useState('');
   const [drag,setDrag] = useState(false);
+  const [descriptions,setDescriptions] = useState<Record<string,string>>({});
   const input = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
   const load = useCallback(async () => {
@@ -55,17 +56,32 @@ export function AssetCenter({ t, onCreate }: { t: DshTranslate; onCreate?: (id: 
     if (busy) return;
     setBusy(true);setError('');
     const errors:string[]=[];
+    const uploaded:StudioAsset[]=[];
     for (const file of Array.from(files)) {
       try {
         if (file.size > MAX_ASSET_BYTES) throw new Error(t('assets.limit'));
-        await request(routeUrl(ASSET_PATHS.upload,{name:file.name}),{method:'POST',headers:{'content-type':'application/octet-stream'},body:file});
+        const asset=await request<StudioAsset>(routeUrl(ASSET_PATHS.upload,{name:file.name}),{method:'POST',headers:{'content-type':'application/octet-stream'},body:file});
+        uploaded.push(asset);
       } catch(e) { errors.push(file.name+': '+(e as Error).message); }
     }
     setFilter('all');setProject('');setQuery('');
     await load();
+    if(uploaded.length) setDescriptions(current=>({...current,...Object.fromEntries(uploaded.map(a=>[a.id,a.description||'']))}));
     if(errors.length) setError(errors.join('; '));
     setBusy(false);
   };
+  const saveDescription = async (asset:StudioAsset) => {
+    if(busy) return;
+    setBusy(true);setError('');
+    try {
+      const updated=await request<StudioAsset>(routeUrl(ASSET_PATHS.describe),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:asset.id,description:descriptions[asset.id]??asset.description??''})});
+      setRows(current=>current.map(a=>a.id===updated.id?updated:a));
+      setDescriptions(current=>{const next={...current};delete next[asset.id];return next;});
+    } catch(e) { setError((e as Error).message); }
+    finally {setBusy(false);}
+  };
+  const cancelDescription = (id:string) => setDescriptions(current=>{const next={...current};delete next[id];return next;});
+  const editDescription = (asset:StudioAsset) => setDescriptions(current=>({...current,[asset.id]:asset.description||''}));
   const archive = async (a:StudioAsset) => {
     if(busy) return;
     setBusy(true);setError('');
@@ -80,12 +96,12 @@ export function AssetCenter({ t, onCreate }: { t: DshTranslate; onCreate?: (id: 
     catch(e) {setError((e as Error).message);}
   };
   const q=query.trim().toLowerCase();
-  const visible=rows.filter(a=>a.archived===(filter==='archived') && (filter==='all'||filter==='archived'||(filter==='recent'?!!a.lastUsedAt:a.kind===filter)) && (!project||a.projects.includes(project)) && (!q||(a.name+' '+a.id+' '+a.mime).toLowerCase().includes(q))).sort((a,b)=>filter==='recent'?(b.lastUsedAt||'').localeCompare(a.lastUsedAt||''):b.createdAt.localeCompare(a.createdAt));
+  const visible=rows.filter(a=>a.archived===(filter==='archived') && (filter==='all'||filter==='archived'||(filter==='recent'?!!a.lastUsedAt:a.kind===filter)) && (!project||a.projects.includes(project)) && (!q||(a.name+' '+a.id+' '+a.mime+' '+a.description+' '+a.aiAnalysis+' '+a.aiSuggestedUses).toLowerCase().includes(q))).sort((a,b)=>filter==='recent'?(b.lastUsedAt||'').localeCompare(a.lastUsedAt||''):b.createdAt.localeCompare(a.createdAt));
   return <section className="om-assets" data-testid="motion-assets">
     <div className="om-assets-head"><div><h2>{t('assets.title')}</h2><p>{t('assets.subtitle')}</p></div><button className="om-asset-button" onClick={()=>void load()} disabled={busy||loading}>{t('assets.refresh')}</button></div>
     <div className="om-asset-drop" data-drag={drag} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);void upload(e.dataTransfer.files);}}>
       <button className="om-asset-button om-asset-primary" disabled={busy} onClick={()=>input.current?.click()}>{busy?t('assets.loading'):'＋ '+t('assets.upload')}</button>
-      <div>{t('assets.drop')}</div><small>{t('assets.limit')}</small>
+      <div>{t('assets.drop')}</div><small>{t('assets.uploadHint')}</small><small>{t('assets.limit')}</small>
       <input ref={input} type="file" multiple accept={ASSET_ACCEPT} hidden onChange={e=>{const files=Array.from(e.currentTarget.files||[]);e.currentTarget.value='';void upload(files);}} />
     </div>
     <div className="om-asset-tools"><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('assets.search')} aria-label={t('assets.search')} /><select value={project} onChange={e=>setProject(e.target.value)} aria-label={t('assets.project')}><option value="">{t('assets.allProjects')}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></div>
@@ -94,7 +110,31 @@ export function AssetCenter({ t, onCreate }: { t: DshTranslate; onCreate?: (id: 
     {loading ? <p role="status">{t('assets.loading')}</p> : visible.length===0 ? <p className="om-asset-empty">{t('assets.empty')}</p> : <div className="om-asset-grid">
       {visible.map(a=><article key={a.id} className="om-asset-card">
         <div className="om-asset-preview"><AssetPreview asset={a} t={t}/></div>
-        <div className="om-asset-info"><strong title={a.name}>{a.name}</strong><small>{t(('assets.'+a.kind) as DshKey)} · {(a.bytes/1_000_000).toFixed(2)} MB</small><small>{t('assets.projects',{count:String(a.projects.length)})}</small></div>
+        <div className="om-asset-info">
+          <strong title={a.name}>{a.name}</strong>
+          <small>{t(('assets.'+a.kind) as DshKey)} · {(a.bytes/1_000_000).toFixed(2)} MB</small>
+          <small>{t('assets.projects',{count:String(a.projects.length)})}</small>
+        </div>
+        <div className="om-asset-description">
+          <strong>{t('assets.description')}</strong>
+          {Object.hasOwn(descriptions,a.id) ? <>
+            <textarea aria-label={t('assets.description')} maxLength={MAX_ASSET_DESCRIPTION_CHARS} value={descriptions[a.id]??''} onChange={e=>setDescriptions(current=>({...current,[a.id]:e.target.value}))} placeholder={t('assets.descriptionHint')} />
+            <small>{(descriptions[a.id]??'').length}/{MAX_ASSET_DESCRIPTION_CHARS}</small>
+            <div className="om-asset-actions">
+              <button className="om-asset-button om-asset-primary" disabled={busy} onClick={()=>void saveDescription(a)}>{t('assets.saveDescription')}</button>
+              <button className="om-asset-button" disabled={busy} onClick={()=>cancelDescription(a.id)}>{t('assets.cancel')}</button>
+            </div>
+          </> : <>
+            <p>{a.description||t('assets.noDescription')}</p>
+            {!a.archived && <button className="om-asset-button" disabled={busy} onClick={()=>editDescription(a)}>{t('assets.editDescription')}</button>}
+          </>}
+        </div>
+        {a.aiAnalysis ? <details className="om-asset-analysis">
+          <summary>{t('assets.aiAnalysis')}</summary>
+          <p>{a.aiAnalysis}</p>
+          {a.aiSuggestedUses ? <><strong>{t('assets.suggestedUses')}</strong><p>{a.aiSuggestedUses}</p></> : null}
+          {a.analyzedAt ? <small>{a.analyzedAt}</small> : null}
+        </details> : <div className="om-asset-analysis-pending">{t('assets.aiPending')}</div>}
         <div className="om-asset-actions">
           {!a.archived && onCreate && <button className="om-asset-button om-asset-primary" onClick={()=>onCreate(a.id)}>{t('assets.use')}</button>}
           {!a.archived && <><a className="om-asset-button" href={assetUrl(a.id,true)} download={a.name}>{t('assets.download')}</a><button className="om-asset-button" onClick={()=>void copy(a.id)}>{copied===a.id?t('assets.copied'):t('assets.copy')}</button></>}
@@ -122,5 +162,8 @@ export const ASSET_CSS = `
 .om-asset-preview img,.om-asset-preview video{width:100%;height:100%;object-fit:contain}.om-asset-preview audio{width:95%}
 .om-asset-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.om-asset-placeholder strong{font-size:36px}
 .om-asset-info{display:flex;flex-direction:column;gap:4px;padding:10px}.om-asset-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.om-asset-description{padding:0 10px 10px;display:flex;flex-direction:column;gap:6px;font-size:12px}.om-asset-description p,.om-asset-analysis p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.om-asset-description textarea{width:100%;min-height:76px;resize:vertical;box-sizing:border-box;background:var(--oa-page-bg);color:inherit;border:1px solid var(--oa-page-border);border-radius:7px;padding:8px;font:inherit}
+.om-asset-analysis{padding:0 10px 10px;font-size:12px}.om-asset-analysis summary{cursor:pointer;color:var(--oa-page-accent);margin-bottom:6px}.om-asset-analysis strong{display:block;margin-top:8px}.om-asset-analysis-pending{padding:0 10px 10px;color:var(--oa-page-text-secondary);font-size:11px}
 .om-asset-actions{padding:0 10px 10px;margin:0}.om-asset-empty{padding:32px 0;text-align:center}.om-asset-error{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--oa-page-danger);margin:12px 0;font-size:13px}
 `;

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { extname, isAbsolute, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { ASSET_PATHS, MAX_ASSET_BYTES, type StudioAsset, type AssetKind } from '../shared/assets.ts';
+import { ASSET_PATHS, MAX_ASSET_BYTES, type StudioAsset, type AssetKind, type AssetInspection } from '../shared/assets.ts';
 import type { DshRoute } from './dsh.ts';
 
 export class AssetError extends Error {
@@ -61,7 +61,17 @@ export class AssetLibrary {
   get(id: string, allowArchived = false): StudioAsset {
     const path = this.meta(id);
     if (!existsSync(path)) throw new AssetError('Asset not found.', 404);
-    const asset = JSON.parse(readFileSync(path, 'utf8')) as StudioAsset;
+    const stored = JSON.parse(readFileSync(path, 'utf8')) as Partial<StudioAsset>;
+    // Fill fields introduced after the original asset index format; existing libraries remain readable.
+    const inspections: AssetInspection[] = ['visual','video-contact-sheet','audio-metadata','font-metadata'];
+    const asset: StudioAsset = {
+      ...(stored as StudioAsset),
+      description: typeof stored.description === 'string' ? stored.description : '',
+      aiAnalysis: typeof stored.aiAnalysis === 'string' ? stored.aiAnalysis : '',
+      aiSuggestedUses: typeof stored.aiSuggestedUses === 'string' ? stored.aiSuggestedUses : '',
+      aiInspection: inspections.includes(stored.aiInspection as AssetInspection) ? stored.aiInspection as AssetInspection : null,
+      analyzedAt: typeof stored.analyzedAt === 'string' ? stored.analyzedAt : null,
+    };
     if (asset.id !== id || !Object.hasOwn(types, extension(safeName(asset.name))) || types[extension(asset.name)].mime !== asset.mime) throw new AssetError('Asset index is damaged.', 500);
     if (asset.archived && !allowArchived) throw new AssetError('Asset is archived.', 404);
     return asset;
@@ -71,7 +81,7 @@ export class AssetLibrary {
     if (!existsSync(this.root)) return [];
     const q = (options.query || '').trim().toLowerCase();
     return readdirSync(this.root).filter(f => /^[a-f0-9]{64}\.json$/.test(f)).map(f => this.get(f.slice(0,-5), true))
-      .filter(a => a.archived === !!options.archived && (!q || (a.name+' '+a.mime+' '+a.id).toLowerCase().includes(q)) &&
+      .filter(a => a.archived === !!options.archived && (!q || (a.name+' '+a.mime+' '+a.id+' '+a.description+' '+a.aiAnalysis+' '+a.aiSuggestedUses).toLowerCase().includes(q)) &&
         (!options.kind || a.kind === options.kind) && (!options.project || a.projects.includes(options.project)) && (!options.recent || a.lastUsedAt))
       .sort((a,b) => (options.recent ? (b.lastUsedAt || '') : b.createdAt).localeCompare(options.recent ? (a.lastUsedAt || '') : a.createdAt) || a.id.localeCompare(b.id));
   }
@@ -91,7 +101,7 @@ export class AssetLibrary {
     const all = [...this.list(), ...this.list({ archived: true })];
     if (all.length >= maxCount || all.reduce((n,a) => n+a.bytes,0)+bytes.length > maxTotal) throw new AssetError('Asset library quota reached (1 GB / 1000 assets).', 413);
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
-    const asset: StudioAsset = { id, name, mime: type.mime, kind: type.kind, bytes: bytes.length, createdAt: new Date().toISOString(), lastUsedAt: null, projects: [], archived: false };
+    const asset: StudioAsset = { id, name, mime: type.mime, kind: type.kind, bytes: bytes.length, createdAt: new Date().toISOString(), lastUsedAt: null, projects: [], archived: false, description: '', aiAnalysis: '', aiSuggestedUses: '', aiInspection: null, analyzedAt: null };
     atomic(this.file(asset), bytes);
     this.save(asset);
     return asset;
@@ -102,6 +112,26 @@ export class AssetLibrary {
     const bytes = readFileSync(this.file(asset));
     if (bytes.length !== asset.bytes || createHash('sha256').update(asset.mime).update('\0').update(bytes).digest('hex') !== id) throw new AssetError('Asset content is damaged.', 500);
     return { asset, bytes };
+  }
+  describe(id: string, description: unknown): StudioAsset {
+    if (typeof description !== 'string' || description.length > 1000) throw new AssetError('Asset description must be 1000 characters or fewer.');
+    const asset = this.get(id, true);
+    asset.description = description.trim();
+    this.save(asset);
+    return asset;
+  }
+  annotate(id: string, analysis: unknown, suggestedUses: unknown, inspection: unknown): StudioAsset {
+    const inspections: AssetInspection[] = ['visual','video-contact-sheet','audio-metadata','font-metadata'];
+    if (typeof analysis !== 'string' || !analysis.trim() || analysis.length > 4000) throw new AssetError('A verified asset analysis of 1–4000 characters is required.');
+    if (typeof suggestedUses !== 'string' || suggestedUses.length > 1600) throw new AssetError('Suggested uses must be 1600 characters or fewer.');
+    if (!inspections.includes(inspection as AssetInspection)) throw new AssetError('A valid inspection method is required.');
+    const asset = this.get(id);
+    asset.aiAnalysis = analysis.trim();
+    asset.aiSuggestedUses = suggestedUses.trim();
+    asset.aiInspection = inspection as AssetInspection;
+    asset.analyzedAt = new Date().toISOString();
+    this.save(asset);
+    return asset;
   }
   archive(id: string, archived: boolean): StudioAsset {
     const a = this.get(id,true); a.archived = archived; this.save(a); return a;
@@ -142,6 +172,11 @@ export function registerAssetRoutes(routes: { register(route: DshRoute): unknown
       'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox",
     } });
   });
+  route(ASSET_PATHS.describe, ['POST'], async r => {
+    const b = await r.json() as { id?: unknown; description?: unknown };
+    if (typeof b.id !== 'string' || typeof b.description !== 'string') throw new AssetError('Invalid asset description request.');
+    return json(library.describe(b.id,b.description));
+  });
   route(ASSET_PATHS.archive, ['POST'], async r => {
     const b = await r.json() as { id?: unknown; archived?: unknown };
     if (typeof b.id !== 'string' || typeof b.archived !== 'boolean') throw new AssetError('Invalid archive request.');
@@ -166,6 +201,6 @@ export async function useAsset(library: AssetLibrary, id: string, url: string, w
     const value = result as { upload?: { url?: string; contentType?: string }; error?: unknown; pending?: boolean } | null;
     if (!value?.upload?.url || !value.upload.contentType || value.error || value.pending) return result;
     const used = library.used(id,url);
-    return { asset: used, upload: value.upload, note: 'Upload copied into the film. Use upload.url as ref and upload.contentType as mime in a uniquely named assets/<name> document. Audio is limited to Motion narration/voice support. Do not overwrite an unrelated existing asset.' };
+    return { asset: used, upload: value.upload, note: 'Upload copied into the film. Use upload.url as ref and upload.contentType as mime in a uniquely named assets/<name> document. Then inspect the actual file under <root>/_blobs/ before claiming to understand it. After inspection, save a concise verified summary and suggested scene uses with MotionAssets annotate. Audio is limited to Motion narration/voice support. Do not overwrite an unrelated existing asset.' };
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }

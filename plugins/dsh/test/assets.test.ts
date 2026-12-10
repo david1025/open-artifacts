@@ -20,6 +20,15 @@ test('content-addressed library persists, deduplicates, filters and restores', t
   const reopened=new AssetLibrary(join(root,'assets'));
   assert.equal(reopened.list({query:'产品',kind:'image'}).length,1);
   assert.equal(reopened.list({kind:'video'}).length,0);
+  reopened.describe(a.id,'这是产品后台的真实数据分析截图。');
+  reopened.annotate(a.id,'画面包含左侧导航、查询条件区和真实数据表格。','适合用于产品功能介绍；可整体展示并局部放大查询结果。','visual');
+  const described=new AssetLibrary(join(root,'assets')).get(a.id);
+  assert.equal(described.description,'这是产品后台的真实数据分析截图。');
+  assert.match(described.aiAnalysis,/真实数据表格/);
+  assert.match(described.aiSuggestedUses,/局部放大/);
+  assert.equal(described.aiInspection,'visual');
+  assert.ok(described.analyzedAt);
+  assert.equal(reopened.list({query:'数据分析'}).length,1);
   assert.deepEqual(reopened.bytes(a.id).bytes,png);
   reopened.archive(a.id,true);
   assert.equal(reopened.list().length,0);
@@ -34,6 +43,9 @@ test('rejects path traversal, unsafe active content, wrong signatures and oversi
   assert.throws(()=>library.put('bad.png',Buffer.from('not a png')));
   assert.throws(()=>library.put('large.png',Buffer.alloc(MAX_ASSET_BYTES+1)));
   assert.throws(()=>library.get('../somewhere'));
+  const a=library.put('sample.png',png);
+  assert.throws(()=>library.describe(a.id,'x'.repeat(1001)),/1000 characters/);
+  assert.throws(()=>library.annotate(a.id,'verified summary','', 'unknown'),/inspection method/);
 });
 test('routes return typed preview and reject explicit cross-origin mutation', async t=>{
   const {library}=fixture(t);
@@ -46,6 +58,9 @@ test('routes return typed preview and reject explicit cross-origin mutation', as
   const list=await (await send(ASSET_PATHS.list)).json();
   assert.equal(list.assets.length,1);
   assert.equal(list.assets[0].id,a.id);
+  const description=await send(ASSET_PATHS.describe,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:a.id,description:'用户上传的真实产品截图'})});
+  assert.equal(description.status,200);
+  assert.equal((await description.json()).description,'用户上传的真实产品截图');
   const content=await send(ASSET_PATHS.content+'?id='+a.id);
   assert.equal(content.headers.get('content-type'),'image/png');
   assert.equal(content.headers.get('x-content-type-options'),'nosniff');
