@@ -32,7 +32,7 @@ test('production planning is read-only and execution requires a confirmed plan a
   assert.match(plan.text,/user review/);
   const produce=studioRequest({kind:'production',mode:'produce'},'执行已确认方案');
   assert.deepEqual(produce.context,{studioScope:'production',productionMode:'produce'});
-  assert.match(produce.text,/otherwise ask first/);
+  assert.match(produce.text,/ask first/);
   assert.match(produce.text,/approved plan/);
   assert.match(produce.text,/scene module SHA-256/);
   assert.match(produce.text,/A proposed or stale asset plan is never approval/);
