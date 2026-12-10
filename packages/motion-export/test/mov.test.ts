@@ -27,7 +27,7 @@ test('the atoms are counted per frame, and repeated frames are not stored whole'
 });
 
 test('an estimate counts the busiest frame probed for each second, and the sound', () => {
-  const plan = planMovFrames({ ...film, width: 32, height: 18 }, { height: 720 });
+  const plan: MovPlan = { width: 32, height: 18, fps: film.fps, frames: 300 };
   const pictures = [new Uint8ClampedArray(32 * 18 * 4), new Uint8ClampedArray(32 * 18 * 4).map((_, index) => (index * 37) & 0xff)];
   let painted = 0;
   const surface: ExportSurface = { paint: () => void painted++, pixels: () => pictures[(painted - 1) % 2]! };

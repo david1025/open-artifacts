@@ -45,7 +45,7 @@ test('a MOV too big for the browser is told what is left to lower', () => {
   assert.equal(movSmallerWay({ height: 1080, fps: 15 }, film), words.MOV_SMALLER_720);
   assert.equal(movSmallerWay({ height: 720, fps: 60 }, film), words.MOV_SMALLER_RATE);
   assert.equal(movSmallerWay({ height: 720, fps: 15 }, film), words.MOV_SMALLER_SHORT);
-  assert.equal(movSmallerWay({ height: 1080, fps: 15 }, { ...film, width: 1280, height: 720 }), words.MOV_SMALLER_SHORT, 'a 720p film is no smaller at 720p');
+  assert.equal(movSmallerWay({ height: 1080, fps: 15 }, { ...film, width: 1280, height: 720 }), words.MOV_SMALLER_720, 'a 720p source can still be exported at 1080p and reduced to 720p');
   assert.equal(words.MOV_SMALLER_720_OR_RATE, 'Try 720p, a lower frame rate, or a shorter animation.');
 });
 
