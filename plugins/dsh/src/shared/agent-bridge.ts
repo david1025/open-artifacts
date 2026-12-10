@@ -11,4 +11,6 @@ export interface RuntimeContext extends RuntimeCapabilities {
   session: { id: string; status: string | null; model: { provider: string; model: string; reasoningEffort?: string } | null };
   plan: { active: boolean; pending?: boolean } | null;
   goal: 'present' | 'none' | 'unknown';
+  /** A read-only native tree capacity observation, never a reservation or permission. */
+  team: { running:number; limit:number; free:number; suggestedParallelism:number } | null;
 }

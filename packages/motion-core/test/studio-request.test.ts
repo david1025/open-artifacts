@@ -20,3 +20,21 @@ test('asset, library and brief requests preserve the existing project and bound 
   const long=studioRequest({kind:'scene',id:'intro'},'中'.repeat(700));
   assert.ok(new TextEncoder().encode(JSON.stringify(long)).length<=REQUEST_LIMITS.payloadBytes);
 });
+
+test('production planning is read-only and execution requires a confirmed plan and bounded native delegation',()=>{
+  const plan=studioRequest({kind:'production',mode:'plan'},'制作60秒产品视频');
+  assert.deepEqual(plan.context,{studioScope:'production',productionMode:'plan'});
+  assert.match(plan.text,/Do not edit or save/);
+  assert.match(plan.text,/user review/);
+  const produce=studioRequest({kind:'production',mode:'produce'},'执行已确认方案');
+  assert.deepEqual(produce.context,{studioScope:'production',productionMode:'produce'});
+  assert.match(produce.text,/ask for confirmation first/);
+  assert.match(produce.text,/at most three/);
+  assert.match(produce.text,/children return proposals only/);
+  assert.match(produce.text,/work sequentially/);
+  assert.match(produce.text,/parent alone/);
+  const long=studioRequest({kind:'production',mode:'produce'},'中'.repeat(700));
+  assert.ok(long.text.length<=REQUEST_LIMITS.text);
+  assert.ok(new TextEncoder().encode(JSON.stringify(long)).length<=REQUEST_LIMITS.payloadBytes);
+  assert.throws(()=>studioRequest({kind:'production',mode:'invalid'} as unknown as Parameters<typeof studioRequest>[0],'x'),/Invalid production mode/);
+});

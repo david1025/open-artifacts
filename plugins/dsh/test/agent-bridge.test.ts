@@ -78,3 +78,21 @@ test('diagnostic endpoint is read-only and returns no session data',async()=>{
   assert.equal(Object.hasOwn(value,'session'),false);
   assert.equal((await route.fetch(new Request('http://localhost'+RUNTIME_PATH,{method:'POST'}))).status,405);
 });
+
+test('team capacity is scoped to the live caller and never reserves or starts children',()=>{
+  const agent={status:'idle'};let capacity:unknown={running:2,limit:7};let reads=0;
+  const ctx={get(name:string){
+    if(name==='agents')return {get:(id:string)=>id==='a1'?agent:undefined};
+    if(name==='subagents')return {capacityOf(a:unknown){assert.equal(a,agent);reads++;if(capacity instanceof Error)throw capacity;return capacity;},startActivation(){throw Error('must not spawn');}};
+    return undefined;
+  }};
+  const exec={agent:{id:'a1'}};
+  assert.deepEqual(runtimeContext(ctx,exec).team,{running:2,limit:7,free:5,suggestedParallelism:3});
+  capacity={running:5,limit:3};
+  assert.deepEqual(runtimeContext(ctx,exec).team,{running:5,limit:3,free:0,suggestedParallelism:0});
+  capacity={running:-1,limit:3};assert.equal(runtimeContext(ctx,exec).team,null);
+  capacity={running:1.5,limit:3};assert.equal(runtimeContext(ctx,exec).team,null);
+  capacity=Error('not available');assert.equal(runtimeContext(ctx,exec).team,null);
+  assert.equal(runtimeContext(ctx,{agent:{id:'other'}}).team,null);
+  assert.equal(reads,5);
+});
