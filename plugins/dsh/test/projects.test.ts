@@ -75,7 +75,7 @@ test('asset plan is saved as a proposal, survives reopening and rejects stale re
   };
   const read=()=>projectAction({action:'asset-plan-read',project:url},call) as Promise<{revision:string;plan:unknown}>;
   const save=(revision:string,plan:unknown)=>projectAction({action:'asset-plan-save',project:url,revision,planJson:JSON.stringify(plan)},call) as Promise<{revision:string;plan:unknown;saved:boolean}>;
-  assert.deepEqual(await read(),{project:url,revision:'new',plan:null,note:'A proposal is not approved. Studio checks the exact scene IDs, scene module hashes and asset refs before the owner can approve it.'});
+  assert.deepEqual(await read(),{project:url,revision:'new',plan:null,note:'A proposal is not approved. Studio checks the exact scene IDs, scene module hashes and asset-document hashes before the owner can approve it.'});
   const saved=await save('new',assetPlan);
   assert.equal(saved.saved,true);
   assert.match(saved.revision,/^[a-f0-9]{64}$/);

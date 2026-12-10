@@ -8,6 +8,19 @@ the entries before 0.23.0 keep those names. Since 0.9.0 they all share one versi
 Each entry is written from the commits since the previous tag (`node scripts/changelog.mjs` lists them); see
 [Releasing](README.md#releasing).
 
+## [0.26.3-preview.3] - 2026-12-10
+
+DSH-only preview: explain the impact of changed assets and protect scoped scene replacements.
+
+### Added
+
+- Stale asset plans show an estimated change-impact report: changed, added and removed assets, affected scenes and film-wide changes.
+- Motion guidance requires a new unique project asset name for scoped replacements, preserves the original for other scenes, and verifies unrelated scenes after editing.
+
+### Safety
+
+- The impact report is derived from the saved plan, not a verified render dependency graph; it never authorizes partial execution by itself.
+
 ## [0.26.3-preview.2] - 2026-12-10
 
 DSH-only preview: add a project-scoped asset-to-scene plan with owner approval and stale-plan protection.
