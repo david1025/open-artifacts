@@ -1,6 +1,6 @@
 {
   "name": "dsh-open-motion",
-  "version": "0.26.3-preview.1",
+  "version": "0.26.3-preview.2",
   "description": "Open Motion Studio: local-first AI motion graphics and programmatic video creation inside DeepSeek Harness.",
   "private": true,
   "type": "module",

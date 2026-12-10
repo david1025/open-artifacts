@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./film-store": "./src/film-store.ts",
     "./studio-brief": "./src/studio-brief.ts",
+    "./studio-asset-plan": "./src/studio-asset-plan.ts",
     "./studio-request": "./src/studio-request.ts",
     "./studio-quality": "./src/studio-quality.ts"
   },

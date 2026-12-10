@@ -24,11 +24,18 @@ test('asset, library and brief requests preserve the existing project and bound 
 test('production planning is read-only and execution requires a confirmed plan and bounded native delegation',()=>{
   const plan=studioRequest({kind:'production',mode:'plan'},'制作60秒产品视频');
   assert.deepEqual(plan.context,{studioScope:'production',productionMode:'plan'});
-  assert.match(plan.text,/Do not edit or save/);
+  assert.match(plan.text,/Do not import assets, edit film documents/);
+  assert.match(plan.text,/asset-plan-read/);
+  assert.match(plan.text,/asset-plan-save/);
+  assert.match(plan.text,/proposal/);
+  assert.match(plan.text,/only the project owner can approve/);
   assert.match(plan.text,/user review/);
   const produce=studioRequest({kind:'production',mode:'produce'},'执行已确认方案');
   assert.deepEqual(produce.context,{studioScope:'production',productionMode:'produce'});
-  assert.match(produce.text,/ask for confirmation first/);
+  assert.match(produce.text,/otherwise ask first/);
+  assert.match(produce.text,/approved plan/);
+  assert.match(produce.text,/scene module SHA-256/);
+  assert.match(produce.text,/A proposed or stale asset plan is never approval/);
   assert.match(produce.text,/at most three/);
   assert.match(produce.text,/children return proposals only/);
   assert.match(produce.text,/work sequentially/);

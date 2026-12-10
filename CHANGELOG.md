@@ -8,6 +8,22 @@ the entries before 0.23.0 keep those names. Since 0.9.0 they all share one versi
 Each entry is written from the commits since the previous tag (`node scripts/changelog.mjs` lists them); see
 [Releasing](README.md#releasing).
 
+## [0.26.3-preview.2] - 2026-12-10
+
+DSH-only preview: add a project-scoped asset-to-scene plan with owner approval and stale-plan protection.
+
+### Added
+
+- Studio adds an Asset plan tab that shows per-scene assignments, presentation treatment, timing, preservation constraints, unused assets and open questions.
+- MotionProject reads and saves versioned asset plans separately from render documents. Plans are saved as proposals and require explicit project-owner approval in Studio.
+- Approval is bound to the current scene order, durations, scene module hashes and asset document hashes; changed content invalidates the plan.
+- The Agent can execute only an approved, current plan, preserving unassigned scenes and unused assets.
+
+### Fixed
+
+- Motion's document validator now validates the project asset-plan document.
+- The DSH package smoke check requires the asset-library and DSH integration references.
+
 ## [0.26.3-preview.1] - 2026-12-10
 
 DSH-only preview: add user-authored descriptions for uploaded assets, verified AI asset analysis, and scene-use guidance for Motion creation.

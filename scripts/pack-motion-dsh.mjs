@@ -15,7 +15,7 @@ const npm = process.env.npm_execpath;
 const packed = JSON.parse(execFileSync(npm ? process.execPath : (process.platform === 'win32' ? 'npm.cmd' : 'npm'), npm ? [npm, ...npmArgs] : npmArgs, { cwd: plugin, encoding: 'utf8' }))[0];
 assert.equal(packed.name, 'dsh-open-motion');
 const files = new Set(packed.files.map(f => f.path));
-for (const path of ['package.json','lib/index.js','lib/client.js','cordis.patch.yml','locale/zh.json','locale/en.json','vendor/runtime.json','vendor/open-artifacts.mjs','vendor/type-server/cli.mjs','vendor/artifact-types/motion/SKILL.md','vendor/artifact-types/motion/reference/studio-quality.md','scripts/open-artifacts.mjs','skills/open-motion/SKILL.md','NOTICE','LICENSE']) assert.ok(files.has(path), 'missing '+path);
+for (const path of ['package.json','lib/index.js','lib/client.js','cordis.patch.yml','locale/zh.json','locale/en.json','vendor/runtime.json','vendor/open-artifacts.mjs','vendor/type-server/cli.mjs','vendor/artifact-types/motion/SKILL.md','vendor/artifact-types/motion/reference/studio-quality.md','vendor/artifact-types/motion/reference/asset-library.md','vendor/artifact-types/motion/reference/dsh-integration.md','scripts/open-artifacts.mjs','skills/open-motion/SKILL.md','NOTICE','LICENSE']) assert.ok(files.has(path), 'missing '+path);
 assert.ok(![...files].some(p => p.startsWith('skills/open-artifacts/') || /^vendor\/artifact-types\/(?!motion\/)/.test(p)), 'non-Motion or old skill files in package');
 const archive = join(out, packed.filename);
 assert.ok(existsSync(archive));

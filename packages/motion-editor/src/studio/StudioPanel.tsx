@@ -4,6 +4,7 @@ import { Storyboard } from './Storyboard.tsx';
 import { RelationsView } from './RelationsView.tsx';
 import { relationTarget, sceneTarget, type RelationAsset } from './storyboard.ts';
 import { BriefView } from './BriefView.tsx';
+import { AssetPlanView } from './AssetPlanView.tsx';
 import { STUDIO_ASSET_ACCEPT, studioAssetMime, assetImportWrite } from './asset-import.ts';
 import { storedFilmDocuments, writeStudioAssets } from '../host/live-film.ts';
 import { STUDIO_PRESETS, reviewMoments, type StudioPreset } from '@openartifactsai/motion-core/studio-quality';
@@ -18,7 +19,7 @@ import { useWorking } from '../stores/working.ts';
 import { useVersions } from '../versions/store.ts';
 import { studioWords } from './words.ts';
 
-type Tab='scenes'|'assets'|'brief'|'production'|'relations';
+type Tab='scenes'|'assets'|'brief'|'production'|'relations'|'assetPlan';
 const NO_ASSETS:FilmAsset[]=[];
 function AssetPreview({asset}:{asset:FilmAsset}){
   // The film may contain code or data authored by others. Preview only passive
@@ -57,8 +58,8 @@ export function StudioPanel():ReactElement{
   const variant=useVersions(s=>s.view.version!==null||s.view.ratio!==null||s.grid);
   const validScene=scene!==null&&parts.some((_,i)=>sceneTarget(parts,i)===scene);
   const validAsset=asset===null||assets.some(a=>a.name===asset);
-  const scope:StudioScope|null=tab==='brief'?{kind:'brief'}:variant?null:tab==='relations'?relationTarget(parts,assets,relationScene,relationAsset):tab==='production'?{kind:'production',mode:productionMode,...(productionMode==='plan'?{preset}:{})}:tab==='scenes'?(validScene?{kind:'scene',id:scene!}:null):validAsset?(asset===null?{kind:'library'}:{kind:'asset',name:asset}):null;
-  const enabled=!readOnly&&canAsk&&scope!==null&&draft.trim()!==''&&!busy&&!importing&&((tab!=='production'&&tab!=='relations')||(activity!=='working'&&!waiting&&sync==='live'));
+  const scope:StudioScope|null=tab==='brief'?{kind:'brief'}:variant?null:tab==='assetPlan'?{kind:'production',mode:'plan',preset:'auto'}:tab==='relations'?relationTarget(parts,assets,relationScene,relationAsset):tab==='production'?{kind:'production',mode:productionMode,...(productionMode==='plan'?{preset}:{})}:tab==='scenes'?(validScene?{kind:'scene',id:scene!}:null):validAsset?(asset===null?{kind:'library'}:{kind:'asset',name:asset}):null;
+  const enabled=!readOnly&&canAsk&&scope!==null&&draft.trim()!==''&&!busy&&!importing&&((tab!=='production'&&tab!=='assetPlan'&&tab!=='relations')||(activity!=='working'&&!waiting&&sync==='live'));
   const canImport=!readOnly&&!variant&&activity!=='working'&&sync==='live'&&!!maybeSession()?.assets&&!busy&&!importing&&draft.trim()==='';
   const changeScope=(change:()=>void)=>{if(draft.trim()!==''){setMessage(w.scopeDraft);return;}change();setMessage('');};
   const go=(next:Tab)=>{if(next!==tab)changeScope(()=>setTab(next));};
@@ -80,6 +81,20 @@ export function StudioPanel():ReactElement{
         setAsset(next.name);done++;
       }catch(e){errors.push(file.name+': '+(e instanceof Error?e.message:w.saveFailed));}
     }}finally{setImporting(false);uploadLock.current=false;setMessage([w.imported(done),...(files.length>12?[w.importLimit]:[]),...errors].join('\n'));}
+  };
+  const executeApprovedAssetPlan=async()=>{
+    const state=useWorking.getState(),view=useVersions.getState();
+    if(!state.canAsk||state.readOnlyReason!==null||state.sync!=='live'||state.activity==='working'||state.waitsOnYou){setMessage(w.productionBlocked);return;}
+    if(view.view.version!==null||view.view.ratio!==null||view.grid){setMessage(w.variant);return;}
+    if(draft.trim()!==''){setMessage(w.scopeDraft);return;}
+    if(locked.current||uploadLock.current)return;
+    locked.current=true;setBusy(true);setMessage('');
+    try{
+      const request=studioRequest({kind:'production',mode:'produce'},'执行当前已批准的素材编排方案。先重新读取并校验方案快照，严格按照分镜映射使用素材，只修改已分配的场景；未分配场景、时间轴、共享模块、旁白和手工编辑保持不变。');
+      const result=await sendAgentRequest(request);
+      setMessage(result==='sent'?w.sent:result==='copied'?w.copied:w.failed);
+    }catch(error){setMessage(error instanceof Error?error.message:w.failed);}
+    finally{locked.current=false;setBusy(false);}
   };
   const send=async()=>{
     if(!scope||!enabled||locked.current||uploadLock.current)return;
@@ -106,7 +121,7 @@ export function StudioPanel():ReactElement{
     finally{locked.current=false;setBusy(false);}
   };
   return <div className="flex min-h-full flex-col gap-3 p-3" data-motion-studio-panel="">
-    <div className="flex gap-1" role="group" aria-label={w.title}>{(['scenes','assets','brief','production','relations'] as const).map(k=><button key={k} type="button" aria-pressed={tab===k} disabled={busy||importing} className={'flex-1 rounded px-2 py-1.5 text-[12px] '+(tab===k?'bg-chrome-hover font-medium':'text-chrome-muted hover:bg-chrome-hover')} onClick={()=>go(k)}>{w[k]}</button>)}</div>
+    <div className="grid grid-cols-3 gap-1" role="group" aria-label={w.title}>{(['scenes','assets','assetPlan','brief','production','relations'] as const).map(k=><button key={k} type="button" aria-pressed={tab===k} disabled={busy||importing} className={'min-w-0 rounded px-1.5 py-1.5 text-[12px] '+(tab===k?'bg-chrome-hover font-medium':'text-chrome-muted hover:bg-chrome-hover')} onClick={()=>go(k)}>{w[k]}</button>)}</div>
     {tab==='scenes'&&<><Storyboard selected={scene} disabled={busy||importing} onPick={index=>{
       const live=selectParts(useFilm.getState()),part=live[index],shown=parts[index];
       if(!part||!shown||part!==shown){setMessage(w.stale);return;}
@@ -117,14 +132,15 @@ export function StudioPanel():ReactElement{
     }}/>{scene!==null&&<p role="status" className="break-all text-[11px] text-chrome-muted">{validScene?w.boardSelected+': '+scene:w.stale}</p>}</>}
     {tab==='assets'&&<div className="flex flex-col gap-2"><p className="text-[11px] text-chrome-muted">{w.selectAsset}</p><input ref={picker} type="file" multiple hidden accept={STUDIO_ASSET_ACCEPT} onChange={e=>{const files=Array.from(e.currentTarget.files||[]);e.currentTarget.value='';void importFiles(files);}}/><ChromeButton disabled={!canImport} onClick={()=>picker.current?.click()}>{importing?w.busy:w.importAssets}</ChromeButton><p className="text-[11px] text-chrome-muted">{w.importHint}</p><button type="button" aria-pressed={asset===null} disabled={busy||importing} className={'rounded border border-chrome-line p-2 text-left text-[12px] '+(asset===null?'bg-chrome-hover':'')} onClick={()=>{if(asset!==null)changeScope(()=>setAsset(null));}}>{w.library}</button>{assets.length===0?<p className="text-[12px] text-chrome-muted">{w.noAssets}</p>:assets.map(a=><button type="button" key={a.name} disabled={busy||importing||!isFilmName(a.name)} aria-pressed={asset===a.name} className={'flex items-center gap-2 rounded border border-chrome-line p-2 text-left '+(asset===a.name?'bg-chrome-hover':'')} onClick={()=>{if(asset!==a.name)changeScope(()=>setAsset(a.name));}}><AssetPreview asset={a}/><span className="min-w-0 break-words text-[12px]">{a.note||a.name}<small className="block text-chrome-muted break-all">{a.name} · {a.mime}</small></span></button>)}</div>}
     {tab==='production'&&<div className="flex flex-col gap-2"><p className="text-[11px] text-chrome-muted">{w.productionHint}</p>{(['plan','produce','review'] as const).map(mode=><button key={mode} type="button" aria-pressed={productionMode===mode} disabled={busy||importing} className={'rounded border border-chrome-line p-2 text-left text-[12px] '+(productionMode===mode?'bg-chrome-hover':'')} onClick={()=>{if(mode!==productionMode)changeScope(()=>{setProductionMode(mode);setDraft(mode==='review'?w.reviewDefault:'');});}}><span className="block font-medium">{mode==='plan'?w.productionPlan:mode==='review'?w.qualityReview:w.productionExecute}</span><span className="block text-[11px] text-chrome-muted">{mode==='plan'?w.productionPlanHint:mode==='review'?w.qualityReviewHint:w.productionExecuteHint}</span></button>)}{productionMode==='plan'&&<label className="flex flex-col gap-1 text-[11px] text-chrome-muted">{w.presetLabel}<select className="rounded border border-chrome-line bg-chrome p-2 text-[12px]" value={preset} disabled={busy||importing} onChange={e=>{const next=e.currentTarget.value as StudioPreset;if(next!==preset)changeScope(()=>setPreset(next));}}>{STUDIO_PRESETS.map(p=><option key={p} value={p}>{w.presets[p]}</option>)}</select></label>}{productionMode==='review'&&<div className="flex flex-col gap-1"><p className="text-[11px] text-chrome-muted">{w.reviewSamples}</p>{reviewMoments(parts).map(r=><div key={r.index} className="rounded border border-chrome-line p-2 text-[11px]"><div className="break-words">{parts[r.index]?.label} · {parts[r.index]?.playDur.toFixed(2)}s {r.short&&<span className="text-chrome-muted">{w.shortScene}</span>}</div><div className="mt-1 flex flex-wrap gap-1">{r.moments.map(m=><button type="button" key={m.kind} className="rounded border border-chrome-line px-2 py-1 hover:bg-chrome-hover" onClick={()=>{pause();seekTo(m.time);}}>{w.reviewMoment[m.kind]} {m.time.toFixed(2)}s</button>)}</div></div>)}</div>}{(sync!=='live'||activity==='working'||waiting)&&<p role="status" className="text-[11px] text-chrome-muted">{w.productionBlocked}</p>}</div>}
+    {tab==='assetPlan'&&<AssetPlanView disabled={busy||importing||draft.trim()!==''||variant} onExecute={()=>void executeApprovedAssetPlan()}/>}
     {tab==='relations'&&<RelationsView scene={relationScene} asset={relationAsset} disabled={busy||importing} onScene={id=>changeScope(()=>setRelationScene(id))} onAsset={a=>changeScope(()=>setRelationAsset(a?{name:a.name,ref:a.ref,mime:a.mime}:null))} onPreview={index=>{const live=selectParts(useFilm.getState()),part=live[index];if(!part||part!==parts[index]){setMessage(w.stale);return;}pause();seekTo(part.playStart+part.playDur/2);}} onBrief={()=>go('brief')} onAssets={()=>go('assets')} onProduction={()=>go('production')}/>}
     <div hidden={tab!=='brief'}><BriefView/></div>
     <div className="mt-auto flex flex-col gap-2 border-t border-chrome-line pt-3">
-      <p className="text-[11px] text-chrome-muted">{w.hint}</p>
+      <p className="text-[11px] text-chrome-muted">{tab==='assetPlan'?w.assetPlanHint:w.hint}</p>
       {variant&&tab!=='brief'&&<p role="status" className="text-[11px] text-chrome-muted">{w.variant}</p>}
       {(readOnly||!canAsk)&&<p role="status" className="text-[11px] text-chrome-muted">{w.readonly}</p>}
       {(activity==='working'||waiting)&&<p role="status" className="text-[11px] text-chrome-muted">{w.wait}</p>}
-      <textarea aria-label={w.placeholder} placeholder={w.placeholder} value={draft} maxLength={STUDIO_INPUT_LIMIT} rows={4} disabled={busy||importing||readOnly||!canAsk} onChange={e=>setDraft(e.currentTarget.value)} className="w-full resize-y rounded border border-chrome-line bg-chrome p-2 text-[12px]"/>
+      <textarea aria-label={w.placeholder} placeholder={tab==='assetPlan'?w.assetPlanPrompt:w.placeholder} value={draft} maxLength={STUDIO_INPUT_LIMIT} rows={4} disabled={busy||importing||readOnly||!canAsk} onChange={e=>setDraft(e.currentTarget.value)} className="w-full resize-y rounded border border-chrome-line bg-chrome p-2 text-[12px]"/>
       {tab==='relations'&&<p className="break-all text-[11px] text-chrome-muted">{scope?.kind==='scene-asset'?w.relationTarget+': '+scope.id+' ← '+scope.name:w.relationSelectBoth}</p>}
       {draft.trim()!==''&&<ChromeButton disabled={busy||importing} onClick={()=>{setDraft('');setMessage('');}}>{w.clearDraft}</ChromeButton>}
       <ChromeButton disabled={!enabled} onClick={()=>void send()}>{busy?w.busy:available?w.send:w.copy}</ChromeButton>
